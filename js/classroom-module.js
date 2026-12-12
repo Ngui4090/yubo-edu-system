@@ -643,7 +643,7 @@ export function renderStudentCodexPage(container, user, { onShowcaseChanged, sho
           return `
             <div class="codex-stage-cell ${isShowcase ? 'is-showcase' : ''}">
               <div style="font-size:11.5px;font-weight:800;color:#8E9AC2;">${stageTitles[st]}</div>
-              <img src="${pet.stages[st]}" alt="${unlocked ? pet.name : '未解锁剪影'}" class="${unlocked ? '' : 'silhouette'}" />
+              <img src="${pet.stages[st]}" loading="lazy" decoding="async" alt="${unlocked ? pet.name : '未解锁剪影'}" class="${unlocked ? '' : 'silhouette'}" />
               ${unlocked ? `
                 <button class="btn btn-sm ${isShowcase ? 'btn-green' : 'btn-yellow'}" style="width:100%;" data-pid="${pet.id}" data-st="${st}">
                   ${isShowcase ? '✅ 展示中' : '⭐ 设为展示'}

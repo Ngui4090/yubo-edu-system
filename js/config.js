@@ -193,10 +193,10 @@ export function buildPetDatabase(count = 50) {
       displayName: `${info.base} · ${info.final}`,
       defaultIcon: '🐾',
       stages: {
-        0: `assets/pets/pet${i}/egg.png?v=2`,
-        1: `assets/pets/pet${i}/stage1.png?v=2`,
-        2: `assets/pets/pet${i}/stage2.png?v=2`,
-        3: `assets/pets/pet${i}/stage3.png?v=2`
+        0: `assets/pets/pet${i}/egg.png?v=3`,
+        1: `assets/pets/pet${i}/stage1.png?v=3`,
+        2: `assets/pets/pet${i}/stage2.png?v=3`,
+        3: `assets/pets/pet${i}/stage3.png?v=3`
       }
     });
   }

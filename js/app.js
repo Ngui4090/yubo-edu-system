@@ -385,7 +385,7 @@ async function renderStudentGameHall(container) {
     if (coverSrc) {
       card.className = 'gp-poster-card has-cover';
       card.innerHTML = `
-        <img class="gp-poster-cover-img" src="${coverSrc}" alt="${item.title}" />
+        <img class="gp-poster-cover-img" src="${coverSrc}" loading="lazy" decoding="async" alt="${item.title}" />
         <div class="gp-poster-cover-overlay">
           <div class="gp-poster-title">${item.title}</div>
           <span class="gp-poster-pill">${isMyGrade ? '⭐ 本年级推荐' : (item.subject || '益智挑战')}</span>
