@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>女巫的毒药</title>
+    <!-- Google Fonts for a magical/fantasy look -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Noto+Serif+SC:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Tone.js library for generating audio -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+    <!-- SheetJS library for reading Excel files -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        /* --- CSS Variables for easy theme management --- */
+        :root {
+            --bg-color-top: #4e4376; /* Twilight Purple (Light) */
+            --bg-color-bottom: #2b255a; /* Twilight Purple (Dark) */
+            --panel-bg: rgba(26, 22, 58, 0.7); /* Dark Star Purple, with transparency */
+            --border-color: #4a4188; /* Amethyst Border */
+            --text-color: #d8d0ff; /* Moonlight White */
+            --title-color: #ffffff;
+            --accent-gold: #ffdf7e; /* Magic Gold */
+            --poison-red: #ff5555; /* Poison Red */
+            
+            /* Player specific colors */
+            --player-1-color: #4dc2f1; /* Frost Blue */
+            --player-2-color: #55f29a; /* Emerald Green */
+            --player-3-color: #f77a94; /* Rose Red */
+            --player-4-color: #f2c855; /* Amber Yellow */
+        }
+
+        /* --- General Body and Reset Styles --- */
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Noto Serif SC', serif;
+            background: linear-gradient(to bottom, var(--bg-color-top), var(--bg-color-bottom));
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            height: 100vh;
+            overflow: hidden;
+            padding: 20px;
+            position: relative;
+        }
+        
+        /* --- Background Animations --- */
+        #background-animations {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            overflow: hidden;
+            pointer-events: none; /* Allows clicks to pass through */
+        }
+
+        .particle {
+            position: absolute;
+            background-color: var(--accent-gold);
+            border-radius: 50%;
+            opacity: 0;
+            animation: rise 10s infinite ease-in;
+        }
+
+        @keyframes rise {
+            0% { transform: translateY(0) scale(1); opacity: 0.7; }
+            100% { transform: translateY(-100vh) scale(0.3); opacity: 0; }
+        }
+        
+        .glowing-mushroom {
+            position: absolute;
+            filter: drop-shadow(0 0 10px var(--mushroom-color, #fff));
+            animation: mushroom-glow 4s infinite alternate;
+        }
+        
+        @keyframes mushroom-glow {
+            from { opacity: 0.7; filter: drop-shadow(0 0 10px var(--mushroom-color, #fff)); }
+            to { opacity: 1; filter: drop-shadow(0 0 20px var(--mushroom-color, #fff)); }
+        }
+        
+        /* --- Screen Management --- */
+        .screen {
+            display: none; /* Hidden by default */
+            width: 100%;
+            height: 100%;
+            position: relative; 
+            z-index: 1;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            animation: fadeIn 0.8s ease-in-out;
+        }
+        .screen.active {
+            display: flex; /* Show the active screen */
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.98); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        /* --- Typography --- */
+        h1, h2 {
+            font-family: 'Cinzel', serif;
+            color: var(--title-color);
+            text-shadow: 0 0 15px rgba(255, 223, 126, 0.5);
+            letter-spacing: 2px;
+        }
+
+        /* --- Component Styles --- */
+        
+        /* Player Select Screen */
+        #player-select-screen h1 { font-size: 3.5em; margin-bottom: 30px; }
+        .setup-container { display: flex; flex-wrap: wrap; gap: 40px; align-items: center; justify-content: center; backdrop-filter: blur(3px); background-color: rgba(12, 10, 24, 0.3); padding: 20px; border-radius: 16px; }
+        .player-count-options { display: flex; flex-direction: column; gap: 20px; }
+        .player-count-btn { font-family: 'Cinzel', serif; font-size: 1.5em; background: transparent; border: 2px solid var(--border-color); color: var(--text-color); padding: 20px 40px; border-radius: 12px; cursor: pointer; transition: all 0.3s ease; box-shadow: inset 0 0 10px rgba(74, 65, 136, 0.5); }
+        .player-count-btn:hover { background-color: var(--panel-bg); border-color: var(--accent-gold); color: var(--accent-gold); box-shadow: 0 0 20px rgba(255, 223, 126, 0.5); transform: translateY(-5px); }
+        .custom-word-area { background-color: rgba(26, 22, 58, 0.5); padding: 20px; border-radius: 12px; border: 1px solid var(--border-color); }
+        .custom-word-area h3 { font-family: 'Noto Serif SC', serif; font-size: 1.2em; margin-bottom: 10px; }
+        #word-textarea { width: 300px; height: 150px; background-color: var(--bg-color-bottom); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px; font-family: inherit; }
+        .file-input-label { display: block; text-align: center; margin-top: 10px; padding: 10px; background-color: var(--panel-bg); border: 1px dashed var(--border-color); border-radius: 8px; cursor: pointer; }
+        #word-file-input { display: none; }
+        
+        /* Trap Setting Screen */
+        #trap-setting-screen p { font-size: 1.5em; margin-bottom: 20px; }
+        .word-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; max-width: 700px; }
+        .word-selection-btn { font-family: inherit; font-size: 1.2em; background: var(--panel-bg); border: 1px solid var(--border-color); color: var(--text-color); padding: 15px 10px; border-radius: 8px; cursor: pointer; transition: all 0.2s ease; }
+        .word-selection-btn:hover { border-color: var(--accent-gold); color: var(--accent-gold); }
+        
+        /* Game Screen */
+        #game-screen h1 { font-size: 2.5em; margin-bottom: 2vh;}
+        #game-board { display: grid; grid-template-columns: repeat(4, 1fr); gap: min(2vh, 15px); width: 100%; max-width: 90vh; max-height: 70vh; margin: auto; }
+        .card { 
+            aspect-ratio: 4 / 3; 
+            background: var(--panel-bg); 
+            border: 2px solid var(--border-color); 
+            border-radius: 12px; 
+            box-shadow: 0 5px 20px rgba(0,0,0,0.3); 
+            display: flex; align-items: center; justify-content: center; text-align: center; padding: 5px; 
+            flex-direction: column; 
+            gap: 2px; 
+            cursor: pointer; 
+            transition: all 0.3s ease; 
+        }
+        .card:hover { transform: translateY(-5px); border-color: var(--accent-gold); }
+        .card .word { font-size: clamp(12px, 2.2vh, 1.5em); font-weight: bold; color: var(--accent-gold); }
+        .card .phonetic { font-size: clamp(8px, 1.5vh, 0.9em); font-style: italic; }
+        .card .meaning { font-size: clamp(10px, 1.8vh, 1em); }
+        .card.revealed { pointer-events: none; opacity: 0.4; transform: none; box-shadow: none; border-color: var(--border-color); }
+        .card.poisoned { animation: poison-throb 1.2s ease-in-out; border-color: var(--poison-red); box-shadow: 0 0 25px var(--poison-red); }
+        @keyframes poison-throb { 0% { transform: scale(1); } 15% { transform: scale(1.1); } 30% { transform: scale(0.95); } 45% { transform: scale(1.05); } 60% { transform: scale(1); } 100% { transform: scale(1); } }
+
+        /* Player Heads-Up Displays (HUDs) */
+        #player-huds { position: fixed; width: 100%; height: 100%; top: 0; left: 0; pointer-events: none; z-index: 10; }
+        .player-hud { position: absolute; background: rgba(26, 22, 58, 0.8); border: 1px solid var(--border-color); padding: 10px 15px; border-radius: 10px; transition: all 0.3s ease; }
+        .player-hud.active { box-shadow: 0 0 20px var(--accent-gold); transform: scale(1.1); }
+        .hud-p1 { top: 20px; left: 20px; }
+        .hud-p2 { top: 20px; right: 20px; text-align: right; }
+        .hud-p3 { bottom: 20px; left: 20px; }
+        .hud-p4 { bottom: 20px; right: 20px; text-align: right; }
+        .poison-count { font-size: 1.2em; }
+        
+        /* Overlay Styles (for modals) */
+        .overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(12, 10, 24, 0.8); backdrop-filter: blur(5px); display: none; align-items: center; justify-content: center; z-index: 100; }
+        .overlay.active { display: flex; }
+        .overlay-content { background: var(--panel-bg); border: 2px solid var(--border-color); border-radius: 16px; padding: 40px; text-align: center; box-shadow: 0 0 30px rgba(0,0,0,0.5); animation: fadeIn 0.5s; }
+        .overlay-content h2 { font-size: 2em; margin-bottom: 10px; }
+        .overlay-content p { font-size: 1.2em; margin-bottom: 30px; }
+        #antidote-words { display: flex; gap: 15px; margin-bottom: 30px; flex-wrap: wrap; justify-content: center; }
+        #antidote-words .word-chip { background: #0c0a18; padding: 10px 15px; border-radius: 8px; font-size: 1.3em; }
+        .overlay-btn { font-family: 'Cinzel', serif; font-size: 1.2em; background: transparent; border: 1px solid var(--accent-gold); color: var(--accent-gold); padding: 10px 30px; border-radius: 8px; cursor: pointer; transition: all 0.3s; }
+        .overlay-btn:hover { background: var(--accent-gold); color: var(--panel-bg); }
+        
+        /* Game Over Screen */
+        #results-list { list-style: none; font-size: 1.5em; text-align: left; margin-bottom: 30px; }
+        #results-list li { margin-bottom: 10px; }
+        .game-over-buttons { display: flex; gap: 20px; }
+
+    </style>
+</head>
+<body>
+    
+    <!-- Container for animated background elements -->
+    <div id="background-animations"></div>
+
+    <!-- Screen 1: Player & Word Selection -->
+    <div id="player-select-screen" class="screen active">
+        <h1>女巫的毒药</h1>
+        <div class="setup-container">
+            <div class="player-count-options">
+                <button class="player-count-btn" data-count="2">2人游戏</button>
+                <button class="player-count-btn" data-count="3">3人游戏</button>
+                <button class="player-count-btn" data-count="4">4人游戏</button>
+            </div>
+            <div class="custom-word-area">
+                <h3>自定义词库</h3>
+                <textarea id="word-textarea" placeholder="在此粘贴单词，每行一个..."></textarea>
+                <label for="word-file-input" class="file-input-label">或上传 .txt / .xlsx 文件</label>
+                <input type="file" id="word-file-input" accept=".txt,.xlsx,.xls">
+            </div>
+        </div>
+    </div>
+
+    <!-- Screen 2: Trap (Poison) Setting -->
+    <div id="trap-setting-screen" class="screen">
+        <div class="overlay-content">
+            <h2 id="trap-setter-name"></h2>
+            <p>请秘密选择一个词作为你的“毒药”</p>
+            <div class="word-grid" id="word-selection-grid"></div>
+        </div>
+    </div>
+    
+    <!-- Screen 3: Main Game Board -->
+    <div id="game-screen" class="screen">
+        <div id="player-huds"></div>
+        <h1>女巫的毒药</h1>
+        <div id="game-board"></div>
+    </div>
+
+    <!-- Overlay: Antidote Challenge -->
+    <div id="antidote-overlay" class="overlay">
+        <div class="overlay-content">
+            <h2 id="antidote-title">完成朗读才能解毒</h2>
+            <p id="antidote-victim"></p>
+            <div id="antidote-words"></div>
+            <button id="read-aloud-btn" class="overlay-btn">已完成朗读</button>
+        </div>
+    </div>
+
+    <!-- Overlay: Game Over Results -->
+    <div id="game-over-overlay" class="overlay">
+        <div class="overlay-content">
+            <h2>对决结束</h2>
+            <ul id="results-list"></ul>
+            <div class="game-over-buttons">
+                 <button id="play-again-btn" class="overlay-btn">再来一局</button>
+                 <button id="change-words-btn" class="overlay-btn">更换单词</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            // Default word data if no custom list is provided
+            const defaultWordData = [
+                { word: 'Ethereal', phonetic: '/ɪˈθɪriəl/', meaning: '飘渺的' }, { word: 'Serendipity', phonetic: '/ˌsɛrənˈdɪpɪti/', meaning: '意外发现' },
+                { word: 'Ephemeral', phonetic: '/ɪˈfɛmərəl/', meaning: '短暂的' }, { word: 'Labyrinth', phonetic: '/ˈlæbərɪnθ/', meaning: '迷宫' },
+                { word: 'Incandescent', phonetic: '/ˌɪnkænˈdɛsnt/', meaning: '炽热的' }, { word: 'Quintessence', phonetic: '/kwɪnˈtɛsns/', meaning: '精华' },
+                { word: 'Mellifluous', phonetic: '/məˈlɪfluəs/', meaning: '流畅的' }, { word: 'Nebulous', phonetic: '/ˈnɛbjələs/', meaning: '模糊的' },
+                { word: 'Somnambulist', phonetic: '/sɑmˈnæmbjəlɪst/', meaning: '梦游者' }, { word: 'Elixir', phonetic: '/ɪˈlɪksər/', meaning: '长生不老药' },
+                { word: 'Oblivion', phonetic: '/əˈblɪviən/', meaning: '遗忘' }, { word: 'Petrichor', phonetic: '/ˈpɛtrɪˌkɔr/', meaning: '雨后泥土的气息' },
+                { word: 'Aurora', phonetic: '/əˈrɔrə/', meaning: '极光' }, { word: 'Cynosure', phonetic: '/ˈsaɪnəˌʃʊr/', meaning: '焦点' },
+                { word: 'Phantasm', phonetic: '/ˈfæntæzəm/', meaning: '幻影' }, { word: 'Ineffable', phonetic: '/ɪnˈɛfəbəl/', meaning: '难以形容的' }
+            ];
+
+            const playerColors = ['--player-1-color', '--player-2-color', '--player-3-color', '--player-4-color'];
+            let gameState = {}; // Main object to hold the game's state
+            let audioInitialized = false;
+
+            // --- Sound Synthesis Setup (Tone.js) ---
+            const sounds = {
+                click: new Tone.Synth({ oscillator: { type: 'triangle' }, envelope: { attack: 0.005, decay: 0.1, sustain: 0.05, release: 0.1 } }).toDestination(),
+                flip: new Tone.PluckSynth({ attackNoise: 0.5, dampening: 4000, resonance: 0.8 }).toDestination(),
+                poison: new Tone.FMSynth({ harmonicity: 1.2, modulationIndex: 10, detune: 0, oscillator: { type: 'sine' }, envelope: { attack: 0.01, decay: 0.5, sustain: 0.1, release: 1 }, modulation : { type : 'square' }, modulationEnvelope : { attack: 0.01, decay: 0.5, sustain: 0.3, release: 1 } }).toDestination(),
+                antidote: new Tone.Synth({ oscillator: { type: 'sine' }, envelope: { attack: 0.01, decay: 0.2, sustain: 0.3, release: 0.5 } }).toDestination(),
+                victory: new Tone.Synth({ oscillator: { type: 'sawtooth' }, envelope: { attack: 0.05, decay: 0.2, sustain: 0.5, release: 0.8 } }).toDestination()
+            };
+            sounds.antidote.volume.value = -6; // Make antidote sound a bit softer
+            sounds.victory.volume.value = -3;
+
+            // --- Cache DOM Elements ---
+            const screens = {
+                playerSelect: document.getElementById('player-select-screen'),
+                trapSetting: document.getElementById('trap-setting-screen'),
+                game: document.getElementById('game-screen'),
+                antidote: document.getElementById('antidote-overlay'),
+                gameOver: document.getElementById('game-over-overlay'),
+            };
+
+            const DOMElements = {
+                playerCountBtns: document.querySelectorAll('.player-count-btn'),
+                trapSetterName: document.getElementById('trap-setter-name'),
+                wordSelectionGrid: document.getElementById('word-selection-grid'),
+                playerHUDsContainer: document.getElementById('player-huds'),
+                gameBoard: document.getElementById('game-board'),
+                antidoteTitle: document.getElementById('antidote-title'),
+                antidoteVictim: document.getElementById('antidote-victim'),
+                antidoteWords: document.getElementById('antidote-words'),
+                readAloudBtn: document.getElementById('read-aloud-btn'),
+                resultsList: document.getElementById('results-list'),
+                playAgainBtn: document.getElementById('play-again-btn'),
+                changeWordsBtn: document.getElementById('change-words-btn'), 
+                wordTextarea: document.getElementById('word-textarea'),
+                wordFileInput: document.getElementById('word-file-input'),
+                fileInputLabel: document.querySelector('.file-input-label'),
+                backgroundContainer: document.getElementById('background-animations'),
+            };
+            
+            // --- Audio Initialization ---
+            const initAudio = async () => {
+                if (audioInitialized) return;
+                await Tone.start();
+                audioInitialized = true;
+                console.log("Audio context started.");
+            };
+
+            // --- Animation and General Initialization ---
+            const createBackgroundElements = () => {
+                const container = DOMElements.backgroundContainer;
+                container.innerHTML = ''; 
+                for (let i = 0; i < 40; i++) {
+                    const particle = document.createElement('div');
+                    particle.className = 'particle';
+                    particle.style.left = `${Math.random() * 100}%`;
+                    particle.style.top = `${Math.random() * 100}%`;
+                    particle.style.width = `${Math.random() * 3 + 1}px`;
+                    particle.style.height = particle.style.width;
+                    particle.style.animationDuration = `${Math.random() * 8 + 7}s`;
+                    particle.style.animationDelay = `${Math.random() * 15}s`;
+                    container.appendChild(particle);
+                }
+                const mushroomPositions = [
+                    { left: '10%', bottom: '5px', size: 80, color: 'var(--player-3-color)'},
+                    { left: '85%', bottom: '15px', size: 60, color: 'var(--player-1-color)'},
+                    { left: '5%', bottom: '-10px', size: 50, color: 'var(--player-2-color)'},
+                    { left: '90%', bottom: '0px', size: 90, color: 'var(--player-4-color)'},
+                ];
+                mushroomPositions.forEach(pos => {
+                    const mushroom = document.createElement('div');
+                    mushroom.className = 'glowing-mushroom';
+                    mushroom.style.left = pos.left;
+                    mushroom.style.bottom = pos.bottom;
+                    mushroom.style.width = `${pos.size}px`;
+                    mushroom.style.height = `${pos.size * 0.9}px`;
+                    mushroom.style.setProperty('--mushroom-color', pos.color);
+                    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+                    svg.setAttribute("viewBox", "0 0 60 70");
+                    svg.innerHTML = `
+                         <defs>
+                            <radialGradient id="mushroom-gradient-${pos.size}" cx="50%" cy="100%" r="90%">
+                                <stop offset="0%" stop-color="${pos.color}" />
+                                <stop offset="100%" stop-color="#333" />
+                            </radialGradient>
+                         </defs>
+                        <path d="M5,30 C5,0 55,0 55,30 Z" fill="url(#mushroom-gradient-${pos.size})" />
+                        <rect x="25" y="30" width="10" height="40" fill="rgba(216, 208, 255, 0.7)" />
+                    `;
+                    mushroom.appendChild(svg);
+                    container.appendChild(mushroom);
+                });
+            };
+            
+            const init = () => {
+                createBackgroundElements();
+                
+                // Add click sound to all relevant buttons
+                document.querySelectorAll('button').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        initAudio(); // Ensure audio is ready
+                        sounds.click.triggerAttackRelease('C5', '8n');
+                    });
+                });
+
+                DOMElements.playerCountBtns.forEach(btn => {
+                    btn.addEventListener('click', () => handleGameSetup(parseInt(btn.dataset.count)));
+                });
+                DOMElements.playAgainBtn.addEventListener('click', () => restartGame()); 
+                DOMElements.changeWordsBtn.addEventListener('click', () => resetToMainMenu()); 
+                DOMElements.fileInputLabel.addEventListener('click', () => DOMElements.wordFileInput.click());
+                
+                // --- MODIFIED: File Input Handler for TXT and XLSX ---
+                DOMElements.wordFileInput.addEventListener('change', (e) => {
+                    const file = e.target.files[0];
+                    if (!file) return;
+
+                    const reader = new FileReader();
+                    const fileName = file.name.toLowerCase();
+
+                    if (fileName.endsWith('.txt')) {
+                        reader.onload = (e) => {
+                            DOMElements.wordTextarea.value = e.target.result;
+                        };
+                        reader.readAsText(file);
+                    } else if (fileName.endsWith('.xlsx') || fileName.endsWith('.xls')) {
+                        reader.onload = (e) => {
+                            try {
+                                const data = new Uint8Array(e.target.result);
+                                const workbook = XLSX.read(data, { type: 'array' });
+                                const firstSheetName = workbook.SheetNames[0];
+                                const worksheet = workbook.Sheets[firstSheetName];
+                                // Convert sheet to array of arrays, assuming words are in the first column.
+                                const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+
+                                const words = jsonData
+                                    .map(row => row[0]) // Get the first cell of each row
+                                    .filter(word => word && typeof word === 'string' && word.trim() !== '') // Ensure it's a non-empty string
+                                    .join('\n');
+
+                                DOMElements.wordTextarea.value = words;
+                                if (!words) {
+                                   // Use a custom modal or a less intrusive notification in a real app
+                                   console.warn('无法从Excel文件中读取到单词。请确保单词在第一列。');
+                                }
+                            } catch (error) {
+                                console.error("Error parsing Excel file:", error);
+                                // Use a custom modal or a less intrusive notification in a real app
+                                console.error('读取Excel文件失败，请检查文件格式是否正确。');
+                            }
+                        };
+                        reader.readAsArrayBuffer(file);
+                    } else {
+                        // Use a custom modal or a less intrusive notification in a real app
+                        console.warn('不支持的文件类型。请上传 .txt 或 .xlsx 文件。');
+                    }
+                });
+            };
+            
+            // --- Game Flow and State Management ---
+            const resetToMainMenu = () => {
+                DOMElements.wordTextarea.value = '';
+                DOMElements.wordFileInput.value = '';
+                showScreen('playerSelect');
+            };
+
+            const handleGameSetup = (playerCount) => {
+                initAudio(); // Initialize audio on first real action
+                const customText = DOMElements.wordTextarea.value.trim();
+                const words = customText ? parseWordList(customText) : defaultWordData;
+
+                if (words.length < 16) {
+                    // Use a custom modal or a less intrusive notification in a real app
+                    console.warn('词库至少需要16个单词！');
+                    return;
+                }
+                setupGame(playerCount, words);
+            };
+            
+            const parseWordList = (text) => {
+                return text.split('\n')
+                           .map(line => line.trim())
+                           .filter(line => line)
+                           .map(word => ({ word: word, phonetic: '', meaning: '' }));
+            };
+
+            const setupGame = (playerCount, wordList) => {
+                gameState = { playerCount, wordList, players: [], currentTurn: 0, wordPool: shuffle([...wordList]).slice(0, 16), revealedWords: [], availableCardIndexes: Array.from({ length: 16 }, (_, i) => i), lockBoard: false, };
+                for (let i = 0; i < playerCount; i++) {
+                    gameState.players.push({ id: i, name: `玩家 ${i + 1}`, poisonCount: 0, trapWord: null, color: playerColors[i] });
+                }
+                startTrapSettingPhase();
+            };
+            
+            const restartGame = () => {
+                 setupGame(gameState.playerCount, gameState.wordList);
+            };
+
+            const startTrapSettingPhase = (playerIndex = 0) => {
+                if (playerIndex >= gameState.playerCount) {
+                    startGame();
+                    return;
+                }
+                const currentPlayer = gameState.players[playerIndex];
+                DOMElements.trapSetterName.textContent = `${currentPlayer.name}, 选择“毒药”`;
+                DOMElements.trapSetterName.style.color = `var(${currentPlayer.color})`;
+                DOMElements.wordSelectionGrid.innerHTML = '';
+                
+                gameState.wordPool.forEach(wordObj => {
+                    const btn = document.createElement('button');
+                    btn.className = 'word-selection-btn';
+                    btn.textContent = wordObj.word;
+                    btn.addEventListener('click', () => {
+                        sounds.click.triggerAttackRelease('F5', '8n'); // Higher pitch for selection
+                        currentPlayer.trapWord = wordObj.word;
+                        startTrapSettingPhase(playerIndex + 1);
+                    });
+                    DOMElements.wordSelectionGrid.appendChild(btn);
+                });
+
+                showScreen('trapSetting');
+            };
+            
+            const startGame = () => {
+                renderHUD();
+                renderBoard();
+                updateTurnHighlight();
+                showScreen('game');
+            };
+            
+            // --- Rendering Functions ---
+            const renderHUD = () => {
+                DOMElements.playerHUDsContainer.innerHTML = '';
+                gameState.players.forEach(p => {
+                    const hud = document.createElement('div');
+                    hud.className = `player-hud hud-p${p.id + 1}`;
+                    hud.id = `hud-${p.id}`;
+                    hud.style.borderColor = `var(${p.color})`;
+                    hud.innerHTML = `
+                        <div style="color: var(${p.color}); font-weight: bold;">${p.name}</div>
+                        <div class="poison-count">☠️ x ${p.poisonCount}</div>
+                    `;
+                    DOMElements.playerHUDsContainer.appendChild(hud);
+                });
+            };
+
+            const renderBoard = () => {
+                DOMElements.gameBoard.innerHTML = '';
+                gameState.wordPool.forEach((wordObj, index) => {
+                    const card = document.createElement('div');
+                    card.className = 'card';
+                    card.dataset.index = index;
+                    card.innerHTML = `
+                        <div class="word">${wordObj.word}</div>
+                        <div class="phonetic">${wordObj.phonetic}</div>
+                        <div class="meaning">${wordObj.meaning}</div>
+                    `;
+                    card.addEventListener('click', () => handleCardClick(index));
+                    DOMElements.gameBoard.appendChild(card);
+                });
+            };
+
+            // --- Core Game Logic ---
+            const handleCardClick = (index) => {
+                if (gameState.lockBoard) return;
+                const card = DOMElements.gameBoard.children[index];
+                if (card.classList.contains('revealed')) return;
+                
+                gameState.lockBoard = true;
+                const clickedWord = gameState.wordPool[index].word;
+                
+                let trapSprung = false;
+                for (const player of gameState.players) {
+                    if (player.id !== gameState.currentTurn && player.trapWord === clickedWord) {
+                        trapSprung = true;
+                        const victim = gameState.players[gameState.currentTurn];
+                        const trapper = player;
+                        
+                        sounds.poison.triggerAttackRelease('C2', '0.5'); // Play poison sound
+                        victim.poisonCount++;
+                        card.classList.add('poisoned');
+                        renderHUD();
+                        
+                        setTimeout(() => showAntidoteChallenge(victim, trapper), 1200);
+                        break;
+                    }
+                }
+
+                if (!trapSprung) {
+                    sounds.flip.triggerAttackRelease('C4', '8n', Tone.now()); // Play safe flip sound
+                    card.classList.add('revealed');
+                    gameState.revealedWords.push(clickedWord);
+                    const cardIndexInAvailable = gameState.availableCardIndexes.indexOf(index);
+                    if (cardIndexInAvailable > -1) {
+                       gameState.availableCardIndexes.splice(cardIndexInAvailable, 1);
+                    }
+                    setTimeout(() => nextTurn(), 300);
+                }
+            };
+            
+            const showAntidoteChallenge = (victim, trapper) => {
+                DOMElements.antidoteVictim.textContent = `${victim.name} 吃到了 ${trapper.name} 的“毒药”！`;
+                DOMElements.antidoteWords.innerHTML = '';
+                
+                const antidotePool = shuffle([...gameState.wordPool]).slice(0, 4);
+                
+                antidotePool.forEach(wordObj => {
+                    const chip = document.createElement('div');
+                    chip.className = 'word-chip';
+                    chip.textContent = wordObj.word;
+                    DOMElements.antidoteWords.appendChild(chip);
+                });
+                
+                DOMElements.readAloudBtn.onclick = () => {
+                    // Play antidote success sound
+                    const now = Tone.now();
+                    sounds.antidote.triggerAttackRelease('C5', '8n', now);
+                    sounds.antidote.triggerAttackRelease('E5', '8n', now + 0.1);
+                    sounds.antidote.triggerAttackRelease('G5', '8n', now + 0.2);
+
+                    screens.antidote.classList.remove('active');
+                    resetTrapperTrap(trapper);
+                };
+
+                screens.antidote.classList.add('active');
+            };
+
+            const resetTrapperTrap = (trapper) => {
+                const sprungTrapWord = trapper.trapWord;
+                const cardIndexOfSprungTrap = gameState.wordPool.findIndex(w => w.word === sprungTrapWord);
+                
+                const cardElement = DOMElements.gameBoard.children[cardIndexOfSprungTrap];
+                cardElement.classList.add('revealed');
+                
+                const cardIndexInAvailable = gameState.availableCardIndexes.indexOf(cardIndexOfSprungTrap);
+                if (cardIndexInAvailable > -1) {
+                    gameState.availableCardIndexes.splice(cardIndexInAvailable, 1);
+                }
+                if (!gameState.revealedWords.includes(sprungTrapWord)) {
+                   gameState.revealedWords.push(sprungTrapWord);
+                }
+                
+                trapper.trapWord = null;
+
+                const remainingCards = gameState.wordPool.filter((_, i) => gameState.availableCardIndexes.includes(i) && !gameState.revealedWords.includes(gameState.wordPool[i].word));
+                if (remainingCards.length === 0) {
+                     nextTurn();
+                     return;
+                }
+
+                DOMElements.trapSetterName.textContent = `${trapper.name}, 请重新选择“毒药”`;
+                DOMElements.trapSetterName.style.color = `var(${trapper.color})`;
+                DOMElements.wordSelectionGrid.innerHTML = '';
+                
+                remainingCards.forEach(wordObj => {
+                    const btn = document.createElement('button');
+                    btn.className = 'word-selection-btn';
+                    btn.textContent = wordObj.word;
+                    btn.addEventListener('click', () => {
+                         sounds.click.triggerAttackRelease('F5', '8n');
+                         trapper.trapWord = wordObj.word;
+                         showScreen('game');
+                         nextTurn();
+                    });
+                    DOMElements.wordSelectionGrid.appendChild(btn);
+                });
+                showScreen('trapSetting');
+            };
+
+            const nextTurn = () => {
+                 if (gameState.availableCardIndexes.length <= 0) {
+                    endGame();
+                    return;
+                }
+                gameState.currentTurn = (gameState.currentTurn + 1) % gameState.playerCount;
+                updateTurnHighlight();
+                gameState.lockBoard = false;
+            };
+
+            const updateTurnHighlight = () => {
+                document.querySelectorAll('.player-hud').forEach(hud => hud.classList.remove('active'));
+                const activeHud = document.getElementById(`hud-${gameState.currentTurn}`);
+                if (activeHud) {
+                   activeHud.classList.add('active');
+                }
+            };
+            
+            const endGame = () => {
+                DOMElements.resultsList.innerHTML = '';
+                const sortedPlayers = [...gameState.players].sort((a, b) => a.poisonCount - b.poisonCount);
+                
+                // Play victory sound for the winner(s)
+                const now = Tone.now();
+                sounds.victory.triggerAttackRelease('C4', '4n', now);
+                sounds.victory.triggerAttackRelease('E4', '4n', now + 0.2);
+                sounds.victory.triggerAttackRelease('G4', '4n', now + 0.4);
+                sounds.victory.triggerAttackRelease('C5', '2n', now + 0.6);
+
+                sortedPlayers.forEach(p => {
+                    const li = document.createElement('li');
+                    li.textContent = `${p.name}: 中毒 ${p.poisonCount} 次`;
+                    li.style.color = `var(${p.color})`;
+                    if (p.poisonCount === sortedPlayers[0].poisonCount) {
+                        li.textContent += " ✨胜利者!";
+                    }
+                    DOMElements.resultsList.appendChild(li);
+                });
+                showScreen('gameOver');
+            };
+
+            // --- Utility Functions ---
+            const showScreen = (screenKey) => {
+                Object.values(screens).forEach(s => s.classList.remove('active'));
+                if (screens[screenKey]) {
+                    screens[screenKey].classList.add('active');
+                }
+            };
+
+            const shuffle = (array) => {
+                for (let i = array.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [array[i], array[j]] = [array[j], array[i]];
+                }
+                return array;
+            };
+
+            // Start the application
+            init();
+        });
+    </script>
+<!-- ================= 新增：返回游戏大厅悬浮按钮 ================= -->
+<button id="backToLobbyBtn" onclick="exitToLobby()" style="
+    position: fixed;
+    top: 15px;
+    left: 15px;
+    z-index: 999999;
+    padding: 8px 16px;
+    font-size: 14px;
+    font-weight: bold;
+    color: #3C281E;
+    background-color: #F5B041;
+    border: 3px solid #5A3E2D;
+    border-radius: 16px;
+    box-shadow: 0 4px 0 #5A3E2D;
+    cursor: pointer;
+    font-family: sans-serif;
+    user-select: none;
+">🏠 返回游戏大厅</button>
+
+<script>
+function exitToLobby() {
+    // 1. 如果处于全屏状态，自动退出全屏
+    try {
+        if (document.fullscreenElement || document.webkitFullscreenElement || (window.parent && window.parent.document.fullscreenElement)) {
+            if (document.exitFullscreen) {
+                document.exitFullscreen().catch(function(){});
+            } else if (document.webkitExitFullscreen) {
+                document.webkitExitFullscreen();
+            } else if (window.parent && window.parent.document.exitFullscreen) {
+                window.parent.document.exitFullscreen().catch(function(){});
+            }
+        }
+    } catch(e) {}
+
+    // 2. 保留 branch 分行参数并跳转回 page_game.html
+    var urlParams = new URLSearchParams(window.location.search);
+    var branch = urlParams.get('branch');
+    window.location.href = 'page_game.html' + (branch ? '?branch=' + branch : '');
+}
+</script>
+<!-- ============================================================ -->
+</body>
+</html>

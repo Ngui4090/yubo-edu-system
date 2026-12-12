@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>黄金矿工 - 课堂动态抽答</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; margin: 0; padding: 0; }
+    body { background: #14111d; font-family: 'Segoe UI', "Microsoft YaHei", sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; overflow: hidden; color: #fff; }
+    .toolbar { width: 1000px; max-width: 95vw; background: linear-gradient(180deg, #3d2c1d 0%, #24180d 100%); border: 3px solid #7d4f27; border-bottom: none; border-radius: 12px 12px 0 0; padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .toolbar-group { display: flex; align-items: center; gap: 10px; }
+    .btn { background: linear-gradient(180deg, #ffd166 0%, #f77f00 100%); border: 2px solid #fff; border-radius: 8px; padding: 6px 14px; color: #2b1100; font-weight: 900; font-size: 14px; cursor: pointer; box-shadow: 0 3px 0 #b35900; }
+    .btn-secondary { background: linear-gradient(180deg, #4cc9f0 0%, #4361ee 100%); color: #fff; border-color: #e0f2fe; box-shadow: 0 3px 0 #3a0ca3; }
+    .btn-danger { background: linear-gradient(180deg, #f72585 0%, #b5179e 100%); color: #fff; border-color: #ffccd5; box-shadow: 0 3px 0 #7209b7; }
+    select { background: #fff8e7; color: #4a2810; border: 2px solid #d4a373; border-radius: 6px; padding: 5px 10px; font-size: 14px; font-weight: bold; }
+    .game-box { position: relative; width: 1000px; max-width: 95vw; height: 640px; max-height: 78vh; border: 4px solid #5c3a21; border-radius: 0 0 12px 12px; overflow: hidden; background: #000; }
+    canvas { display: block; width: 100%; height: 100%; }
+    .modal-overlay { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.75); display: none; justify-content: center; align-items: center; z-index: 50; }
+    .modal-card { background: linear-gradient(180deg, #fffbee 0%, #ffdf9e 100%); border: 6px solid #e17055; border-radius: 20px; padding: 30px 50px; text-align: center; min-width: 340px; }
+    .modal-title { font-size: 22px; color: #c0392b; font-weight: 900; margin-bottom: 8px; }
+    .modal-name { font-size: 46px; font-weight: 900; color: #2c3e50; margin: 15px 0 25px; border-bottom: 3px dashed #d35400; padding-bottom: 8px; }
+    .dialog-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: none; justify-content: center; align-items: center; z-index: 100; }
+    .dialog-box { background: #2b2d42; border: 2px solid #8d99ae; border-radius: 12px; width: 420px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+    .dialog-box input, .dialog-box textarea { width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #4a4e69; background: #1f202e; color: #fff; font-size: 14px; }
+    .dialog-box textarea { height: 150px; }
+    .dialog-actions { display: flex; justify-content: flex-end; gap: 10px; }
+    .sound-toggle { cursor: pointer; font-size: 20px; background: none; border: none; }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <div class="toolbar-group"><label style="font-size:14px;font-weight:bold;color:#ffeaa7;">当前班级:</label><select id="accountSelect" onchange="changeAccount(this.value)"></select><button class="btn btn-secondary" onclick="openModal('newAccountModal')">+ 新建班级</button><button class="btn btn-danger" onclick="deleteAccount()">删除</button></div>
+    <div class="toolbar-group"><button class="sound-toggle" onclick="toggleAudio()" id="soundBtn">🔊</button><button class="btn btn-secondary" onclick="openRosterModal()">📝 名单设置</button><button class="btn" onclick="resetGame()">🔄 重置矿洞</button></div>
+  </div>
+  <div class="game-box" id="gameBox">
+    <canvas id="canvas" width="1000" height="640"></canvas>
+    <div class="modal-overlay" id="resultModal"><div class="modal-card"><div class="modal-title">🎉 抓取成功！请回答问题 🎉</div><div class="modal-name" id="winnerDisplay"></div><button class="btn" style="font-size:16px;padding:10px 30px;" onclick="closeResultModal()">继续下一位 (空格)</button></div></div>
+  </div>
+  <p style="margin-top:10px;font-size:14px;color:#94a3b8;">🎮 按 <b>【空格键】</b> 或 <b>【点击画面】</b> 抓取正在移动的学生矿石！</p>
+  <div class="dialog-overlay" id="newAccountModal"><div class="dialog-box"><h3>新建班级</h3><input type="text" id="newAccountName" placeholder="例如：高二(1)班" maxlength="15"><div class="dialog-actions"><button class="btn btn-secondary" onclick="closeModal('newAccountModal')">取消</button><button class="btn" onclick="createAccount()">创建</button></div></div></div>
+  <div class="dialog-overlay" id="editRosterModal"><div class="dialog-box"><h3>编辑学生名单</h3><textarea id="rosterTextarea" placeholder="张三&#10;李四"></textarea><div class="dialog-actions"><button class="btn btn-secondary" onclick="closeModal('editRosterModal')">取消</button><button class="btn" onclick="saveRoster()">保存</button></div></div></div>
+  <script>
+    const AudioSys = { ctx: null, muted: false, init() { if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)(); }, tone(f, t, d, v = 0.2) { if (this.muted) return; this.init(); try { const o = this.ctx.createOscillator(), g = this.ctx.createGain(); o.type = t; o.frequency.setValueAtTime(f, this.ctx.currentTime); g.gain.setValueAtTime(v, this.ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + d); o.connect(g); g.connect(this.ctx.destination); o.start(); o.stop(this.ctx.currentTime + d); } catch{} }, launch() { this.tone(240, 'sawtooth', 0.25, 0.15); }, hit() { this.tone(550, 'triangle', 0.15, 0.3); }, win() { [330,392,493,659,784].forEach((f,i)=>setTimeout(()=>this.tone(f,'sine',0.25,0.2),i*90)); } };
+    function toggleAudio() { AudioSys.muted = !AudioSys.muted; document.getElementById('soundBtn').innerText = AudioSys.muted ? '🔇' : '🔊'; }
+    const STORAGE_KEY = 'GOLD_MINER_DYNAMIC_DB'; let appData = { current: '初二(3)班', classes: { '初二(3)班': ['陈伟','林静','张子豪','王雨桐','刘博文','杨乐乐','孙泽','赵子萱','周雨','吴天宇','郑浩','冯晓','郭嘉','韩梅梅','李雷'] } };
+    function loadData() { try { const d = JSON.parse(localStorage.getItem(STORAGE_KEY)); if (d && d.classes) appData = d; } catch {} renderSelect(); }
+    function saveData() { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); }
+    function renderSelect() { const s = document.getElementById('accountSelect'); s.innerHTML = ''; Object.keys(appData.classes).forEach(c => { const o = document.createElement('option'); o.value = c; o.innerText = c; if (c === appData.current) o.selected = true; s.appendChild(o); }); }
+    function changeAccount(v) { appData.current = v; saveData(); resetGame(); }
+    function openModal(id) { document.getElementById(id).style.display = 'flex'; }
+    function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+    function createAccount() { const v = document.getElementById('newAccountName').value.trim(); if (!v || appData.classes[v]) return alert('名称无效或已存在'); appData.classes[v] = ['学生A','学生B','学生C']; appData.current = v; saveData(); renderSelect(); closeModal('newAccountModal'); resetGame(); }
+    function deleteAccount() { if (Object.keys(appData.classes).length <= 1) return alert('至少保留一个班级！'); if (confirm(`删除 ${appData.current}？`)) { delete appData.classes[appData.current]; appData.current = Object.keys(appData.classes)[0]; saveData(); renderSelect(); resetGame(); } }
+    function openRosterModal() { document.getElementById('rosterTextarea').value = (appData.classes[appData.current] || []).join('\n'); openModal('editRosterModal'); }
+    function saveRoster() { const a = document.getElementById('rosterTextarea').value.split(/[\n,，\s]+/).filter(x => x.trim()); if (!a.length) return alert('名单不能为空'); appData.classes[appData.current] = a; saveData(); closeModal('editRosterModal'); resetGame(); }
+    const canvas = document.getElementById('canvas'), ctx = canvas.getContext('2d');
+    const ORIGIN_X = 500, ORIGIN_Y = 85, MIN_LEN = 50, MAX_LEN = 680, GROUND_TOP = 100, SPAWN_MIN_Y = GROUND_TOP + (canvas.height - GROUND_TOP) * 0.25, SPAWN_MAX_Y = canvas.height - 35, SPAWN_MIN_X = 40, SPAWN_MAX_X = canvas.width - 40;
+    let hook = { angle: 0, angleSpeed: 0.022, angleDir: 1, maxAngle: Math.PI / 2.25, length: MIN_LEN, state: 'SWING', baseSpeed: 13, target: null }, minerals = [], particles = [], isModalShowing = false;
+    const TYPE_CONFIGS = { smallGold: { type: 'gold', r: 24, weight: 1.0, speedRange: [1.2, 2.0], color1: '#ffea00', color2: '#d48806', stroke: '#873800' }, medGold: { type: 'gold', r: 32, weight: 1.4, speedRange: [0.8, 1.4], color1: '#ffd700', color2: '#b86200', stroke: '#663000' }, bigGold: { type: 'gold', r: 42, weight: 2.2, speedRange: [0.4, 0.8], color1: '#e5a50a', color2: '#994400', stroke: '#4d1e00' }, diamond: { type: 'diamond', r: 22, weight: 0.6, speedRange: [2.0, 3.0], color1: '#9df9ff', color2: '#0077b6', stroke: '#023e8a' }, tntBag: { type: 'bag', r: 26, weight: 0.9, speedRange: [1.2, 2.2], color1: '#ff4d6d', color2: '#a4133c', stroke: '#590d22' } };
+    function makeIrregularPolygon(r, n) { return Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2, rr = r * (0.85 + Math.random() * 0.3); return { x: Math.cos(a) * rr, y: Math.sin(a) * rr }; }); }
+    function resetGame() {
+      const students = appData.classes[appData.current] || []; minerals = []; particles = []; hook.state = 'SWING'; hook.length = MIN_LEN; hook.target = null; isModalShowing = false; document.getElementById('resultModal').style.display = 'none';
+      const keys = Object.keys(TYPE_CONFIGS);
+      students.forEach((name, i) => {
+        const cfg = TYPE_CONFIGS[keys[Math.floor(Math.random() * keys.length)]], sp = cfg.speedRange[0] + Math.random() * (cfg.speedRange[1] - cfg.speedRange[0]), ang = Math.random() * Math.PI * 2;
+        minerals.push({ id: i, name, x: SPAWN_MIN_X + Math.random() * (SPAWN_MAX_X - SPAWN_MIN_X), y: SPAWN_MIN_Y + Math.random() * (SPAWN_MAX_Y - SPAWN_MIN_Y), vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, radius: cfg.r, weight: cfg.weight, type: cfg.type, color1: cfg.color1, color2: cfg.color2, stroke: cfg.stroke, polygon: makeIrregularPolygon(cfg.r, 8), active: true });
+      });
+    }
+    function shootHook() { if (hook.state === 'SWING' && !isModalShowing) { hook.state = 'SHOOT'; AudioSys.launch(); } }
+    function closeResultModal() { document.getElementById('resultModal').style.display = 'none'; isModalShowing = false; if (!minerals.some(m => m.active)) setTimeout(() => { alert('本轮所有同学都已点完！'); resetGame(); }, 200); }
+    function drawLoop() {
+      if (!isModalShowing) {
+        minerals.forEach(m => { if (!m.active || m === hook.target) return; m.x += m.vx; m.y += m.vy; if (m.x - m.radius < SPAWN_MIN_X || m.x + m.radius > SPAWN_MAX_X) m.vx *= -1; if (m.y - m.radius < SPAWN_MIN_Y || m.y + m.radius > SPAWN_MAX_Y) m.vy *= -1; });
+        if (hook.state === 'SWING') { hook.angle += hook.angleSpeed * hook.angleDir; if (hook.angle > hook.maxAngle) { hook.angle = hook.maxAngle; hook.angleDir = -1; } else if (hook.angle < -hook.maxAngle) { hook.angle = -hook.maxAngle; hook.angleDir = 1; } }
+        else if (hook.state === 'SHOOT') {
+          hook.length += hook.baseSpeed; const hx = ORIGIN_X + Math.sin(hook.angle) * hook.length, hy = ORIGIN_Y + Math.cos(hook.angle) * hook.length;
+          if (hx < 15 || hx > canvas.width - 15 || hy > canvas.height - 15 || hook.length >= MAX_LEN) hook.state = 'RETRACT';
+          for (let m of minerals) { if (m.active && Math.hypot(hx - m.x, hy - m.y) < m.radius + 12) { m.active = false; hook.target = m; hook.state = 'RETRACT'; AudioSys.hit(); break; } }
+        } else if (hook.state === 'RETRACT') {
+          hook.length -= hook.target ? (hook.baseSpeed / hook.target.weight) : hook.baseSpeed;
+          if (hook.target) { hook.target.x = ORIGIN_X + Math.sin(hook.angle) * hook.length; hook.target.y = ORIGIN_Y + Math.cos(hook.angle) * hook.length; }
+          if (hook.length <= MIN_LEN) { hook.length = MIN_LEN; hook.state = 'SWING'; if (hook.target) { isModalShowing = true; document.getElementById('winnerDisplay').innerText = hook.target.name; document.getElementById('resultModal').style.display = 'flex'; AudioSys.win(); hook.target = null; } }
+        }
+      }
+      ctx.fillStyle = '#5ec4e8'; ctx.fillRect(0, 0, canvas.width, GROUND_TOP); ctx.fillStyle = '#52b788'; ctx.fillRect(0, GROUND_TOP - 10, canvas.width, 10);
+      const dirt = ctx.createLinearGradient(0, GROUND_TOP, 0, canvas.height); dirt.addColorStop(0, '#74492b'); dirt.addColorStop(1, '#231207'); ctx.fillStyle = dirt; ctx.fillRect(0, GROUND_TOP, canvas.width, canvas.height - GROUND_TOP);
+      minerals.forEach(m => {
+        if (!m.active && m !== hook.target) return; ctx.save(); ctx.translate(m.x, m.y);
+        ctx.fillStyle = m.color1; ctx.strokeStyle = m.stroke; ctx.lineWidth = 3; ctx.beginPath(); m.polygon.forEach((pt, i) => i ? ctx.lineTo(pt.x, pt.y) : ctx.moveTo(pt.x, pt.y)); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.font = 'bold 13px "Microsoft YaHei", sans-serif'; const tw = ctx.measureText(m.name).width; ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(-tw/2 - 6, -11, tw + 12, 22); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(m.name, 0, 1); ctx.restore();
+      });
+      const hx = ORIGIN_X + Math.sin(hook.angle) * hook.length, hy = ORIGIN_Y + Math.cos(hook.angle) * hook.length;
+      ctx.beginPath(); ctx.moveTo(ORIGIN_X, ORIGIN_Y); ctx.lineTo(hx, hy); ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.fillStyle = '#ffb703'; ctx.beginPath(); ctx.arc(ORIGIN_X, 65, 18, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffd166'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'left'; ctx.fillText(`剩余学生: ${minerals.filter(m => m.active).length} 人`, 20, 32);
+      requestAnimationFrame(drawLoop);
+    }
+    window.addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); if (isModalShowing) closeResultModal(); else shootHook(); } });
+    canvas.addEventListener('mousedown', shootHook);
+    loadData(); resetGame(); drawLoop();
+  </script>
+</body>
+</html>

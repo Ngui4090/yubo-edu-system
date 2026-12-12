@@ -1,0 +1,1885 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>趣味课堂 - 教学工作台 (多分行单连接优化版)</title>
+    <!-- 主页面负责唯一的 Firebase 初始化 -->
+    <style>
+        :root {
+            --bg-color: #FAF6EE;       
+            --border-color: #5A3E2D;   
+            --card-bg: #F8F4EC;        
+            --text-main: #3C281E;      
+            --accent-blue: #4A90E2;    
+            --accent-yellow: #F5B041;  
+            --accent-orange: #EB984E;  
+            --accent-green: #52BE80;
+            --accent-red: #EC7063;
+            --accent-purple: #AF7AC5;
+        }
+
+        html, body {
+            height: 100%;
+            overflow: hidden;
+        }
+        body {
+            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            color: var(--text-main);
+            margin: 0; padding: 0;
+            background-color: transparent;
+            display: flex; flex-direction: column; align-items: center;
+            height: 100%; box-sizing: border-box;
+        }
+
+        .top-navbar { display: none !important; 
+            width: 100%; background-color: #FFFDF9; border-bottom: 2px solid #EAE6DF;
+            display: flex; justify-content: center; padding: 12px 0;
+            position: sticky; top: 0; z-index: 100;
+        }
+        .nav-container { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+        .nav-item {
+            display: flex; align-items: center; gap: 4px; padding: 8px 12px;
+            font-size: 13px; font-weight: bold; color: var(--text-main);
+            text-decoration: none; border-radius: 18px; cursor: pointer;
+            transition: all 0.2s; border: 2px solid transparent;
+        }
+        .nav-item:hover { background-color: rgba(90, 62, 45, 0.05); }
+        .nav-item.active {
+            background-color: #C0392B; color: white;
+            box-shadow: 0 4px 0px var(--border-color); border: 2px solid var(--border-color);
+        }
+
+        .main-layout {
+            display: flex; width: 100%; max-width: 100%; flex: 1; height: 100%;
+            padding: 4px 6px 14px;
+            box-sizing: border-box; align-items: stretch; overflow: hidden;
+        }
+
+        .left-panel-container { width: 100%; height: 100%; display: flex; flex-direction: column; }
+        .score-manager-block {
+            background: var(--card-bg); border: 4px solid var(--border-color);
+            border-radius: 32px; box-shadow: 0 10px 0px var(--border-color);
+            padding: 20px 24px 16px; box-sizing: border-box; width: 100%; height: 100%;
+            display: flex; flex-direction: column; overflow: hidden;
+        }
+
+        .sub-page-window {
+            width: 100%; height: 78vh; border: 4px solid var(--border-color);
+            border-radius: 32px; box-shadow: 0 12px 0px var(--border-color);
+            background: white; display: none;
+        }
+
+        .roll-call-panel-container {
+            display: flex; gap: 20px; width: 100%; height: 100%; padding: 25px; box-sizing: border-box;
+        }
+        .roll-call-main-box {
+            flex: 1.2; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+        }
+        .roll-checklist-box {
+            flex: 0.8; background: #FAF6EE; border: 3.5px solid var(--border-color); border-radius: 24px;
+            padding: 20px; box-shadow: 0 6px 0 var(--border-color); display: flex; flex-direction: column;
+            max-height: 100%; box-sizing: border-box;
+        }
+        .roll-checklist-header {
+            display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;
+            border-bottom: 2.5px dashed var(--border-color); padding-bottom: 10px;
+        }
+        .roll-checklist-title { font-size: 18px; font-weight: 900; color: var(--text-main); }
+        .roll-btn-row { display: flex; gap: 8px; }
+        .btn-check-action {
+            padding: 5px 12px; font-size: 12px; font-weight: bold; border-radius: 10px;
+            border: 2px solid var(--border-color); box-shadow: 0 2.5px 0 var(--border-color); cursor: pointer;
+        }
+        .roll-checklist-items {
+            display: flex; flex-direction: column; gap: 10px; overflow-y: auto; flex: 1; padding-right: 4px;
+        }
+        .roll-checklist-item {
+            background: white; border: 2.5px solid var(--border-color); border-radius: 14px;
+            padding: 10px 14px; display: flex; align-items: center; justify-content: space-between;
+            font-weight: bold; font-size: 15px; box-shadow: 0 3px 0 var(--border-color); cursor: pointer;
+        }
+        .roll-checkbox {
+            width: 22px; height: 22px; accent-color: var(--accent-green); cursor: pointer;
+        }
+
+        .roll-display-box {
+            width: 480px; height: 330px; background: #FAF6EE;
+            border: 5px solid var(--border-color); border-radius: 32px;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            box-shadow: inset 0 8px 16px rgba(0,0,0,0.08); margin-bottom: 25px; position: relative;
+        }
+        .roll-img {
+            width: 180px; height: 180px; object-fit: contain; mix-blend-mode: multiply; margin-bottom: 12px;
+            transition: transform 0.05s linear;
+        }
+        .roll-name-text { font-size: 32px; font-weight: 900; color: var(--text-main); }
+        .roll-btn-group { display: flex; gap: 20px; }
+        .btn-roll-action {
+            padding: 14px 40px; font-size: 19px; font-weight: 900; border-radius: 22px;
+            border: 3.5px solid var(--border-color); box-shadow: 0 6px 0 var(--border-color); cursor: pointer;
+        }
+        .btn-start-roll { background: var(--accent-green); color: white; }
+        .btn-stop-roll { background: var(--accent-red); color: white; display: none; }
+
+        .leaderboard-panel {
+            background: var(--card-bg); border: 4px solid var(--border-color);
+            border-radius: 32px; box-shadow: 0 12px 0px var(--border-color);
+            padding: 25px; box-sizing: border-box; width: 100%; height: 100%;
+            display: flex; flex-direction: column; overflow-y: auto;
+        }
+        .lb-header { text-align: center; margin-bottom: 20px; }
+        .lb-title { font-size: 26px; font-weight: 900; color: var(--text-main); margin: 0 0 6px 0; }
+        .lb-subtitle { font-size: 13px; color: #7F8C8D; font-weight: bold; margin: 0; }
+        .lb-columns-container {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; flex: 1; align-items: start;
+        }
+        .lb-column {
+            background: #FAF6EE; border: 3px solid var(--border-color);
+            border-radius: 24px; padding: 15px; box-shadow: 0 6px 0 var(--border-color);
+            display: flex; flex-direction: column; max-height: 100%;
+        }
+        .lb-col-title {
+            font-size: 16px; font-weight: 900; text-align: center; padding: 10px;
+            border-radius: 16px; border: 2.5px solid var(--border-color);
+            margin-bottom: 15px; color: white; box-shadow: 0 3px 0 var(--border-color);
+        }
+        .lb-col-title.score-title { background: var(--accent-orange); }
+        .lb-col-title.codex-title { background: var(--accent-blue); }
+        .lb-col-title.overall-title { background: var(--accent-purple); }
+
+        .lb-list {
+            display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding-right: 4px; max-height: 52vh;
+        }
+        .lb-item {
+            background: white; border: 2.5px solid var(--border-color); border-radius: 16px;
+            padding: 10px 12px; display: flex; align-items: center; justify-content: space-between;
+            box-shadow: 0 3px 0 var(--border-color); transition: transform 0.1s; position: relative;
+        }
+        .lb-item:hover { transform: translateY(-2px); }
+        .lb-item.rank-1 { background: #FEF9E7; border-color: #F1C40F; box-shadow: 0 4px 0 #F1C40F; }
+        .lb-item.rank-2 { background: #F2F4F4; border-color: #BDC3C7; box-shadow: 0 4px 0 #BDC3C7; }
+        .lb-item.rank-3 { background: #FBEEE6; border-color: #EDBB99; box-shadow: 0 4px 0 #EDBB99; }
+
+        .lb-rank-badge {
+            width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center;
+            justify-content: center; font-weight: 900; font-size: 13px; border: 2px solid var(--border-color);
+            margin-right: 8px; flex-shrink: 0; background: white;
+        }
+        .rank-1 .lb-rank-badge { background: #F1C40F; color: white; border-color: #D4AC0D; }
+        .rank-2 .lb-rank-badge { background: #BDC3C7; color: white; border-color: #95A5A6; }
+        .rank-3 .lb-rank-badge { background: #E59866; color: white; border-color: #DC7633; }
+
+        .lb-user-info { display: flex; align-items: center; gap: 8px; flex: 1; overflow: hidden; }
+        .lb-avatar-img { width: 36px; height: 36px; object-fit: contain; mix-blend-mode: multiply; flex-shrink: 0; }
+        .lb-avatar-fallback { font-size: 22px; flex-shrink: 0; }
+        .lb-name-box { display: flex; flex-direction: column; overflow: hidden; }
+        .lb-student-name {
+            font-size: 14px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-main);
+        }
+        .lb-detail-sub { font-size: 10px; color: #7F8C8D; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .lb-val-badge {
+            font-size: 13px; font-weight: 900; color: var(--accent-orange);
+            background: #FFFDF9; border: 2px solid var(--border-color); padding: 2px 8px;
+            border-radius: 10px; flex-shrink: 0; text-align: right;
+        }
+
+        .title-action-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px; }
+        .panel-title {
+            background-color: var(--accent-blue); color: white; display: inline-block;
+            padding: 8px 24px; border-radius: 18px; font-size: 20px; margin: 0;
+            border: 3px solid var(--border-color); box-shadow: 0 4px 0px var(--border-color); font-weight: bold;
+        }
+
+        .class-total-badge {
+            background-color: #FFFDF9; color: var(--accent-orange);
+            border: 3.5px solid var(--border-color); border-radius: 18px;
+            padding: 6px 18px; font-size: 17px; font-weight: 900;
+            box-shadow: 0 4px 0px var(--border-color); display: flex; align-items: center; gap: 6px;
+        }
+
+        .class-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+        .account-selector {
+            padding: 8px 14px; font-size: 14px; font-weight: bold; color: var(--text-main);
+            background-color: var(--accent-yellow); border: 3px solid var(--border-color);
+            border-radius: 14px; box-shadow: 0 3px 0px var(--border-color); outline: none; cursor: pointer;
+        }
+
+        .btn-header-action {
+            padding: 8px 14px; font-size: 13px; font-weight: bold; border-radius: 14px;
+            border: 2.5px solid var(--border-color); box-shadow: 0 3px 0 var(--border-color);
+            cursor: pointer; display: flex; align-items: center; gap: 4px;
+        }
+
+        .btn-create-class { background: var(--accent-green); color: white; }
+        .btn-delete-class { background: var(--accent-red); color: white; }
+        .btn-daily-settle { background: var(--accent-purple); color: white; }
+
+        .add-student-box { display: flex; gap: 12px; margin-bottom: 20px; }
+        input[type="text"] {
+            padding: 12px 18px; border: 3px solid var(--border-color); border-radius: 16px;
+            font-size: 15px; background-color: #FFFDF9; color: var(--text-main); outline: none; flex: 1;
+        }
+
+        button {
+            font-family: inherit; cursor: pointer; border: 3px solid var(--border-color);
+            font-weight: bold; transition: transform 0.1s, box-shadow 0.1s;
+        }
+        button:active { transform: translateY(3px); box-shadow: 0 1px 0px var(--border-color) !important; }
+
+        .btn-add {
+            background-color: var(--accent-yellow); color: var(--text-main);
+            padding: 10px 24px; border-radius: 16px; box-shadow: 0 4px 0px var(--border-color); font-size: 15px;
+        }
+
+        .student-grid-container {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px;
+            flex: 1; min-height: 0; max-height: none; overflow-y: auto; padding: 6px 8px 18px 2px;
+        }
+
+        .student-grid-card {
+            background: #FFFDF9; border: 4px solid var(--border-color);
+            border-radius: 28px; padding: 16px; box-shadow: 0 8px 0px var(--border-color);
+            cursor: pointer; transition: transform 0.15s, box-shadow 0.15s;
+            display: flex; flex-direction: column; height: 400px; box-sizing: border-box;
+            user-select: none; position: relative; overflow: visible;
+        }
+
+        .student-grid-card:hover {
+            transform: translateY(-4px); box-shadow: 0 12px 0px var(--border-color); background: #FFFFFF;
+        }
+
+        .evo-pending-badge {
+            position: absolute; top: 12px; right: 12px;
+            background: linear-gradient(135deg, #F5B041, #EB984E);
+            color: white; font-size: 12px; font-weight: 900;
+            padding: 4px 10px; border-radius: 12px;
+            border: 2px solid var(--border-color);
+            box-shadow: 0 3px 0 var(--border-color);
+            z-index: 20; animation: pulseGlow 1.2s infinite;
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { transform: scale(1); box-shadow: 0 3px 0 var(--border-color), 0 0 8px rgba(245,176,65,0.6); }
+            50% { transform: scale(1.08); box-shadow: 0 3px 0 var(--border-color), 0 0 16px rgba(245,176,65,1); }
+        }
+
+        @keyframes staticGoldAura {
+            0%, 100% {
+                box-shadow: 0 0 15px rgba(245, 176, 65, 0.7),
+                            0 0 30px rgba(175, 122, 197, 0.5),
+                            0 8px 0px var(--border-color);
+            }
+            50% {
+                box-shadow: 0 0 25px rgba(241, 196, 15, 0.9),
+                            0 0 45px rgba(235, 152, 78, 0.7),
+                            0 8px 0px var(--border-color);
+            }
+        }
+
+        .card-top-1 {
+            border: 4px solid transparent !important;
+            background: linear-gradient(#FFFDF9, #FFFDF9) padding-box,
+                        linear-gradient(135deg, #F1C40F, #F5B041, #AF7AC5, #E74C3C, #F1C40F) border-box !important;
+            animation: staticGoldAura 2.5s ease-in-out infinite !important;
+        }
+
+        .top-1-badge {
+            align-self: center;
+            margin: -2px 0 6px 0;
+            font-size: 15px; font-weight: 900; padding: 4px 20px; border-radius: 16px;
+            border: 2.5px solid var(--border-color);
+            background: linear-gradient(135deg, #3023ae, #c86dd7);
+            color: #FFFFFF; text-shadow: 0 1px 3px rgba(0,0,0,0.5);
+            box-shadow: 0 0 12px rgba(200, 109, 215, 0.6), 0 3.5px 0 var(--border-color);
+            z-index: 25; letter-spacing: 1.5px;
+            display: inline-flex; align-items: center; gap: 6px;
+        }
+
+        .pet-avatar-wrapper {
+            height: 65%; width: 100%; background: transparent;
+            display: flex; align-items: center; justify-content: center; position: relative; margin-bottom: 4px;
+        }
+
+        .pet-img {
+            width: 100%; height: 100%; max-width: 250px; max-height: 250px;
+            object-fit: contain; mix-blend-mode: multiply;
+        }
+
+        .dying-pet { filter: grayscale(100%) opacity(0.65) !important; animation: none !important; }
+        .dying-badge {
+            position: absolute; top: 12px; right: 12px; background: #EC7063; color: white;
+            font-size: 13px; font-weight: 900; padding: 4px 10px; border-radius: 10px;
+            border: 2px solid var(--border-color); box-shadow: 0 3px 0 var(--border-color); z-index: 10;
+            animation: bounce 1.5s infinite;
+        }
+
+        .floating-pet { animation: floatPet 2.6s ease-in-out infinite; }
+        @keyframes floatPet { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-10px); } }
+
+        .no-pet-box {
+            width: 100%; height: 100%; border: 3px dashed var(--border-color);
+            border-radius: 22px; background: rgba(245, 176, 65, 0.12); display: flex;
+            flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+            color: var(--text-main); font-size: 15px; font-weight: bold; transition: all 0.2s;
+        }
+        .no-pet-box:hover { background: var(--accent-yellow); transform: scale(1.02); }
+
+        .fallback-icon { font-size: 80px; }
+        .card-bottom-info { height: 30%; display: flex; flex-direction: column; justify-content: space-between; }
+        .name-score-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+
+        .student-card-name {
+            font-size: 18px; font-weight: bold; color: var(--text-main);
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100px;
+        }
+
+        .student-card-score {
+            font-size: 14px; font-weight: 900; background: #FFF; border: 2.5px solid var(--border-color);
+            padding: 2px 8px; border-radius: 10px; color: var(--accent-orange); display: flex; gap: 4px; align-items: center;
+        }
+
+        .stat-bars-container { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: bold; }
+        .stat-line-item { display: flex; flex-direction: column; gap: 2px; }
+        .stat-label-flex { display: flex; justify-content: space-between; line-height: 1; }
+
+        .mini-bar-bg {
+            background: #EAECEE; border: 2px solid var(--border-color); border-radius: 8px; height: 10px; overflow: hidden;
+        }
+        .mini-bar-fill { height: 100%; transition: width 0.3s; }
+
+        .modal-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.55); z-index: 1000; align-items: center; justify-content: center;
+        }
+        .student-modal-card {
+            background: #FFFDF9; border: 4px solid var(--border-color); border-radius: 28px;
+            padding: 22px; width: 460px; max-height: 90vh; overflow-y: auto; box-shadow: 0 10px 0 var(--border-color);
+            display: flex; flex-direction: column; gap: 10px; text-align: center; box-sizing: border-box;
+        }
+
+        .section-label {
+            font-size: 12px; font-weight: 900; text-align: left; color: var(--text-main); margin-top: 4px; margin-bottom: 2px;
+        }
+
+        .modal-btn-row { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+        .btn-score-pop { padding: 6px 14px; border-radius: 12px; font-size: 13px; box-shadow: 0 3px 0 var(--border-color); font-weight: bold; }
+
+        .custom-input-row {
+            display: flex; gap: 6px; justify-content: center; align-items: center; margin-top: 2px;
+        }
+        .custom-num-input {
+            width: 130px !important; padding: 6px 10px !important; font-size: 13px !important;
+            border: 2.5px solid var(--border-color) !important; border-radius: 10px !important;
+            text-align: center; font-weight: bold; flex: initial !important;
+        }
+        .btn-custom-add {
+            padding: 6px 12px; font-size: 12px; font-weight: bold; border-radius: 10px;
+            background: var(--accent-green); color: white; border: 2px solid var(--border-color);
+            box-shadow: 0 2px 0 var(--border-color); cursor: pointer;
+        }
+        .btn-custom-sub {
+            padding: 6px 12px; font-size: 12px; font-weight: bold; border-radius: 10px;
+            background: var(--accent-red); color: white; border: 2px solid var(--border-color);
+            box-shadow: 0 2px 0 var(--border-color); cursor: pointer;
+        }
+
+        .inventory-list-box {
+            background: #FAF6EE; border: 2px solid var(--border-color); border-radius: 16px;
+            padding: 10px; font-size: 12px; font-weight: bold; display: flex; flex-direction: column; gap: 6px; text-align: left;
+        }
+
+        .inventory-row { display: flex; justify-content: space-between; align-items: center; }
+        .btn-use-item {
+            padding: 4px 10px; font-size: 11px; border-radius: 8px; border: 2px solid var(--border-color);
+            background: var(--accent-yellow); cursor: pointer; box-shadow: 0 2px 0 var(--border-color);
+        }
+
+        .evolution-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0, 0, 0, 0.75); backdrop-filter: blur(4px); z-index: 99999;
+            flex-direction: column; align-items: center; justify-content: center; box-sizing: border-box; perspective: 1200px;
+        }
+
+        .evo-card-frame {
+            width: 320px; height: 440px; background: #FFFDF9; border: 5px solid var(--border-color);
+            border-radius: 32px; box-shadow: 0 12px 0 var(--border-color), 0 0 50px rgba(245, 176, 65, 0.6);
+            display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+            padding: 22px; box-sizing: border-box; position: relative; transform-style: preserve-3d;
+        }
+
+        .card-spinning { animation: cardRotate3D 1.8s cubic-bezier(0.25, 1, 0.5, 1) forwards; }
+        @keyframes cardRotate3D {
+            0% { transform: rotateY(0deg) scale(0.9); }
+            50% { transform: rotateY(900deg) scale(1.1); }
+            100% { transform: rotateY(1800deg) scale(1); }
+        }
+
+        .evo-title-badge {
+            font-size: 18px; font-weight: 900; color: #C0392B; background: #FDEBD0;
+            border: 3.5px solid var(--border-color); padding: 6px 18px; border-radius: 12px; box-shadow: 0 3px 0 var(--border-color);
+        }
+
+        .evo-stage-area { width: 100%; height: 240px; display: flex; align-items: center; justify-content: center; }
+        .evolving-img { max-width: 230px; max-height: 230px; object-fit: contain; mix-blend-mode: multiply; }
+        .evo-footer-text { font-size: 16px; font-weight: bold; color: var(--text-main); }
+
+        .fullscreen-control-bar {
+            display: none; background: #FFFDF9; border: 3px solid var(--border-color); border-radius: 20px; padding: 15px; box-shadow: 0 5px 0 var(--border-color); text-align: center; margin-bottom: 15px;
+        }
+
+        .btn-fullscreen-trigger {
+            background: var(--accent-orange); color: white; border: 2px solid var(--border-color); padding: 10px 20px; border-radius: 12px; font-size: 15px; font-weight: bold; box-shadow: 0 4px 0 var(--border-color); width: 100%;
+        }
+
+        .bounce { animation: bounce 2s infinite; }
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+    </style>
+</head>
+<body>
+
+    <!-- 顶部 12 大导航按钮 -->
+    <div class="top-navbar">
+        <div class="nav-container">
+            <div id="nav-score" class="nav-item active" onclick="showPanel('score')">🏠 1. 分数与宠物</div>
+            <div id="nav-game" class="nav-item" onclick="showPanel('game')">🎮 2. 游戏时间</div>
+            <div id="nav-duel" class="nav-item" onclick="showPanel('duel')">⚔️ 3. 宠物对决</div>
+            <div id="nav-task" class="nav-item" onclick="showPanel('task')">📋 4. 任务打卡</div>
+            <div id="nav-shop" class="nav-item" onclick="showPanel('shop')">🛒 5. 萌宠商城</div>
+            <div id="nav-draw" class="nav-item" onclick="showPanel('draw')">🎰 6. 幸运抽奖</div>
+            <div id="nav-dungeon" class="nav-item" onclick="showPanel('dungeon')">🏰 7. 副本题库</div>
+            <div id="nav-codex" class="nav-item" onclick="showPanel('codex')">📖 8. 萌宠图鉴</div>
+            <div id="nav-roll" class="nav-item" onclick="showPanel('roll')">🎯 9. 随机点名</div>
+            <div id="nav-leaderboard" class="nav-item" onclick="showPanel('leaderboard')">🏆 10. 荣誉排行榜</div>
+            <div id="nav-quiet" class="nav-item" onclick="showPanel('quiet')">🤫 11. 课堂安静</div>
+            <div id="nav-weekly" class="nav-item" onclick="showPanel('weekly')">📅 12. 周打卡计划</div>
+        </div>
+    </div>
+
+    <div class="main-layout">
+        <div class="left-panel-container">
+            
+            <div id="panel-score" class="score-manager-block">
+                <div class="title-action-bar">
+                    <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                        <div class="panel-title" id="mainPanelTitle">学生积分控制台</div>
+                        <div class="class-total-badge">🏆 全班总积分: <span id="totalScore">0</span> 分</div>
+                    </div>
+                    
+                    <div class="class-controls">
+                        <select class="account-selector" id="classSelector" onchange="switchClass(this.value)"></select>
+                        <button class="btn-header-action" style="background:#4A90E2;color:white;" onclick="window.parent && window.parent.openBatchEditFromChild && window.parent.openBatchEditFromChild()">📝 批量修改学生</button>
+                        <button class="btn-header-action btn-create-class" onclick="createNewClass()">➕ 创立班级</button>
+                        <button class="btn-header-action btn-delete-class" onclick="deleteCurrentClass()">🗑️ 删除班级</button>
+                    </div>
+                </div>
+
+                <div class="add-student-box">
+                    <input type="text" id="studentNameInput" placeholder="输入新学生的名字..." maxlength="15">
+                    <button class="btn-add" onclick="addStudent()">添加学生</button>
+                </div>
+
+                <div class="student-grid-container" id="studentGrid"></div>
+            </div>
+
+            <!-- 第 9 界面：随机点名 -->
+            <div id="panel-roll" class="sub-page-window" style="display: none; padding: 0;">
+                <div class="roll-call-panel-container">
+                    <div class="roll-call-main-box">
+                        <div style="font-size: 28px; font-weight: 900; margin-bottom: 8px; color: var(--text-main);">🎯 课堂随机点名回答问题</div>
+                        <div style="font-size: 14px; color: #7F8C8D; font-weight: bold; margin-bottom: 20px;">点击“开始抽取”随机选择勾选的学生，点击“停下锁定”锁定幸运同学！</div>
+                        
+                        <div class="roll-display-box" id="rollDisplayBox">
+                            <img id="rollImg" class="roll-img" src="" alt="宝可梦头像" style="display:none;" />
+                            <div id="rollIconFallback" style="font-size: 80px; margin-bottom: 8px;">🐾</div>
+                            <div id="rollNameText" class="roll-name-text">准备开始抽奖</div>
+                        </div>
+
+                        <div class="roll-btn-group">
+                            <button class="btn-roll-action btn-start-roll" id="rollStartBtn" onclick="toggleRollCall()">🎲 开始抽取</button>
+                            <button class="btn-roll-action btn-stop-roll" id="rollStopBtn" onclick="toggleRollCall()">⏹️ 停下锁定</button>
+                        </div>
+                    </div>
+
+                    <div class="roll-checklist-box">
+                        <div class="roll-checklist-header">
+                            <span class="roll-checklist-title">📋 参抽名单勾选</span>
+                            <div class="roll-btn-row">
+                                <button class="btn-check-action" style="background: var(--accent-green); color: white;" onclick="toggleSelectAllRoll(true)">全选</button>
+                                <button class="btn-check-action" style="background: var(--accent-red); color: white;" onclick="toggleSelectAllRoll(false)">清空</button>
+                            </div>
+                        </div>
+                        <div class="roll-checklist-items" id="rollChecklistContainer"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 第 10 界面：排行榜 -->
+            <div id="panel-leaderboard" class="leaderboard-panel sub-page-window" style="display: none;">
+                <div class="lb-header">
+                    <h2 class="lb-title">🏆 班级学生荣誉排行榜</h2>
+                    <p class="lb-subtitle">实时读取云端学生动态，展示三大核心榜单排名！</p>
+                </div>
+
+                <div class="lb-columns-container">
+                    <div class="lb-column">
+                        <div class="lb-col-title score-title">💰 1. 课堂积分榜</div>
+                        <div class="lb-list" id="lbListScore"></div>
+                    </div>
+                    <div class="lb-column">
+                        <div class="lb-col-title codex-title">📖 2. 图鉴收集榜</div>
+                        <div class="lb-list" id="lbListCodex"></div>
+                    </div>
+                    <div class="lb-column">
+                        <div class="lb-col-title overall-title">🌟 3. 课堂全能之星榜</div>
+                        <div class="lb-list" id="lbListOverall"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="fullscreen-control-bar" id="fullscreen-box">
+                <button class="btn-fullscreen-trigger" onclick="launchGameFullscreen()">🖥️ 开启全屏大巨幕模式</button>
+                <div style="font-size: 12px; margin-top: 8px; color: #7F8C8D; font-weight: bold;">(玩游戏时点击此项，画面将完美铺满屏幕)</div>
+            </div>
+
+            </div>
+    </div>
+
+    <!-- 学生操作面板 Modal -->
+    <div class="modal-overlay" id="studentActionModal">
+        <div class="student-modal-card">
+            <div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;">
+                <div style="font-size:20px;font-weight:bold;" id="popStudentName">学生操作面板</div>
+                <button onclick="renameStudentPop()" style="padding:4px 10px;border-radius:10px;border:2px solid var(--border-color);background:#FEF9E7;color:#5A3E2D;font-size:12px;font-weight:900;cursor:pointer;">✏️ 修改名字</button>
+            </div>
+            <div style="font-size: 45px;" class="bounce" id="popPetIcon">🥚</div>
+            <div style="font-size: 13px; font-weight: bold; color: var(--accent-purple);" id="popPetStage">蛋壳形态</div>
+
+            <div id="evoReadySection" style="display:none; margin-top: 4px;">
+                <button id="btnEvoReady" onclick="triggerPendingEvolutionInPop()" style="width:100%; padding:12px; background:linear-gradient(135deg, #F5B041, #EB984E); color:white; border-radius:14px; font-size:15px; font-weight:900; border:3px solid var(--border-color); box-shadow:0 4px 0 var(--border-color); cursor:pointer; animation:pulseGlow 1.2s infinite;">⚡ 宠物可进化！点击开始进化转场</button>
+            </div>
+
+            <div id="gradSection" style="display:none;">
+                <button onclick="reAdoptPetPop()" style="width:100%; padding:10px; background:linear-gradient(90deg, #F5B041, #EB984E); color:white; border-radius:12px; font-size:14px; font-weight:bold; border:2.5px solid var(--border-color); box-shadow:0 3px 0 var(--border-color);">🎓 宠物已满级！点击毕业并养新宠物 (图鉴永久保留)</button>
+            </div>
+
+            <div class="section-label">💰 积分调整：</div>
+            <div class="modal-btn-row">
+                <button class="btn-score-pop" style="background:#52BE80; color:white;" onclick="changeScorePop(50)">+50</button>
+                <button class="btn-score-pop" style="background:#EC7063; color:white;" onclick="changeScorePop(-50)">-50</button>
+            </div>
+            <div class="custom-input-row">
+                <input type="number" id="customScoreInput" class="custom-num-input" placeholder="自定义积分" min="1">
+                <button class="btn-custom-add" onclick="applyCustomScore(1)">+ 增加</button>
+                <button class="btn-custom-sub" onclick="applyCustomScore(-1)">- 减少</button>
+            </div>
+
+            <div class="section-label">⭐ EXP 经验调整：</div>
+            <div class="modal-btn-row">
+                <button class="btn-score-pop" style="background:#AF7AC5; color:white;" onclick="changeExpPop(50)">+50 EXP</button>
+                <button class="btn-score-pop" style="background:#EC7063; color:white;" onclick="changeExpPop(-50)">-50 EXP</button>
+            </div>
+            <div class="custom-input-row">
+                <input type="number" id="customExpInput" class="custom-num-input" placeholder="自定义经验" min="1">
+                <button class="btn-custom-add" onclick="applyCustomExp(1)">+ 增加</button>
+                <button class="btn-custom-sub" onclick="applyCustomExp(-1)">- 减少</button>
+            </div>
+
+            <div class="section-label">🍖 饱腹值调整：</div>
+            <div class="modal-btn-row">
+                <button class="btn-score-pop" style="background:#FCF3CF; color:#7D6608;" onclick="changeFullnessPop(50)">+50 饱腹</button>
+                <button class="btn-score-pop" style="background:#FADBD8; color:#78281F;" onclick="changeFullnessPop(-50)">-50 饱腹</button>
+            </div>
+
+            <div id="reviveSection" style="display:none;">
+                <button onclick="revivePetPop()" style="width:100%; padding:10px; background:var(--accent-red); color:white; border-radius:12px; font-size:15px; font-weight:bold;">💖 老师特权：一键复活宠物</button>
+            </div>
+
+            <div id="inventorySection">
+                <div style="font-weight:bold; font-size:13px; margin-bottom:6px; color:var(--text-main);">🎒 个人背包存粮与道具:</div>
+                <div class="inventory-list-box" id="inventoryContainer"></div>
+            </div>
+
+            <div style="display:flex; gap:8px; margin-top:6px;">
+                <button onclick="openPetSelectModal()" style="flex:1; padding:8px; background:var(--accent-blue); color:white; border-radius:10px; font-size:13px;">🐾 选择/更换宠物</button>
+                <button onclick="deleteCurrentStudent()" style="padding:8px 12px; background:var(--accent-red); color:white; border-radius:10px; font-size:13px;">🗑️ 删除学生</button>
+                <button onclick="closeStudentModal()" style="flex:1; padding:8px; background:#7F8C8D; color:white; border-radius:10px; font-size:13px;">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 选宠物 Modal -->
+    <div class="modal-overlay" id="petSelectModal">
+        <div class="student-modal-card" style="width: 420px; max-height: 80vh;">
+            <div style="font-size:20px; font-weight:bold;">🐾 选择你的专属宠物</div>
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; overflow-y:auto; max-height:50vh; padding:5px;" id="petSelectGrid"></div>
+            <button onclick="closePetSelectModal()" style="margin-top:10px; padding:8px; background:#7F8C8D; color:white; border-radius:10px;">取消</button>
+        </div>
+    </div>
+
+    <!-- 3D 进化遮罩 -->
+    <div class="evolution-overlay" id="evolutionOverlay" onclick="closeEvolutionModal()">
+        <div class="evo-card-frame" id="evoCard">
+            <div class="evo-title-badge" id="evoTitle">⚡ 宠物进化中...</div>
+            <div class="evo-stage-area">
+                <img id="evoImage" class="evolving-img" src="" alt="Evolving Pet"/>
+            </div>
+            <div class="evo-footer-text" id="evoFooter">正在旋转蜕变...</div>
+        </div>
+        <div style="margin-top: 25px; font-size: 14px; color: #FFFDF9; font-weight: bold; cursor: pointer;">( 点击任意处完成进化 )</div>
+    </div>
+
+    <script>
+        function getBranchId() {
+            try {
+                const urlParams = new URLSearchParams(window.location.search);
+                let b = urlParams.get('branch');
+                if (b) {
+                    localStorage.setItem('app_branch_id', b);
+                    return b;
+                }
+            } catch(e) {}
+            return localStorage.getItem('app_branch_id') || 'branch_1';
+        }
+
+        const currentBranchId = getBranchId();
+        window.currentBranchId = currentBranchId;
+
+        
+        let isDataLoaded = true;
+        window.isDataLoaded = true;
+
+        let localCurrentClass = (window.parent && window.parent.classroomDatabase && window.parent.classroomDatabase.currentClass) || localStorage.getItem('local_selected_class') || 'class_y4a';
+        window.localCurrentClass = localCurrentClass;
+
+        const TOTAL_PETS = 50;
+        const PET_IMAGE_DATABASE = (window.parent && window.parent.PET_IMAGE_DATABASE) ? window.parent.PET_IMAGE_DATABASE : [];
+        window.PET_IMAGE_DATABASE = PET_IMAGE_DATABASE;
+
+        let classroomDatabase = (window.parent && window.parent.classroomDatabase) ? window.parent.classroomDatabase : { classesList: [], class_A: [] };
+        window.classroomDatabase = classroomDatabase;
+
+        let activeStudentId = null;
+        let totalScore = 0;
+
+        let isRolling = false;
+        let rollAnimFrame = null;
+        let lastRollTime = 0;
+        let selectedRollStudent = null;
+
+        window.childListeners = [];
+        window.registerChildListener = function(callback) {
+            if (typeof callback === 'function') {
+                window.childListeners.push(callback);
+                try { callback(window.classroomDatabase); } catch(e) {}
+            }
+        };
+
+        function notifyChildIframes() {
+            window.childListeners.forEach(cb => {
+                try { cb(window.classroomDatabase); } catch(e) {}
+            });
+            const iframes = document.querySelectorAll('iframe');
+            iframes.forEach(iframe => {
+                try {
+                    if (iframe.contentWindow && typeof iframe.contentWindow.onParentDatabaseUpdate === 'function') {
+                        iframe.contentWindow.onParentDatabaseUpdate(window.classroomDatabase);
+                    }
+                } catch(e) {}
+            });
+        }
+
+        function getDefaultInventory() {
+            return { bread: 0, pizza: 0, potion: 0, biscuit: 0, snackVoucher: 0, gameCard: 0, doubleBuff: 0 };
+        }
+
+        function updateStudentCodex(student) {
+            if (!student || !student.petTypeId) return;
+            student.codex = student.codex || {};
+            if (!student.codex[student.petTypeId]) {
+                student.codex[student.petTypeId] = [];
+            }
+
+            const currentStage = getPetStageIndex(student.exp || 0);
+            for (let i = 0; i <= currentStage; i++) {
+                if (!student.codex[student.petTypeId].includes(i)) {
+                    student.codex[student.petTypeId].push(i);
+                }
+            }
+        }
+        window.updateStudentCodex = updateStudentCodex;
+
+        
+        function saveData() {
+            window.classroomDatabase.currentClass = localCurrentClass;
+            if (window.parent && typeof window.parent.saveData === 'function') {
+                window.parent.classroomDatabase = window.classroomDatabase;
+                window.parent.saveData();
+            }
+        }
+        window.saveData = saveData;
+
+        function savePartialData(relativePath, value) {
+            if (relativePath) {
+                const parts = relativePath.split('/');
+                let cur = window.classroomDatabase;
+                for (let i = 0; i < parts.length - 1; i++) {
+                    if (!cur[parts[i]]) cur[parts[i]] = {};
+                    cur = cur[parts[i]];
+                }
+                cur[parts[parts.length - 1]] = value;
+            }
+            saveData();
+        }
+        window.savePartialData = savePartialData;
+
+        function syncIframeBranches() {}
+
+        function refreshFromParent(data) {
+            if (!data) return;
+            classroomDatabase = data;
+            window.classroomDatabase = classroomDatabase;
+            if (!classroomDatabase.classesList || !classroomDatabase.classesList.length) return;
+            if (!classroomDatabase.classesList.some(c => c.id === localCurrentClass)) {
+                localCurrentClass = classroomDatabase.currentClass || classroomDatabase.classesList[0].id;
+                window.localCurrentClass = localCurrentClass;
+            }
+            classroomDatabase.classesList.forEach(cls => {
+                if (!Array.isArray(classroomDatabase[cls.id])) classroomDatabase[cls.id] = [];
+                classroomDatabase[cls.id].forEach(student => {
+                    if (typeof student.hp !== 'number' || isNaN(student.hp)) student.hp = 100;
+                    if (typeof student.fullness !== 'number' || isNaN(student.fullness)) student.fullness = 100;
+                    if (typeof student.exp !== 'number' || isNaN(student.exp)) student.exp = student.score || 0;
+                    const actualStage = getPetStageIndex(student.exp || 0);
+                    if (typeof student.displayStage !== 'number') student.displayStage = actualStage;
+                    student.inventory = Object.assign(getDefaultInventory(), student.inventory || {});
+                    student.codex = student.codex || {};
+                    updateStudentCodex(student);
+                });
+            });
+            renderClassSelector();
+            renderStudents();
+            updateClassTarget();
+        }
+        window.onParentDatabaseUpdate = refreshFromParent;
+
+        window.addEventListener('DOMContentLoaded', () => {
+            if (window.parent && window.parent.classroomDatabase) {
+                refreshFromParent(window.parent.classroomDatabase);
+            }
+        });
+
+        function showPanel(type) {
+            const panels = ['score', 'game', 'duel', 'task', 'shop', 'draw', 'dungeon', 'codex', 'roll', 'leaderboard', 'quiet', 'weekly'];
+            panels.forEach(p => {
+                const el = document.getElementById('panel-' + p);
+                if (el) el.style.display = 'none';
+            });
+
+            const activePanel = document.getElementById('panel-' + type);
+            if (activePanel) activePanel.style.display = 'block';
+
+            if (type === 'game') {
+                document.getElementById('fullscreen-box').style.display = 'block';
+            } else {
+                document.getElementById('fullscreen-box').style.display = 'none';
+            }
+
+            if (type === 'score') {
+                renderClassSelector();
+                renderStudents();
+                updateClassTarget();
+            } else if (type === 'roll') {
+                resetRollDisplayState();
+                renderRollChecklist();
+            } else if (type === 'leaderboard') {
+                renderLeaderboards();
+            }
+
+            const navItems = document.querySelectorAll('.nav-item');
+            navItems.forEach(item => item.classList.remove('active'));
+            const activeNav = document.getElementById('nav-' + type);
+            if (activeNav) activeNav.classList.add('active');
+
+            notifyChildIframes();
+        }
+
+        function renderRollChecklist() {
+            const container = document.getElementById('rollChecklistContainer');
+            if (!container) return;
+            container.innerHTML = '';
+
+            const currentStudents = classroomDatabase[localCurrentClass] || [];
+            if (currentStudents.length === 0) {
+                container.innerHTML = `<div style="text-align:center; color:#7F8C8D; font-weight:bold; margin-top:20px;">当前班级暂无学生</div>`;
+                return;
+            }
+
+            currentStudents.forEach(stu => {
+                const isChecked = (stu.inRollCall !== false);
+                const item = document.createElement('div');
+                item.className = 'roll-checklist-item';
+                item.onclick = (e) => {
+                    if (e.target.tagName !== 'INPUT') {
+                        const cb = item.querySelector('input');
+                        cb.checked = !cb.checked;
+                        toggleStudentRollCall(stu.id, cb.checked);
+                    }
+                };
+
+                item.innerHTML = `
+                    <span>${stu.name}</span>
+                    <input type="checkbox" class="roll-checkbox" ${isChecked ? 'checked' : ''} onchange="toggleStudentRollCall(${stu.id}, this.checked)">
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        function toggleStudentRollCall(studentId, isChecked) {
+            const student = (classroomDatabase[localCurrentClass] || []).find(s => s.id == studentId);
+            if (student) {
+                student.inRollCall = isChecked;
+                saveData();
+            }
+        }
+
+        function toggleSelectAllRoll(isSelected) {
+            const currentStudents = classroomDatabase[localCurrentClass] || [];
+            if (currentStudents.length === 0) return;
+
+            currentStudents.forEach(s => s.inRollCall = isSelected);
+            saveData();
+            renderRollChecklist();
+        }
+
+        function calculateOverallScoreData(student) {
+            let baseScore = student.score || 0;
+            let codexCount = 0;
+            if (student.codex) {
+                Object.values(student.codex).forEach(stages => {
+                    if (Array.isArray(stages)) codexCount += stages.length;
+                });
+            }
+            let codexBonus = codexCount * 50;
+
+            let healthBonus = 0;
+            if (student.petTypeId && student.hp > 0) {
+                healthBonus = Math.round(((student.hp || 0) + (student.fullness || 0)) * 0.5);
+            }
+
+            let itemCount = 0;
+            if (student.inventory) {
+                Object.values(student.inventory).forEach(count => itemCount += (count || 0));
+            }
+            let inventoryBonus = itemCount * 10;
+
+            let totalOverall = baseScore + codexBonus + healthBonus + inventoryBonus;
+            return {
+                total: totalOverall,
+                baseScore: baseScore,
+                codexBonus: codexBonus,
+                healthBonus: healthBonus,
+                inventoryBonus: inventoryBonus
+            };
+        }
+
+        function renderLeaderboards() {
+            const students = [...(classroomDatabase[localCurrentClass] || [])];
+
+            const scoreContainer = document.getElementById('lbListScore');
+            const codexContainer = document.getElementById('lbListCodex');
+            const overallContainer = document.getElementById('lbListOverall');
+
+            if (!scoreContainer || !codexContainer || !overallContainer) return;
+
+            if (students.length === 0) {
+                const emptyHtml = `<div style="text-align:center; padding:30px; color:#7F8C8D; font-weight:bold;">暂无学生数据</div>`;
+                scoreContainer.innerHTML = emptyHtml;
+                codexContainer.innerHTML = emptyHtml;
+                overallContainer.innerHTML = emptyHtml;
+                return;
+            }
+
+            const sortedByScore = [...students].sort((a, b) => b.score - a.score);
+            scoreContainer.innerHTML = sortedByScore.map((stu, index) => {
+                const rank = index + 1;
+                return `
+                    <div class="lb-item rank-${rank}">
+                        <div class="lb-rank-badge">${rank}</div>
+                        <div class="lb-user-info">
+                            ${getStudentPetImgHtml(stu)}
+                            <div class="lb-name-box">
+                                <span class="lb-student-name">${stu.name}</span>
+                                <span class="lb-detail-sub">EXP: ${stu.exp || 0}</span>
+                            </div>
+                        </div>
+                        <div class="lb-val-badge">${stu.score} 分</div>
+                    </div>
+                `;
+            }).join('');
+
+            const sortedByCodex = [...students].map(stu => {
+                let count = 0;
+                if (stu.codex) {
+                    Object.values(stu.codex).forEach(stages => {
+                        if (Array.isArray(stages)) count += stages.length;
+                    });
+                }
+                return { student: stu, count: count };
+            }).sort((a, b) => b.count - a.count);
+
+            codexContainer.innerHTML = sortedByCodex.map((item, index) => {
+                const rank = index + 1;
+                const stu = item.student;
+                return `
+                    <div class="lb-item rank-${rank}">
+                        <div class="lb-rank-badge">${rank}</div>
+                        <div class="lb-user-info">
+                            ${getStudentPetImgHtml(stu)}
+                            <div class="lb-name-box">
+                                <span class="lb-student-name">${stu.name}</span>
+                                <span class="lb-detail-sub">已解锁形态</span>
+                            </div>
+                        </div>
+                        <div class="lb-val-badge" style="color:var(--accent-blue);">${item.count} 个</div>
+                    </div>
+                `;
+            }).join('');
+
+            const sortedByOverall = [...students].map(stu => {
+                return { student: stu, data: calculateOverallScoreData(stu) };
+            }).sort((a, b) => b.data.total - a.data.total);
+
+            overallContainer.innerHTML = sortedByOverall.map((item, index) => {
+                const rank = index + 1;
+                const stu = item.student;
+                const d = item.data;
+                return `
+                    <div class="lb-item rank-${rank}" title="积分:${d.baseScore} | 图鉴:+${d.codexBonus} | 健康:+${d.healthBonus} | 背包:+${d.inventoryBonus}">
+                        <div class="lb-rank-badge">${rank}</div>
+                        <div class="lb-user-info">
+                            ${getStudentPetImgHtml(stu)}
+                            <div class="lb-name-box">
+                                <span class="lb-student-name">${stu.name}</span>
+                                <span class="lb-detail-sub">积分${d.baseScore} | 图鉴+${d.codexBonus}</span>
+                            </div>
+                        </div>
+                        <div class="lb-val-badge" style="color:var(--accent-purple);">${d.total} 分</div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function getStudentPetImgHtml(stu) {
+            if (stu.petTypeId) {
+                const expVal = stu.exp || 0;
+                const targetStage = getPetStageIndex(expVal);
+                const displayStage = (typeof stu.displayStage === 'number') ? stu.displayStage : targetStage;
+                const petConfig = PET_IMAGE_DATABASE.find(p => p.id === stu.petTypeId) || PET_IMAGE_DATABASE[0];
+                const imgPath = petConfig.stages[displayStage];
+                return `<img src="${imgPath}" class="lb-avatar-img" onerror="handleImageError(this, '${imgPath}', '${petConfig.defaultIcon}')" />
+                        <div style="display:none;" class="lb-avatar-fallback">${petConfig.defaultIcon}</div>`;
+            } else {
+                return `<div class="lb-avatar-fallback">🐾</div>`;
+            }
+        }
+
+        function resetRollDisplayState() {
+            isRolling = false;
+            cancelAnimationFrame(rollAnimFrame);
+            document.getElementById('rollStartBtn').style.display = 'inline-block';
+            document.getElementById('rollStopBtn').style.display = 'none';
+            document.getElementById('rollImg').style.display = 'none';
+            document.getElementById('rollIconFallback').style.display = 'block';
+            document.getElementById('rollIconFallback').innerText = '🎯';
+            document.getElementById('rollNameText').innerText = '准备就绪，点击开始抽取';
+            selectedRollStudent = null;
+        }
+
+        function toggleRollCall() {
+            const allStudents = classroomDatabase[localCurrentClass] || [];
+            const activeStudents = allStudents.filter(s => s.inRollCall !== false);
+
+            if (activeStudents.length === 0) {
+                alert("当前班级没有勾选参与点名的学生！请先在右侧勾选学生。");
+                return;
+            }
+
+            const startBtn = document.getElementById('rollStartBtn');
+            const stopBtn = document.getElementById('rollStopBtn');
+            const rollImg = document.getElementById('rollImg');
+            const rollIconFallback = document.getElementById('rollIconFallback');
+            const rollNameText = document.getElementById('rollNameText');
+
+            if (!isRolling) {
+                isRolling = true;
+                startBtn.style.display = 'none';
+                stopBtn.style.display = 'inline-block';
+
+                function step(timestamp) {
+                    if (!isRolling) return;
+                    if (!lastRollTime || timestamp - lastRollTime > 35) {
+                        lastRollTime = timestamp;
+                        const randomIndex = Math.floor(Math.random() * activeStudents.length);
+                        const stu = activeStudents[randomIndex];
+                        
+                        rollNameText.innerText = stu.name;
+
+                        if (stu.petTypeId) {
+                            const expVal = stu.exp || 0;
+                            const targetStage = getPetStageIndex(expVal);
+                            const displayStage = (typeof stu.displayStage === 'number') ? stu.displayStage : targetStage;
+                            const petConfig = PET_IMAGE_DATABASE.find(p => p.id === stu.petTypeId) || PET_IMAGE_DATABASE[0];
+                            rollImg.src = petConfig.stages[displayStage];
+                            rollImg.style.display = 'block';
+                            rollIconFallback.style.display = 'none';
+                        } else {
+                            rollImg.style.display = 'none';
+                            rollIconFallback.style.display = 'block';
+                            rollIconFallback.innerText = '🐾';
+                        }
+                    }
+                    rollAnimFrame = requestAnimationFrame(step);
+                }
+                rollAnimFrame = requestAnimationFrame(step);
+
+            } else {
+                isRolling = false;
+                cancelAnimationFrame(rollAnimFrame);
+                stopBtn.style.display = 'none';
+                startBtn.style.display = 'inline-block';
+
+                const finalIndex = Math.floor(Math.random() * activeStudents.length);
+                selectedRollStudent = activeStudents[finalIndex];
+
+                rollNameText.innerText = `🎉 抽中：${selectedRollStudent.name}！`;
+                if (selectedRollStudent.petTypeId) {
+                    const expVal = selectedRollStudent.exp || 0;
+                    const targetStage = getPetStageIndex(expVal);
+                    const displayStage = (typeof selectedRollStudent.displayStage === 'number') ? selectedRollStudent.displayStage : targetStage;
+                    const petConfig = PET_IMAGE_DATABASE.find(p => p.id === selectedRollStudent.petTypeId) || PET_IMAGE_DATABASE[0];
+                    rollImg.src = petConfig.stages[displayStage];
+                    rollImg.style.display = 'block';
+                    rollIconFallback.style.display = 'none';
+                } else {
+                    rollImg.style.display = 'none';
+                    rollIconFallback.style.display = 'block';
+                    rollIconFallback.innerText = '⭐';
+                }
+
+                setTimeout(() => {
+                    if (confirm(`🎉 恭喜【${selectedRollStudent.name}】被抽中回答问题！\n要给该同学奖励 +10 分并增加宠物经验吗？`)) {
+                        selectedRollStudent.score += 10;
+                        selectedRollStudent.exp = (selectedRollStudent.exp || 0) + 10;
+                        updateStudentCodex(selectedRollStudent);
+                        saveData();
+                        alert(`✨ 奖励成功！【${selectedRollStudent.name}】积分 +10 分！`);
+                    }
+                }, 200);
+            }
+        }
+
+        function launchGameFullscreen() {
+            const targetIframe = document.getElementById('panel-game');
+            if (targetIframe) {
+                if (targetIframe.requestFullscreen) { targetIframe.requestFullscreen(); }
+                else if (targetIframe.webkitRequestFullscreen) { targetIframe.webkitRequestFullscreen(); }
+            }
+        }
+
+        function renderClassSelector() {
+            const selector = document.getElementById('classSelector');
+            if (!selector) return;
+            selector.innerHTML = '';
+            (classroomDatabase.classesList || []).forEach(cls => {
+                const opt = document.createElement('option');
+                opt.value = cls.id;
+                opt.innerText = cls.name;
+                if (cls.id === localCurrentClass) opt.selected = true;
+                selector.appendChild(opt);
+            });
+        }
+
+        function switchClass(classKey) {
+            localCurrentClass = classKey;
+            window.localCurrentClass = localCurrentClass;
+            localStorage.setItem('local_selected_class', classKey);
+            renderStudents();
+            updateClassTarget();
+            renderRollChecklist();
+            notifyChildIframes();
+        }
+
+        function createNewClass() {
+            const name = prompt("请输入新班级的名字（例如：三年级红班）：");
+            if (!name || name.trim() === '') return;
+
+            const newClassId = "class_" + Date.now();
+            classroomDatabase.classesList.push({ id: newClassId, name: "🎒 " + name.trim() });
+            classroomDatabase[newClassId] = [];
+            
+            localCurrentClass = newClassId;
+            window.localCurrentClass = localCurrentClass;
+            localStorage.setItem('local_selected_class', localCurrentClass);
+
+            saveData();
+            alert(`🎉 成功创建班级【${name.trim()}】！`);
+        }
+
+        function deleteCurrentClass() {
+            if (!classroomDatabase.classesList || classroomDatabase.classesList.length <= 1) {
+                return alert("⚠️ 至少需要保留一个班级账户，无法删除！");
+            }
+
+            const currentClassObj = classroomDatabase.classesList.find(c => c.id === localCurrentClass);
+            const className = currentClassObj ? currentClassObj.name : "当前班级";
+
+            if (confirm(`⚠️ 确定要删除【${className}】吗？\n删除后该班级的所有学生及其宠物数据将被永久移除！`)) {
+                classroomDatabase.classesList = classroomDatabase.classesList.filter(c => c.id !== localCurrentClass);
+                delete classroomDatabase[localCurrentClass];
+                
+                localCurrentClass = classroomDatabase.classesList[0].id;
+                window.localCurrentClass = localCurrentClass;
+                localStorage.setItem('local_selected_class', localCurrentClass);
+
+                saveData();
+                alert(`🗑️ 已成功删除该班级！`);
+            }
+        }
+
+        function dailySettleClass() {
+            const students = classroomDatabase[localCurrentClass] || [];
+
+            if (students.length === 0) {
+                return alert("当前班级还没有学生，请先添加学生！");
+            }
+
+            if (!confirm(`确定进行【每日结算】吗？\n全班宠物的饱腹值将 -50！若饱腹归 0 则扣除 10 生命值！`)) {
+                return;
+            }
+
+            let affectedCount = 0;
+            students.forEach(student => {
+                if (student.petTypeId) {
+                    affectedCount++;
+                    if (student.fullness > 0) {
+                        student.fullness -= 50;
+                        if (student.fullness < 0) student.fullness = 0;
+                    } else {
+                        student.hp -= 10;
+                        if (student.hp < 0) student.hp = 0;
+                    }
+                }
+            });
+
+            saveData();
+            alert(`🌙 结算成功！已更新 ${affectedCount} 只宠物的状态！`);
+        }
+
+        function addStudent() {
+            const input = document.getElementById('studentNameInput');
+            const name = input.value.trim();
+            if (name === '') return;
+            const newStudent = { 
+                id: Date.now(), 
+                name: name, 
+                score: 0, 
+                exp: 0,
+                petTypeId: null, 
+                hp: 100, 
+                fullness: 100,
+                inRollCall: true,
+                displayStage: 0,
+                inventory: getDefaultInventory(),
+                codex: {}
+            };
+            
+            if (!classroomDatabase[localCurrentClass]) {
+                classroomDatabase[localCurrentClass] = [];
+            }
+            classroomDatabase[localCurrentClass].push(newStudent);
+            input.value = '';
+            saveData(); 
+            renderRollChecklist();
+        }
+
+        document.getElementById('studentNameInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') addStudent();
+        });
+
+        function getPetStageIndex(expValue) {
+            const exp = expValue || 0;
+            if (exp >= 500) return 3; 
+            if (exp >= 300) return 2; 
+            if (exp >= 100) return 1; 
+            return 0;                 
+        }
+        window.getPetStageIndex = getPetStageIndex;
+
+        function getPetStageText(stageIndex) {
+            const names = ['蛋壳形态', '第一阶段', '第二阶段', '第三阶段 (终极)'];
+            return names[stageIndex] || '蛋壳形态';
+        }
+
+        function openStudentModal(studentId) {
+            activeStudentId = studentId;
+            const student = (classroomDatabase[localCurrentClass] || []).find(s => s.id == studentId);
+            if (!student) return;
+
+            document.getElementById('popStudentName').innerText = `${student.name} (💰积分: ${student.score} | ⭐EXP: ${student.exp || 0})`;
+            
+            const reviveSec = document.getElementById('reviveSection');
+            const invSec = document.getElementById('inventorySection');
+            const gradSec = document.getElementById('gradSection');
+            const evoReadySec = document.getElementById('evoReadySection');
+
+            const hpVal = (typeof student.hp === 'number' && !isNaN(student.hp)) ? student.hp : 100;
+            const expVal = student.exp || 0;
+            const targetStage = getPetStageIndex(expVal);
+            const displayStage = (typeof student.displayStage === 'number') ? student.displayStage : targetStage;
+
+            if (student.petTypeId) {
+                document.getElementById('popPetStage').innerText = getPetStageText(displayStage);
+                const petConfig = PET_IMAGE_DATABASE.find(p => p.id === student.petTypeId);
+                document.getElementById('popPetIcon').innerText = petConfig ? petConfig.defaultIcon : '🥚';
+
+                const pendingEvos = targetStage - displayStage;
+                if (pendingEvos > 0 && hpVal > 0) {
+                    evoReadySec.style.display = 'block';
+                    document.getElementById('btnEvoReady').innerText = `⚡ 点击开始进化 ${pendingEvos > 1 ? '(剩余 ' + pendingEvos + ' 次进化)' : ''}`;
+                } else {
+                    evoReadySec.style.display = 'none';
+                }
+
+                if (expVal >= 600) {
+                    gradSec.style.display = 'block';
+                } else {
+                    gradSec.style.display = 'none';
+                }
+
+                if (hpVal <= 0) {
+                    reviveSec.style.display = 'block';
+                    invSec.style.display = 'none';
+                    evoReadySec.style.display = 'none';
+                    document.getElementById('popPetStage').innerText = '☠️ 濒死（需复活）';
+                } else {
+                    reviveSec.style.display = 'none';
+                    invSec.style.display = 'block';
+                    renderStudentInventoryUI(student);
+                }
+            } else {
+                document.getElementById('popPetStage').innerText = '尚未领养宠物';
+                document.getElementById('popPetIcon').innerText = '🐾';
+                reviveSec.style.display = 'none';
+                invSec.style.display = 'none';
+                gradSec.style.display = 'none';
+                evoReadySec.style.display = 'none';
+            }
+
+            document.getElementById('customScoreInput').value = '';
+            document.getElementById('customExpInput').value = '';
+
+            document.getElementById('studentActionModal').style.display = 'flex';
+        }
+
+        function renameStudentPop() {
+            const student = (classroomDatabase[localCurrentClass] || []).find(s => s.id == activeStudentId);
+            if (!student) return;
+            const raw = prompt('请输入学生的新名字：', student.name || '');
+            if (raw === null) return;
+            const newName = raw.trim();
+            if (!newName) { alert('学生名字不能为空！'); return; }
+            if (newName === student.name) return;
+            const duplicate = (classroomDatabase[localCurrentClass] || []).some(
+                s => s.id != student.id && String(s.name || '').trim().toLowerCase() === newName.toLowerCase()
+            );
+            if (duplicate) { alert(`本班已存在名为「${newName}」的学生，请勿重复！`); return; }
+            student.name = newName;
+            saveData();
+            document.getElementById('popStudentName').innerText = `${student.name} (💰积分: ${student.score} | ⭐EXP: ${student.exp || 0})`;
+            renderStudents();
+        }
+
+        function triggerPendingEvolutionInPop() {
+            const student = (classroomDatabase[localCurrentClass] || []).find(s => s.id == activeStudentId);
+            if (student) {
+                const targetStage = getPetStageIndex(student.exp || 0);
+                const oldStage = (typeof student.displayStage === 'number') ? student.displayStage : targetStage;
+
+                if (targetStage > oldStage) {
+                    const newStage = oldStage + 1;
+                    student.displayStage = newStage;
+                    saveData();
+                    closeStudentModal();
+                    triggerEvolutionAnimation(student, oldStage, newStage);
+                }
+            }
+        }
+
+        function reAdoptPetPop() {
+            const student = (classroomDatabase[localCurrentClass] || []).find(s => s.id == activeStudentId);
+            if (student) {
+                const currentExp = student.exp || 0;
+                const overflowExp = Math.max(0, currentExp - 600);
+
+                const msg = `🎉 恭喜【${student.name}】的宠物已达 600 满级经验！\n\n` +
+                            `• 点击确定将把所有解锁形态保存至【个人图鉴】\n` +
+                            `• 你的 💰${student.score} 积分将完整保留！\n` +
+                            (overflowExp > 0 ? `• 溢出的 ${overflowExp} 点 EXP 将延续给下一只宠物！\n` : '') +
+                            `\n现在准备重新领养新的宠物吗？`;
+
+                if (confirm(msg)) {
+                    updateStudentCodex(student);
+                    student.exp = overflowExp; 
+                    student.displayStage = getPetStageIndex(overflowExp);
+                    student.petTypeId = null; 
+                    student.hp = 100;
+                    student.fullness = 100;
+
+                    saveData();
+                    closeStudentModal();
+                    openPetSelectModalDirectly(student.id); 
+                }
+            }
+        }
+
+        function renderStudentInventoryUI(student) {
+            const container = document.getElementById('inventoryContainer');
+            container.innerHTML = '';
+            const inv = student.inventory || getDefaultInventory();
+
+            const itemsDef = [
+                { key: 'bread', icon: '🍞', name: '香甜面包', effect: '+20饱腹', type: 'food', gain: 20 },
+                { key: 'pizza', icon: '🍕', name: '美味披萨', effect: '+50饱腹', type: 'food', gain: 50 },
+                { key: 'biscuit', icon: '🍪', name: '酥脆小饼干', effect: '+5饱腹', type: 'food', gain: 5 },
+                { key: 'potion', icon: '💖', name: '治愈药水', effect: '+20生命(HP)', type: 'heal', gain: 20 },
+                { key: 'doubleBuff', icon: '🌟', name: '双倍积分卡', effect: '下节课双倍加分', type: 'buff' },
+                { key: 'gameCard', icon: '🎮', name: '指定游戏卡', effect: '线下向老师指定游戏', type: 'privilege' },
+                { key: 'snackVoucher', icon: '🍬', name: '零食贴纸券', effect: '线下兑换糖果小礼品', type: 'privilege' }
+            ];
+
+            let hasAnyItem = false;
+
+            itemsDef.forEach(item => {
+                const count = inv[item.key] || 0;
+                if (count > 0) {
+                    hasAnyItem = true;
+                    const row = document.createElement('div');
+                    row.className = 'inventory-row';
+
+                    let btnHtml = '';
+                    if (item.type === 'food') {
+                        btnHtml = `<button class="btn-use-item" onclick="useFoodItem('${item.key}', ${item.gain})">投喂</button>`;
+                    } else if (item.type === 'heal') {
+                        btnHtml = `<button class="btn-use-item" style="background:var(--accent-red); color:white;" onclick="useHealPotion(${item.gain})">治疗</button>`;
+                    } else {
+                        btnHtml = `<button class="btn-use-item" style="background:var(--accent-purple); color:white;" onclick="usePrivilegeCard('${item.key}', '${item.name}')">使用</button>`;
+                    }
+
+                    row.innerHTML = `
+                        <span>${item.icon} ${item.name} x${count} <span style="color:#7F8C8D; font-size:11px;">(${item.effect})</span></span>
+                        ${btnHtml}
+                    `;
+                    container.appendChild(row);
+                }
+            });
+
+            if (!hasAnyItem) {
+                container.innerHTML = `<div style="text-align:center; color:#7F8C8D; font-size:12px;">背包空空如也，快去【🛒 5. 萌宠商城】买好吃的吧！</div>`;
+            }
+        }
+
+        function closeStudentModal() {
+            document.getElementById('studentActionModal').style.display = 'none';
+        }
+
+        function changeScorePop(pts) {
+            const student = (classroomDatabase[localCurrentClass] || []).find(s => s.id == activeStudentId);
+            if (student) {
+                const oldDisplayStage = (typeof student.displayStage === 'number') ? student.displayStage : getPetStageIndex(student.exp || 0);
+
+                if (pts > 0) {
+                    student.exp = (student.exp || 0) + pts;
+                }
+
+                student.score += pts;
+                if (student.score < 0) student.score = 0;
+
+                updateStudentCodex(student);
+                const targetStage = getPetStageIndex(student.exp);
+
+                if (student.petTypeId && targetStage > oldDisplayStage) {
+                    const newStage = oldDisplayStage + 1;
+                    student.displayStage = newStage;
+                    saveData(); 
+                    closeStudentModal();
+                    triggerEvolutionAnimation(student, oldDisplayStage, newStage);
+                } else {
+                    if (targetStage < oldDisplayStage) {
+                        student.displayStage = targetStage;
+                    }
+                    saveData(); 
+                    closeStudentModal();
+                }
+            }
+        }
+
+        function applyCustomScore(multiplier) {
+            const valInput = document.getElementById('customScoreInput');
+            const val = parseInt(valInput.value, 10);
+            if (isNaN(val) || val <= 0) {
+                return alert('请输入有效的积分数值！');
+            }
+            changeScorePop(val * multiplier);
+        }
+
+        function changeExpPop(pts) {
+            const student = (classroomDatabase[localCurrentClass] || []).find(s => s.id == activeStudentId);
+            if (student) {
+                const oldDisplayStage = (typeof student.displayStage === 'number') ? student.displayStage : getPetStageIndex(student.exp || 0);
+                student.exp = Math.max(0, (student.exp || 0) + pts);
+
+                updateStudentCodex(student);
+                const targetStage = getPetStageIndex(student.exp);
+
+                if (student.petTypeId && targetStage > oldDisplayStage) {
+                    const newStage = oldDisplayStage + 1;
+                    student.displayStage = newStage;
+                    saveData(); 
+                    closeStudentModal();
+                    triggerEvolutionAnimation(student, oldDisplayStage, newStage);
+                } else {
+                    if (targetStage < oldDisplayStage) {
+                        student.displayStage = targetStage;
+                    }
+                    saveData(); 
+                    closeStudentModal();
+                }
+            }
+        }
+
+        function applyCustomExp(multiplier) {
+            const valInput = document.getElementById('customExpInput');
+            const val = parseInt(valInput.value, 10);
+            if (isNaN(val) || val <= 0) {
+                return alert('请输入有效的 EXP 经验数值！');
+            }
+            changeExpPop(val * multiplier);
+        }
+
+        function changeFullnessPop(pts) {
+            const student = (classroomDatabase[localCurrentClass] || []).find(s => s.id == activeStudentId);
+            if (student) {
+                const currentFullness = (typeof student.fullness === 'number' && !isNaN(student.fullness)) ? student.fullness : 100;
+                student.fullness = Math.min(100, Math.max(0, currentFullness + pts));
+
+                saveData();
+                closeStudentModal();
+            }
+        }
+
+        function playFeedSound() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                if (ctx.state === 'suspended') ctx.resume();
+                const now = ctx.currentTime;
+                [523.25, 659.25, 783.99].forEach((freq, i) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + i * 0.08);
+                    gain.gain.setValueAtTime(0.15, now + i * 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.15);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now + i * 0.08);
+                    osc.stop(now + i * 0.08 + 0.15);
+                });
+            } catch(e) {}
+        }
+
+        function triggerFeedEffect(studentId, gainVal, oldFullness, newFullness) {
+            playFeedSound();
+
+            const card = document.querySelector(`.student-grid-card[data-student-id="${studentId}"]`);
+            if (!card) return;
+
+            const statLines = card.querySelectorAll('.stat-line-item');
+            if (statLines && statLines[1]) {
+                const fullnessLine = statLines[1];
+                const textSpan = fullnessLine.querySelector('.stat-label-flex span:last-child');
+                const barFill = fullnessLine.querySelector('.mini-bar-fill');
+
+                if (barFill && textSpan) {
+                    const startTime = performance.now();
+                    const duration = 900;
+
+                    function animateFullness(currentTime) {
+                        const elapsed = currentTime - startTime;
+                        const progress = Math.min(elapsed / duration, 1);
+                        const easeProgress = 1 - Math.pow(1 - progress, 3);
+                        const currentVal = Math.round(oldFullness + (newFullness - oldFullness) * easeProgress);
+
+                        barFill.style.width = currentVal + '%';
+                        textSpan.innerText = currentVal + '/100';
+
+                        if (progress < 1) {
+                            requestAnimationFrame(animateFullness);
+                        }
+                    }
+                    requestAnimationFrame(animateFullness);
+                }
+            }
+
+            const petTarget = card.querySelector('.pet-img') || card.querySelector('.fallback-icon') || card.querySelector('.no-pet-box');
+            if (petTarget) {
+                petTarget.classList.remove('feed-pet-bounce');
+                void petTarget.offsetWidth;
+                petTarget.classList.add('feed-pet-bounce');
+            }
+
+            const isMaxFull = (newFullness >= 100);
+            if (isMaxFull) {
+                card.classList.remove('card-max-glow');
+                void card.offsetWidth;
+                card.classList.add('card-max-glow');
+            }
+
+            const perimeterCoords = [
+                { left: '8%',  top: '8%' },   
+                { left: '78%', top: '8%' },   
+                { left: '4%',  top: '38%' },  
+                { left: '82%', top: '38%' },  
+                { left: '12%', top: '65%' },  
+                { left: '72%', top: '65%' }   
+            ];
+
+            const particles = ['❤️', '💖', `+${gainVal} 🍖`];
+            if (isMaxFull) particles.push('✨ 满腹 MAX!');
+
+            particles.forEach((itemText, index) => {
+                const particle = document.createElement('div');
+                particle.className = 'floating-heart-particle';
+                particle.innerText = itemText;
+
+                const pos = perimeterCoords[index % perimeterCoords.length];
+                particle.style.left = pos.left;
+                particle.style.top = pos.top;
+
+                if (itemText.includes('🍖')) {
+                    particle.style.color = '#E67E22';
+                    particle.style.fontSize = '20px';
+                } else if (itemText.includes('MAX')) {
+                    particle.style.color = '#F1C40F';
+                    particle.style.fontSize = '19px';
+                    particle.style.textShadow = '0 2px 5px rgba(0,0,0,0.4)';
+                } else {
+                    particle.style.fontSize = (20 + Math.random() * 8) + 'px';
+                }
+
+                card.appendChild(particle);
+                setTimeout(() => particle.remove(), 1250);
+            });
+        }
+
+        function useFoodItem(itemKey, fullnessGain) {
+            const student = (classroomDatabase[localCurrentClass] || []).find(s => s.id == activeStudentId);
+            if (student && student.inventory && student.inventory[itemKey] > 0) {
+                student.inventory[itemKey]--;
+                const oldFullness = student.fullness || 0;
+                const newFullness = Math.min(100, oldFullness + fullnessGain);
+                student.fullness = newFullness;
+                
+                saveData();
+                closeStudentModal();
+
+                triggerFeedEffect(student.id, fullnessGain, oldFullness, newFullness);
+            }
+        }
+
+        function useHealPotion(hpGain) {
+            const student = (classroomDatabase[localCurrentClass] || []).find(s => s.id == activeStudentId);
+            if (student && student.inventory && student.inventory.potion > 0) {
+                student.inventory.potion--;
+                student.hp = Math.min(100, (student.hp || 0) + hpGain);
+                saveData();
+                closeStudentModal();
+                alert(`💖 使用治愈药水！【${student.name}】的宠物恢复了 ${hpGain} 点生命值，当前 HP: ${student.hp}/100！`);
+            }
+        }
+
+        function usePrivilegeCard(itemKey, itemName) {
+            const student = (classroomDatabase[localCurrentClass] || []).find(s => s.id == activeStudentId);
+            if (student && student.inventory && student.inventory[itemKey] > 0) {
+                if (confirm(`确定要使用 1 张【${itemName}】吗？`)) {
+                    student.inventory[itemKey]--;
+                    saveData();
+                    closeStudentModal();
+                    alert(`🎉 成功使用【${itemName}】！线下请找老师兑换对应特权！`);
+                }
+            }
+        }
+
+        function revivePetPop() {
+            const student = (classroomDatabase[localCurrentClass] || []).find(s => s.id == activeStudentId);
+            if (student) {
+                student.hp = 100;
+                student.fullness = 50;
+                saveData();
+                closeStudentModal();
+                alert(`💖 老师施展复活魔法！【${student.name}】的宠物已复活，血量满格恢复！`);
+            }
+        }
+
+        function deleteCurrentStudent() {
+            if(confirm("确定要移除这位同学的记录吗？")) {
+                classroomDatabase[localCurrentClass] = (classroomDatabase[localCurrentClass] || []).filter(s => s.id != activeStudentId);
+                saveData();
+                closeStudentModal();
+                renderRollChecklist();
+            }
+        }
+
+        function openPetSelectModalDirectly(studentId) {
+            activeStudentId = studentId;
+            openPetSelectModal();
+        }
+
+        function openPetSelectModal() {
+            closeStudentModal();
+            initPetSelectionOptions();
+            document.getElementById('petSelectModal').style.display = 'flex';
+        }
+
+        function closePetSelectModal() {
+            document.getElementById('petSelectModal').style.display = 'none';
+        }
+
+        function initPetSelectionOptions() {
+            const grid = document.getElementById('petSelectGrid');
+            if (!grid) return;
+            grid.innerHTML = '';
+
+            const currentStudents = classroomDatabase[localCurrentClass] || [];
+            const student = currentStudents.find(s => s.id == activeStudentId);
+
+            PET_IMAGE_DATABASE.forEach(pet => {
+                const card = document.createElement('div');
+                const isMastered = student && student.codex && student.codex[pet.id] && student.codex[pet.id].includes(3);
+
+                if (isMastered) {
+                    card.style.cssText = "background:#E5E7EB; border:2.5px solid #9CA3AF; border-radius:12px; padding:8px; text-align:center; opacity:0.65; filter:grayscale(100%); cursor:not-allowed; pointer-events:none; position:relative;";
+                    card.innerHTML = `
+                        <div style="font-size:28px;">${pet.defaultIcon}</div>
+                        <div style="font-weight:bold; font-size:13px; margin-top:4px; color:#4B5563;">${pet.teacherLabel || (pet.id.replace('pet', '') + '号')}</div>
+                        <div style="margin-top:4px; font-size:10px; font-weight:900; color:#DC2626; background:#FEE2E2; border-radius:6px; padding:1px 3px;">已满级</div>
+                    `;
+                } else {
+                    card.style.cssText = "background:white; border:2.5px solid var(--border-color); border-radius:12px; padding:8px; cursor:pointer; text-align:center; transition:transform 0.1s;";
+                    card.onclick = (e) => {
+                        e.stopPropagation();
+                        selectPetForActiveStudent(pet.id);
+                    };
+                    card.innerHTML = `
+                        <div style="font-size:28px;">${pet.defaultIcon}</div>
+                        <div style="font-weight:bold; font-size:13px; margin-top:4px;">${pet.teacherLabel || (pet.id.replace('pet', '') + '号')}</div>
+                    `;
+                }
+                grid.appendChild(card);
+            });
+        }
+
+        function selectPetForActiveStudent(petTypeId) {
+            if (!activeStudentId) {
+                alert('未选中学生，请重新点击学生！');
+                closePetSelectModal();
+                return;
+            }
+
+            const student = (classroomDatabase[localCurrentClass] || []).find(s => s.id == activeStudentId);
+
+            if (student) {
+                student.petTypeId = petTypeId;
+                student.hp = 100;
+                student.fullness = 100;
+                student.displayStage = getPetStageIndex(student.exp || 0);
+
+                updateStudentCodex(student);
+                saveData(); 
+                
+                const chosenPet = PET_IMAGE_DATABASE.find(p => p.id === petTypeId);
+                const chosenLabel = chosenPet ? (chosenPet.teacherLabel || (chosenPet.id.replace('pet', '') + '号')) : '新宠物';
+                const carryMsg = (student.exp && student.exp > 0) ? `\n已成功继承上一只宠物的 ${student.exp} 点溢出 EXP 经验！` : '';
+                alert(`🎉 成功为【${student.name}】领养了宠物：${chosenLabel}！${carryMsg}`);
+            } else {
+                alert('找不到该学生数据，请重新点击学生卡片！');
+            }
+            closePetSelectModal();
+        }
+
+        function triggerEvolutionAnimation(student, oldStage, newStage) {
+            const overlay = document.getElementById('evolutionOverlay');
+            const evoCard = document.getElementById('evoCard');
+            const evoImg = document.getElementById('evoImage');
+            const evoTitle = document.getElementById('evoTitle');
+            const evoFooter = document.getElementById('evoFooter');
+
+            const petConfig = PET_IMAGE_DATABASE.find(p => p.id === student.petTypeId);
+            if (!petConfig) return;
+
+            evoTitle.innerText = `✨ 【${student.name}】 进化中`;
+            evoFooter.innerText = `⚡ ${getPetStageText(oldStage)} 蜕变中...`;
+            evoImg.src = petConfig.stages[oldStage];
+
+            evoCard.classList.remove('card-spinning');
+            void evoCard.offsetWidth;
+            
+            overlay.style.display = 'flex';
+            evoCard.classList.add('card-spinning');
+
+            setTimeout(() => {
+                evoImg.src = petConfig.stages[newStage];
+                evoTitle.innerText = `🎉 进化成功！`;
+                evoFooter.innerText = `✨ 恭喜获得：${getPetStageText(newStage)}！`;
+            }, 900);
+        }
+
+        function closeEvolutionModal() {
+            document.getElementById('evolutionOverlay').style.display = 'none';
+        }
+
+        function handleImageError(imgElement, originalPath, fallbackIcon) {
+            if (!imgElement.dataset.triedDoubleExt && originalPath.endsWith('.png')) {
+                imgElement.dataset.triedDoubleExt = "true";
+                imgElement.src = originalPath + ".png"; 
+            } else {
+                imgElement.style.display = 'none'; 
+                if (imgElement.nextElementSibling) {
+                    imgElement.nextElementSibling.style.display = 'block';
+                }
+            }
+        }
+
+        function renderStudents() {
+            const grid = document.getElementById('studentGrid');
+            if (!grid) return;
+            grid.innerHTML = '';
+            
+            const currentStudents = classroomDatabase[localCurrentClass] || [];
+
+            let topStudentId = null;
+            if (currentStudents.length > 0) {
+                const sortedByOverall = currentStudents.map(s => ({
+                    id: s.id,
+                    totalOverall: calculateOverallScoreData(s).total
+                })).sort((a, b) => b.totalOverall - a.totalOverall);
+
+                if (sortedByOverall[0] && sortedByOverall[0].totalOverall > 0) {
+                    topStudentId = sortedByOverall[0].id;
+                }
+            }
+
+            currentStudents.forEach(student => {
+                const card = document.createElement('div');
+                
+                const isTop1 = (student.id === topStudentId);
+                const rankClass = isTop1 ? ' card-top-1' : '';
+                const rankBadgeHtml = isTop1 ? `<div class="top-1-badge">👑 MVP</div>` : '';
+
+                card.className = 'student-grid-card' + rankClass;
+                card.setAttribute('data-student-id', student.id);
+                card.onclick = () => openStudentModal(student.id);
+
+                const hpVal = (typeof student.hp === 'number' && !isNaN(student.hp)) ? student.hp : 100;
+                const fullnessVal = (typeof student.fullness === 'number' && !isNaN(student.fullness)) ? student.fullness : 100;
+                const expVal = (typeof student.exp === 'number' && !isNaN(student.exp)) ? student.exp : 0;
+
+                const targetStage = getPetStageIndex(expVal);
+                const displayStage = (typeof student.displayStage === 'number') ? student.displayStage : targetStage;
+
+                if (student.petTypeId) {
+                    const petConfig = PET_IMAGE_DATABASE.find(p => p.id === student.petTypeId) || PET_IMAGE_DATABASE[0];
+                    const imgPath = petConfig.stages[displayStage];
+
+                    const isDying = (hpVal <= 0);
+                    const imgClass = isDying ? 'pet-img dying-pet' : 'pet-img floating-pet';
+                    const dyingBadgeHtml = isDying ? `<div class="dying-badge">☠️ 濒死</div>` : '';
+
+                    const pendingEvos = targetStage - displayStage;
+                    const evoBadgeHtml = (pendingEvos > 0) ? `<div class="evo-pending-badge">✨ 可进化${pendingEvos > 1 ? ' (' + pendingEvos + ')' : ''}</div>` : '';
+
+                    card.innerHTML = `
+                        ${dyingBadgeHtml}
+                        ${evoBadgeHtml}
+                        <div class="pet-avatar-wrapper">
+                            <img src="${imgPath}" class="${imgClass}" 
+                                 onerror="handleImageError(this, '${imgPath}', '${petConfig.defaultIcon}')" />
+                            <div style="display:none;" class="fallback-icon floating-pet">${petConfig.defaultIcon}</div>
+                        </div>
+                        ${rankBadgeHtml}
+                        <div class="card-bottom-info">
+                            <div class="name-score-row">
+                                <span class="student-card-name">${student.name}</span>
+                                <span class="student-card-score">
+                                    💰${student.score}
+                                    <span style="font-size:11px; color:#7F8C8D; font-weight:normal;">(EXP:${expVal})</span>
+                                </span>
+                            </div>
+                            <div class="stat-bars-container">
+                                <div class="stat-line-item">
+                                    <div class="stat-label-flex">
+                                        <span>❤️ HP</span>
+                                        <span>${hpVal}/100</span>
+                                    </div>
+                                    <div class="mini-bar-bg">
+                                        <div class="mini-bar-fill" style="width:${hpVal}%; background:var(--accent-red);"></div>
+                                    </div>
+                                </div>
+                                <div class="stat-line-item">
+                                    <div class="stat-label-flex">
+                                        <span>🍖 饱腹</span>
+                                        <span>${fullnessVal}/100</span>
+                                    </div>
+                                    <div class="mini-bar-bg">
+                                        <div class="mini-bar-fill" style="width:${fullnessVal}%; background:var(--accent-orange);"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    card.innerHTML = `
+                        <div class="pet-avatar-wrapper">
+                            <div class="no-pet-box" onclick="event.stopPropagation(); openPetSelectModalDirectly(${student.id});">
+                                <div style="font-size: 40px;" class="bounce">🐾</div>
+                                <div style="font-size: 16px;">点击领养宠物</div>
+                            </div>
+                        </div>
+                        ${rankBadgeHtml}
+                        <div class="card-bottom-info" style="justify-content: center;">
+                            <div class="name-score-row">
+                                <span class="student-card-name" style="font-size:18px;">${student.name}</span>
+                                <span class="student-card-score">💰${student.score} 分</span>
+                            </div>
+                            <div style="text-align:center; font-size:12px; color:#7F8C8D; margin-top:6px; font-weight:bold;">
+                                (尚未领养宠物)
+                            </div>
+                        </div>
+                    `;
+                }
+                grid.appendChild(card);
+            });
+        }
+
+        function updateClassTarget() {
+            const currentStudents = classroomDatabase[localCurrentClass] || [];
+            totalScore = currentStudents.reduce((sum, student) => sum + (student.score || 0), 0);
+            const totalScoreEl = document.getElementById('totalScore');
+            if (totalScoreEl) {
+                totalScoreEl.innerText = totalScore;
+            }
+        }
+    </script>
+</body>
+</html>

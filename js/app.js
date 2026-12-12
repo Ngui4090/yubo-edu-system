@@ -1,0 +1,538 @@
+// 主应用入口：
+// - 学生端：取消顶部导航行（左上放大头像姓名 / 居中育博教育系统 / 右上 Mutiara Rini 育博教育补习中心 Logo）
+//           + 放大左侧 5 大按键（主页 / 游戏 / 复习 / 图鉴 / 排行，图鉴和排行直接在右侧展示）
+// - 老师端：恢复原 P4 卡通美术风 + 顶部横向 7 大页面（班级与积分 / 商店 / 活跃度看板 / 课堂工具包 / 游戏 / 笔记 / 账号管理）
+import { PLATFORM_CONFIG, GRADES, getGradeShort, formatDuration } from './config.js';
+import {
+  initStorage,
+  getState,
+  getPortalMode,
+  getBackendStatus,
+  getCurrentUser,
+  loginStudent,
+  autoLoginTeacherLink,
+  logoutUser,
+  changeOwnPassword,
+  resetAllDemoData,
+  resolveMediaUrl,
+  checkAndRunAutoDailySettle,
+  subscribeState,
+  pullLatestStateFromServer
+} from './storage-adapter.js';
+import { launchGameOrTool } from './game-player.js';
+import { renderStudentLibrary, renderTeacherMaterialsPanel } from './materials-module.js';
+import { renderActivityDashboard, renderGameManager, renderAdminAccountsPanel } from './teacher-admin-modules.js';
+import { renderTeacherClassroomPanel, renderStudentHome, renderStudentCodexPage, renderStudentRankPage } from './classroom-module.js';
+
+const PORTAL_MODE = getPortalMode();
+let currentUser = null;
+let currentTab = '';
+let studentGameGradeFilter = 'ALL';
+let pendingCollisionGrades = null;
+
+const POSTER_THEMES = ['g-coral', 'g-indigo', 'g-cyan', 'g-violet', 'g-amber', 'g-teal'];
+
+// 归入老师「课堂工具包」的原 P4 互动工具
+const BUILTIN_CLASSROOM_TOOLS = [
+  { id: 'p4_duel', title: '⚔️ 宠物对决', icon: '⚔️', url: 'page_duel.html', desc: '学生宝可梦 1v1 课堂互动对决，激发团队荣誉感。', audience: 'teacher' },
+  { id: 'p4_task', title: '📋 任务打卡', icon: '📋', url: 'page_task.html', desc: '课堂听写/默写/练习任务快速打卡加分。', audience: 'teacher' },
+  { id: 'p4_draw', title: '🎰 幸运抽奖', icon: '🎰', url: 'page_draw.html', desc: '积分幸运转盘与宝箱抽奖互动。', audience: 'teacher' },
+  { id: 'p4_quiet', title: '🤫 课堂安静监测', icon: '🤫', url: 'page_quiet.html', desc: '实时分贝静音自习监测，保持专注课堂氛围。', audience: 'teacher' }
+];
+
+function showToast(msg) {
+  let box = document.getElementById('toastContainer');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'toastContainer';
+    box.className = 'toast-container';
+    document.body.appendChild(box);
+  }
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  box.appendChild(t);
+  setTimeout(() => t.remove(), 3200);
+}
+
+// ==================== 学生专属登录页（仅输入姓名与密码，无老师入口） ====================
+function renderLoginScreen(prefillName = '') {
+  document.body.className = 'theme-login';
+  const root = document.getElementById('appRoot');
+  const syncStatus = getBackendStatus();
+  root.innerHTML = `
+    <div class="login-page">
+      <div class="login-card">
+        <div class="login-logo">
+          <img src="assets/yubo_logo.jpg" alt="育博教育补习中心" style="width:68px;height:68px;border-radius:18px;border:3px solid #5A3E2D;object-fit:cover;margin-bottom:8px;box-shadow:0 6px 14px rgba(0,0,0,0.16);" />
+          <h1>育博教育系统 · 学生端</h1>
+          <p>Mutiara Rini 育博教育补习中心 · ${syncStatus.connected ? '🟢 已连接共享数据库' : '🛡️ 本地离线模式'}</p>
+        </div>
+
+        <div id="loginErrorBox" class="login-error hidden"></div>
+
+        <form id="loginForm">
+          <div class="field-group">
+            <label class="field-label">学生姓名</label>
+            <input class="input" id="loginStuName" placeholder="请输入你的真实姓名（如：钟乐芯）" value="${prefillName}" autocomplete="username" required />
+          </div>
+
+          ${Array.isArray(pendingCollisionGrades) && pendingCollisionGrades.length > 0 ? `
+            <div class="field-group">
+              <label class="field-label">选择你的年级（存在同名同学）</label>
+              <select class="select" id="loginGrade">
+                ${pendingCollisionGrades.map(gid => {
+                  const gObj = GRADES.find(g => g.id === gid);
+                  return `<option value="${gid}">${gObj ? gObj.label : gid}</option>`;
+                }).join('')}
+              </select>
+            </div>
+          ` : ''}
+
+          <div class="field-group">
+            <label class="field-label">登录密码</label>
+            <input class="input" type="password" id="loginPassword" placeholder="请输入登录密码" autocomplete="current-password" required />
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%;padding:12px;font-size:15.5px;">🚀 进入我的学习空间</button>
+        </form>
+
+        <div style="margin-top:14px;text-align:center;font-size:12px;color:var(--text-muted);font-weight:700;line-height:1.6;">
+          💡 请输入老师提供的姓名与密码登录；如忘记密码请联系老师重置。
+        </div>
+      </div>
+    </div>
+  `;
+
+  root.querySelector('#loginForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const stuName = root.querySelector('#loginStuName').value.trim();
+    const pwd = root.querySelector('#loginPassword').value;
+    const gradeEl = root.querySelector('#loginGrade');
+    const optionalGrade = gradeEl ? gradeEl.value : '';
+
+    const res = loginStudent(stuName, pwd, optionalGrade);
+    if (!res.ok) {
+      if (res.needGrade && Array.isArray(res.grades)) {
+        pendingCollisionGrades = res.grades;
+        renderLoginScreen(stuName);
+        const errBox = root.querySelector('#loginErrorBox');
+        errBox.textContent = '⚠️ ' + res.error;
+        errBox.classList.remove('hidden');
+        return;
+      }
+      const errBox = root.querySelector('#loginErrorBox');
+      errBox.textContent = '⚠️ ' + res.error;
+      errBox.classList.remove('hidden');
+      return;
+    }
+    pendingCollisionGrades = null;
+    onLoggedIn(res.user);
+  });
+}
+
+function onLoggedIn(user) {
+  currentUser = user;
+  currentTab = user.role === 'student' ? 'stu_home' : 't_classroom';
+  renderAppShell();
+}
+
+function renderAppShell() {
+  if (currentUser.role === 'student') renderStudentShell();
+  else renderStaffShell();
+}
+
+// ==================== 学生端外壳 ====================
+function renderStudentShell() {
+  document.body.className = 'theme-student';
+  const root = document.getElementById('appRoot');
+  const s = getState();
+  const me = (s.classroomDatabase[currentUser.classId] || []).find(st => st.uid === currentUser.uid);
+  const exp = me?.exp || 0;
+  const lv = Math.floor(exp / 50) + 1;
+
+  const petsDB = window.PET_IMAGE_DATABASE || [];
+  const showPetId = me?.showcasePetId || me?.petTypeId || 'pet1';
+  const showPetObj = petsDB.find(p => p.id === showPetId);
+  const ownedStg = Array.isArray(me?.codex?.[showPetId]) && me.codex[showPetId].length ? me.codex[showPetId] : [0];
+  const showStg = typeof me?.showcaseStage === 'number' && ownedStg.includes(me.showcaseStage) ? me.showcaseStage : Math.max(...ownedStg);
+  const avatarUrl = showPetObj ? showPetObj.stages[showStg] : '';
+
+  const isPetDead = !!(me && me.petTypeId && (me.hp ?? 100) <= 0);
+
+  // 左手边放大版 5 大按键（宠物死亡时全部封锁）
+  const railItems = [
+    { id: 'stu_home', icon: '🏠', label: '主页' },
+    { id: 'stu_games', icon: '🎮', label: '游戏' },
+    { id: 'stu_library', icon: '📖', label: '复习' },
+    { id: 'stu_codex', icon: '🐾', label: '图鉴' },
+    { id: 'stu_rank', icon: '🏆', label: '排行' }
+  ];
+
+  root.innerHTML = `
+    <div class="gp-shell">
+      <header class="gp-topbar">
+        <!-- 左上角：放大的学生头像 + 姓名 -->
+        <div class="gp-student-hero-id" id="gpStudentHomeTrigger" title="点击返回我的主页">
+          <div class="gp-avatar-lg-wrap">
+            ${avatarUrl ? `<img class="gp-avatar-lg" src="${avatarUrl}" alt="avatar" style="${isPetDead ? 'filter:grayscale(100%) opacity(0.5);' : ''}" />` : `<div class="gp-avatar-lg" style="display:flex;align-items:center;justify-content:center;font-size:24px;">🥚</div>`}
+            <span class="gp-lv-badge">LV.${lv}</span>
+          </div>
+          <div>
+            <div class="gp-student-name-lg">${currentUser.name}</div>
+            <div class="gp-student-sub-lg">${getGradeShort(currentUser.grade)} · 💰 ${(me?.score || 0).toLocaleString()} 分</div>
+          </div>
+        </div>
+
+        <!-- 上方正中：育博教育系统 -->
+        <div class="gp-center-title">育博教育系统</div>
+
+        <!-- 右上角：育博官方 Logo + 改密 + 退出 -->
+        <div class="gp-top-right">
+          <div class="yubo-logo-badge">
+            <img class="yubo-logo-img" src="assets/yubo_logo.jpg" alt="育博教育补习中心 Logo" />
+            <div>
+              <div class="yubo-logo-text-cn">育博教育补习中心</div>
+              <div class="yubo-logo-text-en">Mutiara Rini · EduPro</div>
+            </div>
+          </div>
+          <button class="gp-icon-btn" id="btnStudentChangePwd" title="修改我的密码">🔑</button>
+          <button class="gp-icon-btn danger" id="btnLogout" title="退出登录">↪</button>
+        </div>
+      </header>
+
+      <div class="gp-body">
+        <aside class="gp-rail" id="gpRail">
+          ${railItems.map(r => `
+            <button class="gp-rail-item ${currentTab === r.id ? 'active' : ''} ${isPetDead ? 'locked-rail' : ''}" data-rail="${r.id}" ${isPetDead ? 'disabled' : ''}>
+              <span class="rail-ic">${r.icon}</span>
+              <span>${r.label}</span>
+            </button>
+          `).join('')}
+        </aside>
+
+        <main class="gp-stage" id="mainContent"></main>
+      </div>
+    </div>
+  `;
+
+  root.querySelector('#gpStudentHomeTrigger').addEventListener('click', () => {
+    if (isPetDead) return;
+    currentTab = 'stu_home';
+    renderAppShell();
+  });
+  root.querySelector('#btnStudentChangePwd').addEventListener('click', () => openChangePasswordModal());
+  root.querySelector('#btnLogout').addEventListener('click', () => { logoutUser('student'); currentUser = null; renderLoginScreen(); });
+  root.querySelectorAll('#gpRail .gp-rail-item').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (isPetDead) return;
+      currentTab = btn.dataset.rail;
+      renderAppShell();
+    });
+  });
+
+  if (isPetDead) {
+    document.getElementById('mainContent').innerHTML = `
+      <div class="pet-dead-lock-card">
+        <div style="font-size:74px;margin-bottom:12px;">☠️</div>
+        <h2 style="font-size:26px;font-weight:900;color:#FF8B94;margin-bottom:12px;">你的宝可梦已倒下，系统功能已全部封锁</h2>
+        <p style="font-size:15px;color:#C8D0E8;line-height:1.8;margin-bottom:18px;">
+          由于连续多日未喂食导致生命值归 0，游戏大厅、复习大厅、图鉴与排行榜已暂停使用。<br/>
+          请立刻联系老师在「班级与积分」后台为你<b>一键复活宠物</b>，复活后即可恢复全部功能！
+        </p>
+        <span class="mini-tag" style="background:rgba(240,94,110,0.2);border-color:#F05E6E;color:#FF9DA6;padding:6px 14px;font-size:13px;">❤️ 当前生命值：0 / 100 ｜ 🍗 饱腹值：0 / 100</span>
+      </div>
+    `;
+    return;
+  }
+
+  renderCurrentTabContent();
+}
+
+// ==================== 老师 / 管理员端外壳（原 P4 卡通美术风 + 顶部横向 7 大页面） ====================
+function renderStaffShell() {
+  document.body.className = 'theme-staff';
+  const root = document.getElementById('appRoot');
+
+  const tabs = [
+    { id: 't_classroom', label: '⚖️ 班级与积分' },
+    { id: 't_shop', label: '🛒 商店' },
+    { id: 't_dashboard', label: '📊 活跃度看板' },
+    { id: 't_toolbox', label: '🧰 课堂工具包' },
+    { id: 't_gamemgr', label: '🎮 游戏' },
+    { id: 't_materials', label: '📝 笔记' },
+    { id: 'a_accounts', label: '👥 账号管理' }
+  ];
+
+  root.innerHTML = `
+    <header class="p4-topbar">
+      <div class="p4-topbar-head">
+        <div class="p4-brand-title">
+          <img src="assets/yubo_logo.jpg" alt="育博 Logo" style="width:36px;height:36px;border-radius:10px;border:2px solid #5A3E2D;object-fit:cover;" />
+          <span>育博教育系统 · 教务管理工作台</span>
+          <span class="mini-tag both" style="font-size:12px;">Mutiara Rini 育博教育补习中心</span>
+        </div>
+      </div>
+
+      <nav class="p4-nav-row" id="p4NavRow">
+        ${tabs.map(t => `<button class="p4-nav-btn ${currentTab === t.id ? 'active' : ''}" data-tab="${t.id}">${t.label}</button>`).join('')}
+      </nav>
+    </header>
+
+    <main class="staff-workspace" id="mainContent"></main>
+  `;
+
+  root.querySelectorAll('#p4NavRow .p4-nav-btn').forEach(btn => {
+    btn.addEventListener('click', () => { currentTab = btn.dataset.tab; renderAppShell(); });
+  });
+
+  renderCurrentTabContent();
+}
+
+async function renderCurrentTabContent() {
+  const main = document.getElementById('mainContent');
+  if (!main) return;
+
+  switch (currentTab) {
+    case 'stu_home':
+      renderStudentHome(main, currentUser, {
+        onNavigate: (tabId) => { currentTab = tabId; renderAppShell(); },
+        onRefreshShell: () => renderAppShell(),
+        showToast
+      });
+      break;
+    case 'stu_games':
+      await renderStudentGameHall(main);
+      break;
+    case 'stu_library':
+      await renderStudentLibrary(main, currentUser, showToast);
+      break;
+    case 'stu_codex':
+      renderStudentCodexPage(main, currentUser, {
+        onShowcaseChanged: () => renderAppShell(),
+        showToast
+      });
+      break;
+    case 'stu_rank':
+      renderStudentRankPage(main, currentUser);
+      break;
+    case 't_classroom':
+      renderTeacherClassroomPanel(main, showToast);
+      break;
+    case 't_shop':
+      main.innerHTML = `
+        <div class="panel-card" style="flex:1;display:flex;flex-direction:column;margin-bottom:0;">
+          <div class="panel-header"><div class="panel-badge-title">🛒 萌宠商城</div></div>
+          <iframe class="legacy-iframe" src="page_shop.html"></iframe>
+        </div>
+      `;
+      break;
+    case 't_dashboard':
+      renderActivityDashboard(main);
+      break;
+    case 't_toolbox':
+      renderTeacherToolbox(main);
+      break;
+    case 't_gamemgr':
+      renderGameManager(main, showToast);
+      break;
+    case 't_materials':
+      await renderTeacherMaterialsPanel(main, currentUser, showToast);
+      break;
+    case 'a_accounts':
+      renderAdminAccountsPanel(main, showToast);
+      break;
+  }
+}
+
+// ==================== 学生端：游戏大厅（支持展示老师上传的游戏封面图） ====================
+async function renderStudentGameHall(container) {
+  const s = getState();
+  const myGrade = currentUser.grade;
+  const myStats = s.gameStats[currentUser.uid]?.games || {};
+
+  const visibleGames = s.gamesAndTools.filter(g => g.enabled && (g.audience === 'student' || g.audience === 'both'));
+  const filtered = visibleGames.filter(g => studentGameGradeFilter === 'ALL' || (g.grades || []).includes(studentGameGradeFilter));
+  const sorted = [...filtered].sort((a, b) => ((b.grades || []).includes(myGrade) ? 1 : 0) - ((a.grades || []).includes(myGrade) ? 1 : 0));
+
+  container.innerHTML = `
+    <div>
+      <div class="gp-section-head">
+        <div class="gp-section-title">🎮 游戏大厅（${getGradeShort(myGrade)} 推荐置顶）</div>
+      </div>
+
+      <div class="filter-bar" id="stuGameFilter">
+        <button class="chip ${studentGameGradeFilter === 'ALL' ? 'active' : ''}" data-g="ALL">🌟 全部游戏 (${visibleGames.length})</button>
+        <button class="chip ${studentGameGradeFilter === myGrade ? 'active' : ''}" data-g="${myGrade}">⭐ 只看 ${getGradeShort(myGrade)} 推荐</button>
+        ${GRADES.filter(g => g.id !== myGrade).map(g => `<button class="chip ${studentGameGradeFilter === g.id ? 'active' : ''}" data-g="${g.id}">${g.short}</button>`).join('')}
+      </div>
+
+      <div class="gp-poster-row" id="stuGameGrid"></div>
+    </div>
+  `;
+
+  container.querySelectorAll('#stuGameFilter .chip').forEach(btn => {
+    btn.addEventListener('click', () => { studentGameGradeFilter = btn.dataset.g; renderStudentGameHall(container); });
+  });
+
+  const grid = container.querySelector('#stuGameGrid');
+  for (let idx = 0; idx < sorted.length; idx++) {
+    const item = sorted[idx];
+    const isMyGrade = (item.grades || []).includes(myGrade);
+    const st = myStats[item.id];
+    const coverSrc = item.coverUrl ? await resolveMediaUrl(item.coverUrl) : '';
+    const card = document.createElement('div');
+
+    if (coverSrc) {
+      card.className = 'gp-poster-card has-cover';
+      card.innerHTML = `
+        <img class="gp-poster-cover-img" src="${coverSrc}" alt="${item.title}" />
+        <div class="gp-poster-cover-overlay">
+          <div class="gp-poster-title">${item.title}</div>
+          <span class="gp-poster-pill">${isMyGrade ? '⭐ 本年级推荐' : (item.subject || '益智挑战')}</span>
+          ${st ? `<span style="font-size:10.5px;color:#C8D4F4;font-weight:700;">已玩 ${st.plays} 次 · ${formatDuration(st.totalSeconds)}</span>` : ''}
+        </div>
+      `;
+    } else {
+      const themeCls = POSTER_THEMES[idx % POSTER_THEMES.length];
+      card.className = `gp-poster-card ${themeCls}`;
+      card.innerHTML = `
+        <div class="gp-poster-title">${item.title}</div>
+        <div class="gp-poster-art">${item.icon || '🎮'}</div>
+        <div style="display:flex;flex-direction:column;gap:4px;align-items:center;z-index:2;">
+          <span class="gp-poster-pill">${isMyGrade ? '⭐ 本年级推荐' : (item.subject || '益智挑战')}</span>
+          ${st ? `<span style="font-size:10.5px;color:rgba(240,244,255,0.85);font-weight:700;">已玩 ${st.plays} 次 · ${formatDuration(st.totalSeconds)}</span>` : ''}
+        </div>
+      `;
+    }
+
+    card.title = item.desc || item.title;
+    card.addEventListener('click', () => {
+      launchGameOrTool(item, currentUser, () => renderStudentGameHall(container));
+    });
+    grid.appendChild(card);
+  }
+}
+
+// ==================== 老师端：课堂工具包（整合宠物对决/任务打卡/幸运抽奖/课堂安静 + 5款点名互动工具） ====================
+function renderTeacherToolbox(container) {
+  const s = getState();
+  const customTools = s.gamesAndTools.filter(g => g.enabled && (g.audience === 'teacher' || g.audience === 'both'));
+  const allTools = [...BUILTIN_CLASSROOM_TOOLS, ...customTools];
+
+  container.innerHTML = `
+    <div class="panel-card">
+      <div class="panel-header">
+        <div class="panel-badge-title">🧰 课堂工具包（宠物对决 / 任务打卡 / 幸运抽奖 / 课堂安静 / 点名神器）</div>
+        <button class="btn btn-sm btn-yellow" id="btnGoMgr">⚙️ 管理游戏与工具归属</button>
+      </div>
+      <div class="cards-grid" id="toolboxGrid"></div>
+    </div>
+  `;
+
+  container.querySelector('#btnGoMgr').addEventListener('click', () => { currentTab = 't_gamemgr'; renderAppShell(); });
+
+  const grid = container.querySelector('#toolboxGrid');
+  allTools.forEach(item => {
+    const card = document.createElement('div');
+    card.className = 'item-card';
+    card.innerHTML = `
+      <div class="item-card-top">
+        <div class="item-icon">${item.icon || '🧰'}</div>
+        <div class="item-title">${item.title}</div>
+      </div>
+      <div class="item-desc">${item.desc || ''}</div>
+      <div class="tag-row">
+        <span class="mini-tag ${item.audience === 'both' ? 'both' : 'teacher'}">${item.audience === 'both' ? '🌟 师生双端' : '🧰 课堂专用'}</span>
+      </div>
+      <button class="btn btn-purple" style="width:100%;margin-top:auto;">🖥️ 全屏打开使用</button>
+    `;
+    card.querySelector('button').addEventListener('click', () => launchGameOrTool(item, currentUser));
+    grid.appendChild(card);
+  });
+}
+
+// ==================== 自助修改密码弹窗 ====================
+function openChangePasswordModal() {
+  const modal = document.createElement('div');
+  modal.className = 'modal-backdrop';
+  modal.innerHTML = `
+    <div class="modal-dialog" style="max-width:400px;">
+      <div class="modal-header"><div class="modal-title">🔑 修改登录密码</div><button class="btn btn-sm" id="btnClosePwd">✕</button></div>
+      <div class="field-group"><label class="field-label">当前密码</label><input class="input" type="password" id="oldPwdInput" /></div>
+      <div class="field-group"><label class="field-label">新密码（至少 4 位）</label><input class="input" type="password" id="newPwdInput" /></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;"><button class="btn" id="btnCancelPwd">取消</button><button class="btn btn-green" id="btnSavePwd">确认修改</button></div>
+    </div>
+  `;
+  document.body.appendChild(modal);
+  const close = () => modal.remove();
+  modal.querySelector('#btnClosePwd').addEventListener('click', close);
+  modal.querySelector('#btnCancelPwd').addEventListener('click', close);
+  modal.querySelector('#btnSavePwd').addEventListener('click', () => {
+    const res = changeOwnPassword(currentUser.uid, modal.querySelector('#oldPwdInput').value, modal.querySelector('#newPwdInput').value);
+    if (!res.ok) return alert(res.error);
+    showToast('✅ 密码修改成功！');
+    close();
+  });
+}
+
+// 启动应用：先连接共享后端数据库，再按双端链接分流进入
+async function bootstrap() {
+  const root = document.getElementById('appRoot');
+  if (root) {
+    root.innerHTML = `<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:800;color:#8E9AC2;">⏳ 正在连接育博共享数据库...</div>`;
+  }
+
+  await initStorage();
+
+  // 监听来自共享后端的实时推送（老师改分 -> 自动刷新学生端；学生游玩/任务 -> 自动刷新老师活跃度看板）
+  subscribeState((latestState, meta) => {
+    if (!meta || !meta.fromRemote || !currentUser) return;
+    if (PORTAL_MODE === 'student') {
+      if (!latestState.users?.[currentUser.uid]) {
+        logoutUser('student');
+        currentUser = null;
+        renderLoginScreen();
+        showToast('⚠️ 你的学生档案已被老师移除或变更，请重新登录。');
+        return;
+      }
+      currentUser = latestState.users[currentUser.uid];
+      // 学生正在全屏玩游戏时不打断游戏画面，退出游戏后自动读取最新分数
+      if (document.getElementById('globalPlayerOverlay')) return;
+      renderAppShell();
+    } else if (PORTAL_MODE === 'teacher') {
+      if (latestState.users?.[currentUser.uid]) {
+        currentUser = latestState.users[currentUser.uid];
+      }
+      const main = document.getElementById('mainContent');
+      if (currentTab === 't_dashboard' && main) {
+        renderActivityDashboard(main);
+      }
+    }
+  });
+
+  // 现实世界每天 12:00 定时检测
+  setInterval(() => {
+    const res = checkAndRunAutoDailySettle();
+    if (res.daysSettled > 0 && currentUser) {
+      renderAppShell();
+    }
+  }, 30000);
+
+  if (PORTAL_MODE === 'teacher') {
+    // 老师端专属链接：点击即直达教务工作台，无需输入账号密码
+    currentUser = autoLoginTeacherLink();
+    currentTab = 't_classroom';
+    renderAppShell();
+  } else {
+    // 学生端链接：必须输入姓名与密码登录
+    currentUser = getCurrentUser('student');
+    if (currentUser) {
+      currentTab = 'stu_home';
+      renderAppShell();
+    } else {
+      renderLoginScreen();
+    }
+  }
+}
+
+bootstrap();

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🛸 星际飞船点名（班级存档版）</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body { background: #060913; font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif; height: 100vh; overflow: hidden; color: #fff; display: flex; flex-direction: column; }
+    header { position: absolute; top: 0; left: 0; width: 100%; z-index: 100; display: flex; justify-content: space-between; align-items: center; padding: 16px 30px; background: linear-gradient(to bottom, rgba(6, 9, 19, 0.95), transparent); }
+    .title-area { display: flex; align-items: center; gap: 15px; }
+    .title { font-size: 22px; font-weight: 900; letter-spacing: 2px; background: linear-gradient(45deg, #00f2fe, #4facfe, #00ffcc); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .current-class-badge { font-size: 13px; background: rgba(0, 255, 204, 0.15); border: 1px solid #00ffcc; color: #00ffcc; padding: 4px 12px; border-radius: 15px; cursor: pointer; }
+    .status-badge { font-size: 13px; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.2); color: #aaa; padding: 4px 10px; border-radius: 15px; }
+    .btn-group { display: flex; gap: 12px; }
+    button { background: linear-gradient(135deg, #ff0844 0%, #ffb199 100%); border: none; color: #fff; font-weight: bold; font-size: 15px; padding: 9px 20px; border-radius: 30px; cursor: pointer; box-shadow: 0 4px 20px rgba(255, 8, 68, 0.4); transition: all 0.2s; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    button.btn-setting { background: rgba(255, 255, 255, 0.15); border: 1px solid rgba(255, 255, 255, 0.3); box-shadow: none; }
+    #world { position: relative; flex: 1; width: 100vw; height: 100vh; overflow: hidden; background: radial-gradient(ellipse at top, #162447 0%, #0c1022 60%, #060913 100%); }
+    .moon { position: absolute; top: 50px; right: 10%; width: 80px; height: 80px; background: radial-gradient(circle, #fffdf0 0%, #e0e6ed 70%); border-radius: 50%; box-shadow: 0 0 40px rgba(255, 253, 240, 0.5); opacity: 0.85; }
+    .city-layer { position: absolute; bottom: 70px; left: 0; width: 100%; display: flex; align-items: flex-end; pointer-events: none; z-index: 2; }
+    .building { position: relative; background: #0f1527; border-top: 2px solid #1f2d52; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; padding: 10px; overflow: hidden; }
+    .window { width: 8px; height: 12px; background: #1b2640; border-radius: 1px; }
+    .window.lit { background: #ffd166; box-shadow: 0 0 6px #ffd166; }
+    .window.lit-cyan { background: #00f2fe; box-shadow: 0 0 6px #00f2fe; }
+    .ground { position: absolute; bottom: 0; left: 0; width: 100%; height: 70px; background: linear-gradient(to bottom, #111726 0%, #080b13 100%); border-top: 3px solid #00f2fe; z-index: 10; }
+    .ground-line { position: absolute; top: 50%; width: 100%; height: 2px; border-top: 2px dashed rgba(255, 255, 255, 0.15); }
+    #ufo-wrapper { position: absolute; top: -200px; left: 50%; width: 220px; margin-left: -110px; z-index: 35; pointer-events: none; display: flex; flex-direction: column; align-items: center; transition: left 0.8s cubic-bezier(0.25, 1, 0.5, 1), top 0.7s ease-out; }
+    .ufo-svg { width: 160px; height: 80px; filter: drop-shadow(0 0 25px rgba(0, 255, 204, 0.9)); animation: floatUFO 2s infinite ease-in-out alternate; }
+    @keyframes floatUFO { 0% { transform: translateY(0px) rotate(-4deg); } 100% { transform: translateY(10px) rotate(4deg); } }
+    #tractor-beam { position: absolute; top: 55px; left: 50%; width: 220px; height: 85vh; transform: translateX(-50%) scaleY(0); transform-origin: top center; background: linear-gradient(to bottom, rgba(0, 255, 204, 0.95) 0%, rgba(0, 255, 204, 0.35) 50%, rgba(0, 255, 204, 0) 100%); clip-path: polygon(35% 0%, 65% 0%, 100% 100%, 0% 100%); opacity: 0; transition: all 0.3s ease-out; pointer-events: none; }
+    #tractor-beam.beaming { opacity: 1; transform: translateX(-50%) scaleY(1); }
+    .character { position: absolute; bottom: 25px; width: 70px; height: 90px; display: flex; flex-direction: column; align-items: center; z-index: 15; }
+    .name-tag { background: rgba(10, 16, 30, 0.85); border: 1px solid rgba(0, 242, 254, 0.6); color: #fff; font-size: 13px; font-weight: bold; padding: 2px 8px; border-radius: 12px; white-space: nowrap; margin-bottom: 3px; }
+    .emotion-icon { position: absolute; top: -24px; font-size: 20px; opacity: 0; transition: all 0.2s; }
+    .character.panic .emotion-icon { opacity: 1; }
+    .avatar { width: 38px; height: 55px; position: relative; }
+    .head { width: 22px; height: 22px; background: #ffdbac; border-radius: 50%; margin: 0 auto; border: 2px solid #222; position: relative; }
+    .hair { position: absolute; top: -2px; left: 0; width: 100%; height: 8px; background: #2b2b2b; border-radius: 10px 10px 0 0; }
+    .eyes { position: absolute; top: 8px; left: 3px; width: 14px; display: flex; justify-content: space-between; }
+    .eye { width: 3px; height: 3px; background: #000; border-radius: 50%; }
+    .body-torso { width: 20px; height: 18px; background: var(--shirt-color, #ff4757); margin: -2px auto 0; border-radius: 4px; border: 2px solid #222; }
+    .limbs { position: absolute; inset: 0; pointer-events: none; }
+    .arm { position: absolute; top: 22px; width: 4px; height: 14px; background: #ffdbac; border: 1.5px solid #222; border-radius: 3px; transform-origin: top center; }
+    .arm.left { left: 5px; } .arm.right { right: 5px; }
+    .leg { position: absolute; bottom: 2px; width: 5px; height: 16px; background: #2f3542; border: 1.5px solid #222; border-radius: 3px; transform-origin: top center; }
+    .leg.left { left: 11px; } .leg.right { right: 11px; }
+    .character.walk .arm.left { animation: swingArm 0.6s infinite alternate; } .character.walk .arm.right { animation: swingArm 0.6s infinite alternate-reverse; }
+    .character.walk .leg.left { animation: swingLeg 0.6s infinite alternate; } .character.walk .leg.right { animation: swingLeg 0.6s infinite alternate-reverse; }
+    @keyframes swingArm { from { transform: rotate(-25deg); } to { transform: rotate(25deg); } }
+    @keyframes swingLeg { from { transform: rotate(20deg); } to { transform: rotate(-20deg); } }
+    .character.panic .arm.left, .character.panic .arm.right { animation: franticArms 0.1s infinite alternate; }
+    @keyframes franticArms { from { transform: rotate(-140deg); } to { transform: rotate(-40deg); } }
+    .character.struggling { z-index: 30 !important; transition: bottom 1.2s cubic-bezier(0.2, 0.8, 0.3, 1); animation: struggleBody 0.12s infinite alternate; }
+    @keyframes struggleBody { 0% { transform: scale(1.1) rotate(-16deg); } 100% { transform: scale(1.25) rotate(16deg); } }
+    .character.chill-floating { z-index: 28 !important; animation: chillFloat 2.5s infinite ease-in-out alternate !important; transition: left 1s ease-in-out; }
+    @keyframes chillFloat { 0% { transform: translateY(0px) rotate(-5deg); } 100% { transform: translateY(-16px) rotate(8deg); } }
+    .character.released-falling { z-index: 26 !important; transition: bottom 1.4s cubic-bezier(0.25, 1, 0.5, 1) !important; }
+    #winner-modal { position: absolute; top: 45%; left: 50%; transform: translate(-50%, -50%) scale(0); opacity: 0; background: linear-gradient(135deg, rgba(20, 25, 50, 0.96), rgba(8, 12, 28, 0.98)); border: 3px solid #00ffcc; box-shadow: 0 0 60px rgba(0, 255, 204, 0.8); border-radius: 30px; padding: 35px 70px; text-align: center; z-index: 60; pointer-events: none; transition: all 0.4s; }
+    #winner-modal.active { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    #winner-modal .tagline { font-size: 18px; font-weight: 700; color: #00ffcc; letter-spacing: 3px; margin-bottom: 12px; }
+    #winner-modal .lucky-name { font-size: 64px; font-weight: 900; color: #fff; text-shadow: 0 0 30px #00ffcc; }
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.75); backdrop-filter: blur(8px); display: flex; justify-content: center; align-items: center; z-index: 200; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+    .modal-overlay.active { opacity: 1; pointer-events: auto; }
+    .modal-box { background: #141b2d; border: 2px solid #00ffcc; border-radius: 20px; padding: 30px; width: 90%; max-width: 520px; }
+    .modal-box textarea, .modal-box input { width: 100%; background: #090e18; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 10px; color: #fff; padding: 12px; font-size: 15px; margin: 10px 0 15px; outline: none; }
+    .class-item { display: flex; justify-content: space-between; align-items: center; background: #0b101c; padding: 10px 15px; border-radius: 8px; margin-bottom: 8px; border: 1px solid rgba(255,255,255,0.08); }
+    .class-btns { display: flex; gap: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title-area"><div class="title">🛸 星际点名器</div><div class="current-class-badge" id="current-class-label" onclick="openClassManager()">📁 默认班级</div><div class="status-badge" id="status-info">空中悬浮: 0 / 3 人</div></div>
+    <div class="btn-group"><button class="btn-setting" onclick="openClassManager()">🏫 班级管理</button><button class="btn-setting" onclick="openSettings()">📝 编辑学生名单</button><button id="start-btn" onclick="startAlienAttack()">🚀 召唤飞船点名！</button></div>
+  </header>
+  <main id="world">
+    <div class="moon"></div><div class="city-layer" id="city-layer"></div><div class="ground"><div class="ground-line"></div></div>
+    <div id="ufo-wrapper">
+      <svg class="ufo-svg" viewBox="0 0 160 80"><ellipse cx="80" cy="30" rx="38" ry="22" fill="#00ffff" opacity="0.8"/><ellipse cx="80" cy="26" rx="28" ry="14" fill="#ffffff" opacity="0.5"/><circle cx="80" cy="28" r="8" fill="#1dd1a1"/><ellipse cx="80" cy="46" rx="75" ry="18" fill="#34495e" stroke="#00ffcc" stroke-width="2"/><ellipse cx="80" cy="50" rx="55" ry="12" fill="#1e272e"/><circle cx="25" cy="48" r="4" fill="#ff4757"/><circle cx="50" cy="53" r="4" fill="#ffa502"/><circle cx="80" cy="55" r="5" fill="#2ed573"/><circle cx="110" cy="53" r="4" fill="#ffa502"/><circle cx="135" cy="48" r="4" fill="#ff4757"/></svg>
+      <div id="tractor-beam"></div>
+    </div>
+    <div id="winner-modal"><div class="tagline">🎯 目标已被光束捕获</div><div class="lucky-name" id="winner-name">学生名字</div></div>
+  </main>
+  <div class="modal-overlay" id="settings-modal"><div class="modal-box"><h3 style="color:#00ffcc;" id="edit-modal-title">📝 编辑当前班级名单</h3><textarea id="name-input-area" placeholder="张伟 李华 王芳 赵敏..."></textarea><div style="display:flex;justify-content:flex-end;gap:10px;"><button class="btn-setting" onclick="closeModal('settings-modal')">取消</button><button onclick="saveCurrentClassNames()">保存到本地</button></div></div></div>
+  <div class="modal-overlay" id="class-modal"><div class="modal-box" style="max-width:580px;"><h3 style="color:#00ffcc;margin-bottom:12px;">🏫 本地班级/账号管理</h3><div id="class-list-container" style="max-height:220px;overflow-y:auto;margin-bottom:15px;"></div><div style="background:#090e18;padding:15px;border-radius:12px;border:1px dashed rgba(0,255,204,0.3);"><h4 style="font-size:14px;margin-bottom:8px;">➕ 创建新班级</h4><input type="text" id="new-class-name" placeholder="例如：六年级二班" style="margin:0 0 10px 0;"><button onclick="createNewClass()" style="width:100%;">确认创建并切换</button></div><div style="display:flex;justify-content:flex-end;margin-top:15px;"><button class="btn-setting" onclick="closeModal('class-modal')">关闭面板</button></div></div></div>
+  <script>
+    const STORAGE_KEY_CLASSES = "ufo_picker_classes_v1", STORAGE_KEY_CURRENT = "ufo_picker_current_class_v1";
+    let classesData = {}, currentClassName = "默认班级", students = [], characters = [], capturedQueue = [], isAttacking = false, audioCtx = null;
+    const shirtColors = ['#ff4757','#2ed573','#1e90ff','#ffa502','#9b59b6','#00d2d3','#ff6b81','#e056fd'], panicEmotions = ['😱','⚡','💦','🏃','❗'], chillEmotions = ['🫠','😴','🍵','🕶️','✨'];
+    function initLocalStorage() {
+      try { classesData = JSON.parse(localStorage.getItem(STORAGE_KEY_CLASSES)) || {}; } catch { classesData = {}; }
+      if (!Object.keys(classesData).length) classesData["默认班级"] = ["张伟","王芳","李强","赵敏","刘洋","陈静","杨光","周杰","黄勇","吴桐","小明","小红"];
+      const sc = localStorage.getItem(STORAGE_KEY_CURRENT);
+      currentClassName = (sc && classesData[sc]) ? sc : Object.keys(classesData)[0];
+      students = classesData[currentClassName]; persistData();
+    }
+    function persistData() { localStorage.setItem(STORAGE_KEY_CLASSES, JSON.stringify(classesData)); localStorage.setItem(STORAGE_KEY_CURRENT, currentClassName); document.getElementById('current-class-label').innerText = `📁 ${currentClassName}`; }
+    function initAudio() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+    function playSound(type) {
+      if (!audioCtx) return; const now = audioCtx.currentTime;
+      const tone = (t, f1, f2, dur, v) => { const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = t; o.frequency.setValueAtTime(f1, now); if (f2) o.frequency.exponentialRampToValueAtTime(f2, now + dur); g.gain.setValueAtTime(v, now); g.gain.exponentialRampToValueAtTime(0.01, now + dur); o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(now + dur); };
+      if (type === 'siren') tone('sawtooth', 450, 800, 0.4, 0.08);
+      else if (type === 'whoosh') tone('sine', 300, 150, 0.4, 0.12);
+      else if (type === 'beam') tone('sine', 180, 750, 1.2, 0.18);
+      else if (type === 'struggle') tone('triangle', 320, 550, 0.06, 0.08);
+      else if (type === 'release') tone('sine', 600, 200, 0.6, 0.15);
+      else if (type === 'win') [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => setTimeout(() => tone('triangle', f, null, 0.35, 0.15), i * 100));
+    }
+    function updateStatus() { document.getElementById('status-info').innerText = `空中悬浮: ${capturedQueue.length} / 3 人`; }
+    function buildCity() {
+      const cl = document.getElementById('city-layer'); cl.innerHTML = ''; let x = 0;
+      while (x < window.innerWidth) {
+        const w = Math.floor(Math.random() * 60 + 60), h = Math.floor(Math.random() * 160 + 100);
+        const b = document.createElement('div'); b.className = 'building'; b.style.width = w + 'px'; b.style.height = h + 'px';
+        for (let i = 0; i < Math.floor((w * h) / 500); i++) { const win = document.createElement('div'); const r = Math.random(); win.className = 'window' + (r > 0.6 ? (r > 0.8 ? ' lit' : ' lit-cyan') : ''); b.appendChild(win); }
+        cl.appendChild(b); x += w + 10;
+      }
+    }
+    function createCharacters() {
+      const world = document.getElementById('world'); document.querySelectorAll('.character').forEach(el => el.remove()); characters = []; capturedQueue = []; updateStatus();
+      students.forEach((name, idx) => {
+        const el = document.createElement('div'); el.className = 'character walk'; el.style.setProperty('--shirt-color', shirtColors[idx % shirtColors.length]);
+        const x = Math.random() * (window.innerWidth - 120) + 30, speed = (Math.random() * 0.7 + 0.6) * (Math.random() > 0.5 ? 1 : -1);
+        el.innerHTML = `<div class="emotion-icon">${panicEmotions[idx % panicEmotions.length]}</div><div class="name-tag">${name}</div><div class="avatar"><div class="head"><div class="hair"></div><div class="eyes"><div class="eye"></div><div class="eye"></div></div></div><div class="body-torso"></div><div class="limbs"><div class="arm left"></div><div class="arm right"></div><div class="leg left"></div><div class="leg right"></div></div></div>`;
+        world.appendChild(el); characters.push({ id: idx, name, el, x, speed, normalSpeed: speed, isPanicking: false, isAbducted: false, isFloating: false });
+      });
+    }
+    function gameLoop() {
+      characters.forEach(c => {
+        if (c.isAbducted || c.isFloating) return; c.x += c.speed;
+        if (c.x <= 20) { c.x = 20; c.speed = Math.abs(c.speed); } else if (c.x >= window.innerWidth - 90) { c.x = window.innerWidth - 90; c.speed = -Math.abs(c.speed); }
+        if (c.isPanicking && Math.random() < 0.04) c.speed = -c.speed; c.el.style.left = c.x + 'px';
+      });
+      requestAnimationFrame(gameLoop);
+    }
+    function releaseOldestStudent() {
+      if (!capturedQueue.length) return; const rc = capturedQueue.shift(); rc.isFloating = false; updateStatus();
+      rc.el.querySelector('.emotion-icon').innerText = '🪂'; rc.el.classList.remove('chill-floating'); rc.el.classList.add('released-falling');
+      playSound('release'); rc.el.style.bottom = '25px';
+      setTimeout(() => { rc.el.classList.remove('released-falling'); rc.el.classList.add('walk'); rc.isAbducted = false; rc.speed = rc.normalSpeed; rc.el.querySelector('.emotion-icon').style.opacity = '0'; }, 1400);
+    }
+    function startAlienAttack() {
+      if (isAttacking) return; const avail = characters.filter(c => !c.isAbducted && !c.isFloating); if (!avail.length) return alert("地面上没有学生啦！");
+      isAttacking = true; initAudio(); const startBtn = document.getElementById('start-btn'), ufo = document.getElementById('ufo-wrapper'), beam = document.getElementById('tractor-beam'), wm = document.getElementById('winner-modal');
+      startBtn.disabled = true; wm.classList.remove('active'); beam.classList.remove('beaming');
+      characters.forEach(c => { if (!c.isFloating) { c.isPanicking = true; c.speed = (c.speed > 0 ? 1 : -1) * (Math.random() * 3 + 3.8); c.el.classList.remove('walk'); c.el.classList.add('panic'); } });
+      playSound('siren'); let sirenTimer = setInterval(() => playSound('siren'), 600); ufo.style.top = '12%'; let p = 0;
+      function flyAround() {
+        if (p < 3) { ufo.style.left = (Math.random() * (window.innerWidth - 300) + 150) + 'px'; playSound('whoosh'); p++; setTimeout(flyAround, 950); }
+        else { clearInterval(sirenTimer); lockAndAbduct(); }
+      }
+      flyAround();
+      function lockAndAbduct() {
+        const tc = avail[Math.floor(Math.random() * avail.length)]; ufo.style.left = (tc.x + 35) + 'px';
+        setTimeout(() => {
+          tc.speed = 0; tc.isPanicking = false; tc.isAbducted = true; beam.classList.add('beaming'); playSound('beam');
+          const em = tc.el.querySelector('.emotion-icon'); em.innerText = '🆘'; em.style.opacity = '1'; tc.el.classList.remove('panic', 'walk'); tc.el.classList.add('struggling');
+          let st = setInterval(() => playSound('struggle'), 120); setTimeout(() => tc.el.style.bottom = 'calc(75vh - 100px)', 50);
+          setTimeout(() => {
+            clearInterval(st); beam.classList.remove('beaming'); tc.el.classList.remove('struggling'); tc.el.classList.add('chill-floating'); tc.isFloating = true;
+            em.innerText = chillEmotions[Math.floor(Math.random() * chillEmotions.length)];
+            if (capturedQueue.length >= 3) releaseOldestStudent();
+            capturedQueue.push(tc); updateStatus(); realignFloatingStudents();
+            document.getElementById('winner-name').innerText = tc.name; wm.classList.add('active'); playSound('win');
+            characters.forEach(c => { if (!c.isFloating && c.id !== tc.id) { c.isPanicking = false; c.speed = c.normalSpeed; c.el.classList.remove('panic'); c.el.classList.add('walk'); } });
+            setTimeout(() => { isAttacking = false; startBtn.disabled = false; }, 800);
+          }, 1150);
+        }, 550);
+      }
+    }
+    function realignFloatingStudents() { [0.25, 0.5, 0.75].forEach((s, i) => { if (capturedQueue[i]) capturedQueue[i].el.style.left = (window.innerWidth * s - 35) + 'px'; }); }
+    function openClassManager() { if (!isAttacking) { renderClassList(); document.getElementById('class-modal').classList.add('active'); } }
+    function renderClassList() {
+      const c = document.getElementById('class-list-container'); c.innerHTML = '';
+      Object.keys(classesData).forEach(cn => {
+        const cur = cn === currentClassName; const item = document.createElement('div'); item.className = 'class-item';
+        item.innerHTML = `<div><span style="color:#00ffcc;font-weight:bold;">${cn}</span> <span style="color:#888;font-size:12px;">(${classesData[cn].length}人)</span></div><div class="class-btns">${!cur ? `<button onclick="switchClass('${cn}')" style="padding:5px 12px;font-size:13px;">切换</button>` : ''}${Object.keys(classesData).length > 1 ? `<button onclick="deleteClass('${cn}')" style="padding:5px 10px;font-size:13px;background:#444;">删除</button>` : ''}</div>`;
+        c.appendChild(item);
+      });
+    }
+    function switchClass(cn) { if (classesData[cn]) { currentClassName = cn; students = classesData[cn]; persistData(); closeModal('class-modal'); createCharacters(); document.getElementById('ufo-wrapper').style.top = '-200px'; document.getElementById('winner-modal').classList.remove('active'); } }
+    function createNewClass() { const n = document.getElementById('new-class-name').value.trim(); if (!n || classesData[n]) return alert('名称无效或已存在！'); classesData[n] = ["同学A","同学B","同学C","同学D"]; document.getElementById('new-class-name').value = ''; switchClass(n); }
+    function deleteClass(cn) { if (Object.keys(classesData).length <= 1) return; if (confirm(`删除班级 "${cn}"？`)) { delete classesData[cn]; if (currentClassName === cn) { currentClassName = Object.keys(classesData)[0]; students = classesData[currentClassName]; } persistData(); renderClassList(); createCharacters(); } }
+    function openSettings() { if (!isAttacking) { document.getElementById('edit-modal-title').innerText = `📝 编辑【${currentClassName}】学生名单`; document.getElementById('name-input-area').value = students.join(' '); document.getElementById('settings-modal').classList.add('active'); } }
+    function saveCurrentClassNames() { const p = document.getElementById('name-input-area').value.split(/[\n,，\s]+/).map(s => s.trim()).filter(Boolean); if (!p.length) return alert('名单不能为空！'); students = p; classesData[currentClassName] = students; persistData(); closeModal('settings-modal'); createCharacters(); }
+    function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+    window.addEventListener('resize', () => { buildCity(); realignFloatingStudents(); });
+    window.onload = () => { initLocalStorage(); buildCity(); createCharacters(); gameLoop(); };
+  </script>
+</body>
+</html>

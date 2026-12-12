@@ -1,0 +1,1251 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>🤫 课堂安静系统 - 宝可梦球合成抽奖</title>
+    <style>
+        :root {
+            --bg-color: #FAF6EE;       
+            --border-color: #5A3E2D;   
+            --card-bg: #FFFFFF;        
+            --text-main: #3C281E;      
+            --accent-blue: #4A90E2;    
+            --accent-yellow: #F5B041;  
+            --accent-orange: #EB984E;  
+            --accent-green: #52BE80;
+            --accent-red: #EC7063;
+            --accent-purple: #AF7AC5;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            color: var(--text-main);
+            margin: 0; padding: 20px;
+            background-color: var(--bg-color);
+            min-height: 100vh;
+            display: flex; flex-direction: column; gap: 15px;
+        }
+
+        .header-bar {
+            background: white; border: 3.5px solid var(--border-color);
+            border-radius: 20px; padding: 12px 20px;
+            display: flex; justify-content: space-between; align-items: center;
+            box-shadow: 0 5px 0 var(--border-color); flex-wrap: wrap; gap: 10px;
+        }
+
+        .title-group { display: flex; align-items: center; gap: 10px; }
+        .page-title { font-size: 20px; font-weight: 900; color: var(--text-main); }
+        .sub-tag { font-size: 12px; background: #EBF5FB; border: 2px solid var(--accent-blue); color: var(--accent-blue); padding: 3px 8px; border-radius: 8px; font-weight: bold; }
+
+        .top-btn-group { display: flex; gap: 10px; align-items: center; }
+
+        .btn {
+            font-family: inherit; font-weight: 900; font-size: 14px;
+            padding: 8px 16px; border-radius: 14px; border: 3px solid var(--border-color);
+            box-shadow: 0 4px 0 var(--border-color); cursor: pointer; transition: transform 0.1s;
+            display: inline-flex; align-items: center; gap: 6px;
+        }
+        .btn:active { transform: translateY(2px); box-shadow: 0 2px 0 var(--border-color); }
+        .btn-green { background: var(--accent-green); color: white; }
+        .btn-red { background: var(--accent-red); color: white; }
+        .btn-yellow { background: var(--accent-yellow); color: var(--text-main); }
+        .btn-purple { background: var(--accent-purple); color: white; }
+        .btn-orange { background: var(--accent-orange); color: white; }
+
+        .quiet-main-layout {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 20px; flex: 1;
+        }
+
+        .panel-box {
+            background: white; border: 4px solid var(--border-color); border-radius: 24px;
+            padding: 20px; box-shadow: 0 8px 0 var(--border-color);
+            display: flex; flex-direction: column; gap: 15px; position: relative;
+        }
+
+        .panel-header {
+            font-size: 18px; font-weight: 900; display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 2.5px dashed var(--border-color); padding-bottom: 10px;
+        }
+
+        .meter-container {
+            background: #FAF6EE; border: 3px solid var(--border-color); border-radius: 18px;
+            padding: 15px; display: flex; flex-direction: column; gap: 12px;
+        }
+
+        .vol-bar-bg {
+            background: #E5E7EB; border: 2.5px solid var(--border-color); height: 28px;
+            border-radius: 14px; overflow: hidden; position: relative;
+        }
+        .vol-bar-fill {
+            height: 100%; width: 0%; background: var(--accent-green);
+            transition: width 0.1s linear, background-color 0.2s;
+        }
+        .vol-bar-threshold {
+            position: absolute; top: 0; bottom: 0; width: 4px; background: var(--accent-red);
+            z-index: 10; box-shadow: 0 0 5px rgba(236,112,99,0.8);
+        }
+
+        .status-badge {
+            text-align: center; font-size: 16px; font-weight: 900; padding: 8px; border-radius: 12px;
+            border: 2.5px solid var(--border-color); box-shadow: 0 3px 0 var(--border-color);
+        }
+        .status-quiet { background: #D4EFDF; color: #196F3D; }
+        .status-paused { background: #FCF3CF; color: #B7950B; animation: pulseYellow 0.8s infinite alternate; }
+
+        @keyframes pulseYellow {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.02); }
+        }
+
+        .settings-grid {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+        }
+        .setting-card {
+            background: #FFFDF9; border: 2.5px solid var(--border-color); border-radius: 14px;
+            padding: 10px; display: flex; flex-direction: column; gap: 6px;
+        }
+        .setting-label { font-size: 13px; font-weight: 900; color: #555; }
+        select, input[type="range"] {
+            width: 100%; padding: 6px; border: 2px solid var(--border-color); border-radius: 10px;
+            font-size: 13px; font-weight: bold; outline: none; background: white;
+        }
+
+        .timer-display-box {
+            background: #FAF6EE; border: 3.5px solid var(--border-color); border-radius: 20px;
+            padding: 15px; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+        .timer-val { font-size: 48px; font-weight: 900; color: var(--text-main); font-family: monospace; }
+        .timer-desc { font-size: 12px; color: #7F8C8D; font-weight: bold; margin-top: 4px; }
+
+        .machine-box {
+            background: #F4F6F6; border: 3.5px solid var(--border-color); border-radius: 20px;
+            flex: 1; min-height: 250px; padding: 15px; display: flex; flex-wrap: wrap; gap: 12px;
+            align-content: flex-start; overflow-y: auto; position: relative;
+        }
+
+        .ball-item {
+            width: 58px; height: 58px; background: transparent;
+            display: flex; align-items: center; justify-content: center;
+            animation: popDrop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            position: relative; user-select: none; flex-shrink: 0;
+        }
+        @keyframes popDrop {
+            0% { transform: translateY(-30px) scale(0.3); opacity: 0; }
+            100% { transform: translateY(0) scale(1); opacity: 1; }
+        }
+
+        .ball-svg { width: 100%; height: 100%; filter: drop-shadow(0 4px 0 rgba(90, 62, 45, 0.3)); }
+
+        .ball-lvl-badge {
+            position: absolute; bottom: -2px; right: -2px; font-size: 10px; font-weight: 900; padding: 1px 5px;
+            border-radius: 8px; border: 1.5px solid var(--border-color); color: white; z-index: 5;
+        }
+        .badge-l1 { background: #EC7063; }
+        .badge-l2 { background: #3498DB; }
+        .badge-l3 { background: #8E44AD; }
+
+        .progress-bar-bg {
+            background: #E5E7EB; border: 2.5px solid var(--border-color); height: 20px;
+            border-radius: 10px; overflow: hidden; margin-top: 4px;
+        }
+        .progress-bar-fill { height: 100%; width: 0%; background: var(--accent-orange); transition: width 0.3s; }
+
+        .btn-phase2 {
+            width: 100%; padding: 14px; font-size: 16px; font-weight: 900; color: white;
+            background: linear-gradient(135deg, #F5B041, #EB984E); border-radius: 16px;
+            border: 3.5px solid var(--border-color); box-shadow: 0 6px 0 var(--border-color);
+            cursor: pointer; display: none; animation: pulseGold 1.2s infinite; text-align: center;
+        }
+        @keyframes pulseGold {
+            0%, 100% { box-shadow: 0 6px 0 var(--border-color), 0 0 15px rgba(245,176,65,0.6); }
+            50% { box-shadow: 0 6px 0 var(--border-color), 0 0 30px rgba(245,176,65,1); transform: scale(1.02); }
+        }
+
+        .modal-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.65); backdrop-filter: blur(4px); z-index: 10000;
+            align-items: center; justify-content: center;
+        }
+        .modal-card {
+            background: #FFFDF9; border: 4px solid var(--border-color); border-radius: 28px;
+            padding: 22px; width: 90%; max-width: 760px; max-height: 88vh; overflow-y: auto;
+            box-shadow: 0 12px 0 var(--border-color); display: flex; flex-direction: column; gap: 15px;
+        }
+
+        .synth-columns-container {
+            display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; min-height: 300px;
+        }
+
+        .synth-col-box {
+            background: #FAF6EE; border: 3px solid var(--border-color); border-radius: 20px;
+            padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 10px;
+        }
+
+        .col-header-badge {
+            font-size: 13px; font-weight: 900; color: white; padding: 4px 12px; border-radius: 12px;
+            border: 2px solid var(--border-color); box-shadow: 0 3px 0 var(--border-color); width: 100%; text-align: center;
+        }
+        .col-l1 { background: #EC7063; }
+        .col-l2 { background: #3498DB; }
+        .col-l3 { background: #8E44AD; }
+
+        .synth-col-items {
+            display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-content: flex-start;
+            flex: 1; width: 100%; max-height: 38vh; overflow-y: auto; padding: 4px;
+        }
+
+        .synth-ball-node {
+            width: 65px; height: 65px; border-radius: 50%; background: transparent;
+            display: flex; align-items: center; justify-content: center;
+            position: relative; cursor: pointer; transition: transform 0.2s, filter 0.2s;
+            user-select: none; flex-shrink: 0;
+        }
+        .synth-ball-node:hover { transform: scale(1.12) translateY(-3px); }
+
+        @keyframes readyToMergeGlow {
+            0%, 100% { filter: drop-shadow(0 0 6px #F5B041); transform: scale(1); }
+            50% { filter: drop-shadow(0 0 16px #F1C40F); transform: scale(1.06); }
+        }
+        .can-merge-ready {
+            animation: readyToMergeGlow 1.2s infinite ease-in-out;
+        }
+
+        .merging-shrink {
+            transition: all 0.35s ease-in !important;
+            transform: scale(0) !important;
+            opacity: 0 !important;
+        }
+
+        @keyframes upgradedPop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.4) rotate(15deg); }
+            100% { transform: scale(1); }
+        }
+        .upgraded-flash {
+            animation: upgradedPop 0.45s ease-out !important;
+        }
+
+        @keyframes wobbleSway {
+            0% { transform: rotate(0deg); }
+            25% { transform: rotate(-12deg); }
+            75% { transform: rotate(12deg); }
+            100% { transform: rotate(0deg); }
+        }
+
+        .wobble-ball {
+            animation: wobbleSway 1.8s infinite ease-in-out;
+            transform-origin: center center;
+        }
+
+        .unboxing-balls-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(85px, 1fr)); gap: 14px;
+            max-height: 45vh; overflow-y: auto; padding: 10px;
+        }
+
+        .unbox-ball-card {
+            background: transparent; width: 75px; height: 75px; margin: 0 auto;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            cursor: pointer; position: relative; transition: transform 0.2s; user-select: none;
+        }
+        .unbox-ball-card:hover { transform: scale(1.1); }
+        .unbox-ball-card.opened { opacity: 0.35; filter: grayscale(90%); cursor: default; animation: none !important; transform: none !important; }
+
+        .unboxing-stage-modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0,0,0,0.85); backdrop-filter: blur(8px); z-index: 99999;
+            flex-direction: column; align-items: center; justify-content: center; gap: 20px;
+            padding: 20px; text-align: center;
+        }
+
+        @keyframes violentShaking {
+            0% { transform: scale(2) rotate(0deg); }
+            20% { transform: scale(2.1) rotate(-20deg); }
+            40% { transform: scale(2.1) rotate(20deg); }
+            60% { transform: scale(2.1) rotate(-20deg); }
+            80% { transform: scale(2.1) rotate(20deg); }
+            100% { transform: scale(2) rotate(0deg); }
+        }
+
+        .focus-shaking-ball {
+            width: 120px; height: 120px; background: transparent;
+            display: flex; align-items: center; justify-content: center;
+            animation: violentShaking 0.6s infinite ease-in-out; cursor: pointer;
+            margin-bottom: 10px; flex-shrink: 0;
+        }
+
+        .shake-main-tip {
+            color: white; font-weight: 900; font-size: 20px; letter-spacing: 1px;
+            text-shadow: 0 3px 6px rgba(0,0,0,0.9); margin-top: 10px; z-index: 10;
+        }
+
+        @keyframes ticketPopUp {
+            0% { transform: scale(0.2) translateY(100px) rotate(-10deg); opacity: 0; }
+            70% { transform: scale(1.1) translateY(-20px) rotate(3deg); opacity: 1; }
+            100% { transform: scale(1) translateY(0) rotate(0deg); opacity: 1; }
+        }
+
+        .lottery-ticket-card {
+            width: 340px; background: #FFFDF9; border: 5px solid var(--border-color);
+            border-radius: 24px; padding: 25px; box-shadow: 0 12px 0 var(--border-color), 0 0 40px rgba(245,176,65,0.7);
+            text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px;
+            animation: ticketPopUp 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+            position: relative; z-index: 20;
+        }
+
+        .ticket-header-tag {
+            font-size: 13px; font-weight: 900; background: var(--accent-yellow); color: var(--text-main);
+            padding: 4px 12px; border-radius: 10px; border: 2px solid var(--border-color);
+        }
+
+        .ticket-prize-title { font-size: 24px; font-weight: 900; color: var(--accent-red); margin: 6px 0; }
+
+        .claim-student-list {
+            display: flex; flex-direction: column; gap: 8px; max-height: 40vh; overflow-y: auto; padding-right: 4px; text-align: left; width: 100%;
+        }
+        .claim-student-item {
+            background: white; border: 2.5px solid var(--border-color); border-radius: 12px;
+            padding: 8px 12px; display: flex; align-items: center; justify-content: space-between;
+            font-weight: bold; font-size: 14px; cursor: pointer; box-shadow: 0 2px 0 var(--border-color);
+        }
+        .claim-student-item input { width: 20px; height: 20px; accent-color: var(--accent-green); cursor: pointer; }
+
+        .btn-sm { padding: 4px 10px; font-size: 12px; border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+    <div class="header-bar">
+        <div class="title-group">
+            <span class="page-title">🤫 课堂安静系统</span>
+            <span class="sub-tag">自动监测音量 · 积球合成与开奖</span>
+        </div>
+        <div class="top-btn-group">
+            <button class="btn btn-purple" onclick="toggleFloatingPip()">🖥️ 桌面悬浮小窗</button>
+            <button class="btn btn-green" id="startRecordingBtn" onclick="toggleRecording()">🎤 开启录音检测</button>
+        </div>
+    </div>
+
+    <div class="quiet-main-layout">
+        <div class="panel-box">
+            <div class="panel-header">
+                <span>🎙️ 课堂实时音量监测</span>
+                <span style="font-size: 12px; color: #7F8C8D;">后台不间断运作</span>
+            </div>
+
+            <div class="meter-container">
+                <div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: bold;">
+                    <span>当前音量: <span id="currentVolVal">0</span>%</span>
+                    <span>超标警戒线: <span id="thresholdValText">40</span>%</span>
+                </div>
+                <div class="vol-bar-bg">
+                    <div class="vol-bar-fill" id="volBarFill"></div>
+                    <div class="vol-bar-threshold" id="volBarThreshold" style="left: 40%;"></div>
+                </div>
+                <div class="status-badge status-quiet" id="quietStatusBadge">🟢 课堂非常安静，计时进行中</div>
+            </div>
+
+            <div class="settings-grid">
+                <div class="setting-card">
+                    <div class="setting-label">⏱️ 掉落球倒计时间隔:</div>
+                    <select id="intervalSelect" onchange="updateTimerInterval()">
+                        <option value="10">⚡ 10 秒 (测试体验专用)</option>
+                        <option value="60" selected>1 分钟</option>
+                        <option value="120">2 分钟</option>
+                        <option value="180">3 分钟</option>
+                        <option value="240">4 分钟</option>
+                        <option value="300">5 分钟</option>
+                        <option value="360">6 分钟</option>
+                        <option value="420">7 分钟</option>
+                        <option value="480">8 分钟</option>
+                        <option value="540">9 分钟</option>
+                        <option value="600">10 分钟</option>
+                    </select>
+                </div>
+
+                <div class="setting-card">
+                    <div class="setting-label">🎯 阶段二保底数量:</div>
+                    <select id="guaranteeSelect" onchange="updateGuaranteeTarget()">
+                        <option value="1">1 个球</option>
+                        <option value="3">3 个球</option>
+                        <option value="5" selected>5 个球</option>
+                        <option value="10">10 个球</option>
+                        <option value="15">15 个球</option>
+                        <option value="20">20 个球</option>
+                        <option value="30">30 个球</option>
+                        <option value="50">50 个球</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="setting-card">
+                <div class="setting-label">🎚️ 噪音灵敏度阈值 (滑块调节):</div>
+                <input type="range" id="thresholdSlider" min="10" max="90" value="40" oninput="onThresholdChange(this.value)">
+            </div>
+
+            <div class="timer-display-box">
+                <div style="font-size: 14px; font-weight: bold; color: #555; margin-bottom: 4px;">距离下一个宝可梦球掉落:</div>
+                <div class="timer-val" id="timerText">01:00</div>
+                <div class="timer-desc">📢 声音超过警戒线将暂停倒计时，请保持安静继续倒计时！</div>
+            </div>
+        </div>
+
+        <div class="panel-box">
+            <div class="panel-header">
+                <span>🔮 宝可梦球收集箱 (已收集: <span id="collectedBallCount">0</span> 个)</span>
+                <span style="font-size: 12px; color: var(--accent-orange); font-weight: bold;">保底进度: <span id="guaranteeProgressText">0/5</span></span>
+            </div>
+
+            <div class="progress-bar-bg">
+                <div class="progress-bar-fill" id="guaranteeProgressBar"></div>
+            </div>
+
+            <div class="machine-box" id="machineBox">
+                <div style="width:100%; text-align:center; color:#95A5A6; font-weight:bold; margin-top:50px;" id="emptyMachineText">
+                    🐾 保持安静，宝可梦球将自动掉落在箱子中...
+                </div>
+            </div>
+
+            <button class="btn-phase2" id="enterPhase2Btn" onclick="openSynthesisModal()">
+                ✨ 达成保底！点击进入【3合1宝可梦球合成阶段】
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal 2：合成大屏 -->
+    <div class="modal-overlay" id="synthesisModal">
+        <div class="modal-card">
+            <div style="font-size: 20px; font-weight: 900; text-align: center; color: var(--accent-purple);">✨ 宝可梦球 3合1 合成大屏</div>
+            <div style="font-size: 13px; color: #7F8C8D; text-align: center;">三列分别展示 1级精灵球、2级超级球、3级高级球！<b>点击发光的球</b>即可将 3 个同级球合体升级！</div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 12px; font-weight: bold; color: var(--accent-orange);" id="synthesisCountHint">闪耀代表凑齐 3 个以上可点击合成</span>
+                <button class="btn btn-sm btn-purple" onclick="autoSynthesizeAllGrid()">⚡ 一键自动合成全部</button>
+            </div>
+
+            <div class="synth-columns-container">
+                <div class="synth-col-box">
+                    <div class="col-header-badge col-l1">🔴 1 级 精灵球</div>
+                    <div class="synth-col-items" id="synthColL1"></div>
+                </div>
+                <div class="synth-col-box">
+                    <div class="col-header-badge col-l2">🔵 2 级 超级球</div>
+                    <div class="synth-col-items" id="synthColL2"></div>
+                </div>
+                <div class="synth-col-box">
+                    <div class="col-header-badge col-l3">👑 3 级 高级球</div>
+                    <div class="synth-col-items" id="synthColL3"></div>
+                </div>
+            </div>
+
+            <button class="btn btn-orange" onclick="enterUnboxingStage()" style="width: 100%; justify-content: center; font-size: 16px; padding: 12px; margin-top: 10px;">🎉 完成合成，进入终极摇摆抽奖</button>
+        </div>
+    </div>
+
+    <!-- Modal 3：抽奖 Unboxing -->
+    <div class="modal-overlay" id="unboxingModal">
+        <div class="modal-card">
+            <div style="font-size: 20px; font-weight: 900; text-align: center; color: var(--accent-orange);">🎁 宝可梦球摇摆开奖！</div>
+            <div style="font-size: 13px; color: #7F8C8D; text-align: center;">点击下方摇摆的宝可梦球即可将其放大并剥开彩券！</div>
+
+            <div class="unboxing-balls-grid" id="unboxBallsGrid"></div>
+
+            <div style="display: flex; gap: 10px; margin-top: 10px;">
+                <button class="btn btn-green" onclick="openAllUnboxingBalls()" style="flex: 1; justify-content: center; font-size: 16px; padding: 12px;">🎉 一键全开所有球</button>
+                <button class="btn btn-yellow" onclick="finishQuietSession()" style="padding: 12px 20px;">完成并选择领奖学生</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 单球 Pop 窗口 -->
+    <div class="unboxing-stage-modal" id="singleBallPopModal">
+        <div id="shakingBallBox" class="focus-shaking-ball" onclick="crackOpenFocusBall()"></div>
+        <div class="shake-main-tip" id="shakeTipText">⚡ 点击宝可梦球剥开彩券</div>
+
+        <div class="lottery-ticket-card" id="lotteryTicketCard" style="display: none;">
+            <div class="ticket-header-tag" id="ticketLevelTag">🔴 精灵球奖券</div>
+            <div style="font-size: 50px; margin: 4px 0;" id="ticketIcon">🎫</div>
+            <div class="ticket-prize-title" id="ticketPrizeTitle">谢谢参与</div>
+            <div style="font-size: 12px; color: #7F8C8D; font-weight: bold;" id="ticketDescText">保持安静，下一轮再接再厉！</div>
+            <button class="btn btn-green" onclick="closeSingleBallPopModal()" style="margin-top: 8px; width: 100%; justify-content: center;">收下奖券</button>
+        </div>
+    </div>
+
+    <!-- Modal 4：结算选人领奖 -->
+    <div class="modal-overlay" id="claimSelectModal">
+        <div class="modal-card" style="max-width: 480px; text-align: center;">
+            <div style="font-size: 22px; font-weight: 900; color: var(--accent-green);">🏆 选择由谁来领取本轮奖励</div>
+            <div style="font-size: 13px; color: #555; font-weight: bold;">勾选想要获得这些奖励的学生账户（可多选）：</div>
+
+            <div style="display: flex; gap: 8px; justify-content: center; margin: 4px 0;">
+                <button class="btn btn-sm btn-green" onclick="toggleAllClaimStudents(true)">全选</button>
+                <button class="btn btn-sm btn-red" onclick="toggleAllClaimStudents(false)">清空</button>
+            </div>
+
+            <div class="claim-student-list" id="claimStudentListContainer"></div>
+
+            <div style="background: #FAF6EE; border: 2.5px solid var(--border-color); border-radius: 14px; padding: 10px; font-size: 12px; font-weight: 900; text-align: left;" id="claimRewardPreview"></div>
+
+            <button class="btn-green" onclick="executeRewardDistribution()" style="width: 100%; justify-content: center;">确认发给选中的学生</button>
+        </div>
+    </div>
+
+    <!-- Modal 5：总结报告 -->
+    <div class="modal-overlay" id="summaryRewardModal">
+        <div class="modal-card" style="max-width: 500px; text-align: center;">
+            <div style="font-size: 24px; font-weight: 900; color: var(--accent-green);">✨ 奖励发放成功！</div>
+            <div style="font-size: 14px; color: #555; font-weight: bold;" id="rewardSummaryClassText">已成功同步至指定学生云端账号！</div>
+
+            <div style="background: #FAF6EE; border: 3px solid var(--border-color); border-radius: 18px; padding: 15px; margin: 10px 0; font-size: 15px; font-weight: 900; text-align: left; display: flex; flex-direction: column; gap: 8px;" id="summaryRewardList"></div>
+
+            <button class="btn btn-green" onclick="closeSummaryModal()" style="width: 100%; justify-content: center;">确定并开启新一轮安静积累</button>
+        </div>
+    </div>
+
+    <script>
+        function getParentDB() {
+            try {
+                if (window.parent && window.parent !== window && window.parent.classroomDatabase) {
+                    return window.parent.classroomDatabase;
+                }
+            } catch(e) {}
+            return {};
+        }
+
+        function getCurrentClassKey() {
+            try {
+                if (window.parent && window.parent.localCurrentClass) {
+                    return window.parent.localCurrentClass;
+                }
+            } catch(e) {}
+            return localStorage.getItem('local_selected_class') || 'class_A';
+        }
+
+        function saveParentDB() {
+            try {
+                if (window.parent && window.parent !== window && typeof window.parent.saveData === 'function') {
+                    window.parent.saveData();
+                }
+            } catch(e) {}
+        }
+
+        // 🌟【修复关键】：补上实时更新监听，主页面增加/修改学生时自动刷新领奖框
+        window.onParentDatabaseUpdate = function() {
+            const modal = document.getElementById('claimSelectModal');
+            if (modal && modal.style.display === 'flex') {
+                openClaimSelectionModal();
+            }
+        };
+
+        function getBallSvgHtml(lvl) {
+            if (lvl === 1) {
+                return `<svg viewBox="0 0 100 100" class="ball-svg">
+                  <circle cx="50" cy="50" r="44" fill="#FFF" stroke="#3C281E" stroke-width="6"/>
+                  <path d="M 6,50 A 44 44 0 0 1 94,50 Z" fill="#EE1515" stroke="#3C281E" stroke-width="6"/>
+                  <line x1="6" y1="50" x2="94" y2="50" stroke="#3C281E" stroke-width="6"/>
+                  <circle cx="50" cy="50" r="13" fill="#FFF" stroke="#3C281E" stroke-width="5"/>
+                  <circle cx="50" cy="50" r="5" fill="#FFF" stroke="#3C281E" stroke-width="2.5"/>
+                </svg>`;
+            } else if (lvl === 2) {
+                return `<svg viewBox="0 0 100 100" class="ball-svg">
+                  <circle cx="50" cy="50" r="44" fill="#FFF" stroke="#3C281E" stroke-width="6"/>
+                  <path d="M 6,50 A 44 44 0 0 1 94,50 Z" fill="#2266CC" stroke="#3C281E" stroke-width="6"/>
+                  <path d="M 18,24 Q 30,12 38,28 Q 28,36 18,24 Z" fill="#EE1515" stroke="#3C281E" stroke-width="3"/>
+                  <path d="M 82,24 Q 70,12 62,28 Q 72,36 82,24 Z" fill="#EE1515" stroke="#3C281E" stroke-width="3"/>
+                  <line x1="6" y1="50" x2="94" y2="50" stroke="#3C281E" stroke-width="6"/>
+                  <circle cx="50" cy="50" r="13" fill="#FFF" stroke="#3C281E" stroke-width="5"/>
+                  <circle cx="50" cy="50" r="5" fill="#FFF" stroke="#3C281E" stroke-width="2.5"/>
+                </svg>`;
+            } else {
+                return `<svg viewBox="0 0 100 100" class="ball-svg">
+                  <circle cx="50" cy="50" r="44" fill="#FFF" stroke="#3C281E" stroke-width="6"/>
+                  <path d="M 6,50 A 44 44 0 0 1 94,50 Z" fill="#333333" stroke="#3C281E" stroke-width="6"/>
+                  <path d="M 12,38 C 25,12 75,12 88,38 C 75,22 25,22 12,38 Z" fill="#FFCC00" stroke="#3C281E" stroke-width="3"/>
+                  <line x1="6" y1="50" x2="94" y2="50" stroke="#3C281E" stroke-width="6"/>
+                  <circle cx="50" cy="50" r="13" fill="#FFF" stroke="#3C281E" stroke-width="5"/>
+                  <circle cx="50" cy="50" r="5" fill="#FFF" stroke="#3C281E" stroke-width="2.5"/>
+                </svg>`;
+            }
+        }
+
+        let isRecording = false;
+        let isQuietPaused = false;
+        let audioContext = null;
+        let analyser = null;
+        let microphoneStream = null;
+
+        let thresholdVal = 40;
+        let timerIntervalSec = 60;
+        let guaranteeTarget = 5;
+        let currentTimerSec = 60;
+        let timerIntervalHandle = null;
+
+        let collectedBalls = [];
+        let activeOpeningIndex = null;
+
+        function getDefaultInventory() {
+            return { bread: 0, pizza: 0, potion: 0, biscuit: 0, snackVoucher: 0, gameCard: 0, doubleBuff: 0 };
+        }
+
+        async function toggleRecording() {
+            const btn = document.getElementById('startRecordingBtn');
+            if (!isRecording) {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+                    microphoneStream = stream;
+                    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                    analyser = audioContext.createAnalyser();
+                    analyser.fftSize = 256;
+
+                    const source = audioContext.createMediaStreamSource(stream);
+                    source.connect(analyser);
+
+                    isRecording = true;
+                    btn.className = 'btn btn-red';
+                    btn.innerText = '⏹️ 停止录音检测';
+
+                    startAudioAnalysis();
+                    startCountdownTimer();
+                } catch(e) {
+                    alert("无法获取麦克风权限，请确保浏览器已允许访问麦克风！");
+                }
+            } else {
+                stopRecording();
+            }
+        }
+
+        function stopRecording() {
+            isRecording = false;
+            if (microphoneStream) {
+                microphoneStream.getTracks().forEach(track => track.stop());
+            }
+            if (audioContext) {
+                audioContext.close();
+            }
+            clearInterval(timerIntervalHandle);
+
+            const btn = document.getElementById('startRecordingBtn');
+            btn.className = 'btn btn-green';
+            btn.innerText = '🎤 开启录音检测';
+
+            document.getElementById('volBarFill').style.width = '0%';
+            document.getElementById('currentVolVal').innerText = '0';
+        }
+
+        function startAudioAnalysis() {
+            if (!isRecording) return;
+
+            const dataArray = new Uint8Array(analyser.frequencyBinCount);
+            analyser.getByteFrequencyData(dataArray);
+
+            let sum = 0;
+            for (let i = 0; i < dataArray.length; i++) {
+                sum += dataArray[i];
+            }
+            let average = sum / dataArray.length;
+            let volumePercent = Math.min(100, Math.round((average / 128) * 100));
+
+            document.getElementById('volBarFill').style.width = volumePercent + '%';
+            document.getElementById('currentVolVal').innerText = volumePercent;
+
+            if (window.pipWin && window.pipWin.document) {
+                const pipFill = window.pipWin.document.getElementById('pipVolFill');
+                if (pipFill) pipFill.style.width = volumePercent + '%';
+            }
+
+            const badge = document.getElementById('quietStatusBadge');
+            const volFill = document.getElementById('volBarFill');
+
+            if (volumePercent > thresholdVal) {
+                volFill.style.backgroundColor = 'var(--accent-red)';
+                badge.className = 'status-badge status-paused';
+                badge.innerText = '📢 声音超标，倒计时已暂停！';
+                isQuietPaused = true;
+
+                if (window.pipWin && window.pipWin.document) {
+                    const pipStatus = window.pipWin.document.getElementById('pipStatus');
+                    if (pipStatus) pipStatus.innerText = '⏸️ 声音超标暂停中';
+                }
+            } else {
+                volFill.style.backgroundColor = 'var(--accent-green)';
+                badge.className = 'status-badge status-quiet';
+                badge.innerText = '🟢 课堂非常安静，计时进行中';
+                isQuietPaused = false;
+
+                if (window.pipWin && window.pipWin.document) {
+                    const pipStatus = window.pipWin.document.getElementById('pipStatus');
+                    if (pipStatus) pipStatus.innerText = '🟢 保持安静中';
+                }
+            }
+
+            requestAnimationFrame(startAudioAnalysis);
+        }
+
+        function updateTimerInterval() {
+            timerIntervalSec = parseInt(document.getElementById('intervalSelect').value);
+            currentTimerSec = timerIntervalSec;
+            updateTimerDisplay();
+        }
+
+        function updateGuaranteeTarget() {
+            guaranteeTarget = parseInt(document.getElementById('guaranteeSelect').value);
+            updateMachineDisplay();
+        }
+
+        function onThresholdChange(val) {
+            thresholdVal = parseInt(val);
+            document.getElementById('thresholdValText').innerText = thresholdVal;
+            document.getElementById('volBarThreshold').style.left = thresholdVal + '%';
+        }
+
+        function startCountdownTimer() {
+            clearInterval(timerIntervalHandle);
+            timerIntervalHandle = setInterval(() => {
+                if (!isRecording) return;
+                if (isQuietPaused) return;
+
+                currentTimerSec--;
+                if (currentTimerSec <= 0) {
+                    dropOnePokemonBall();
+                    currentTimerSec = timerIntervalSec;
+                }
+                updateTimerDisplay();
+            }, 1000);
+        }
+
+        function updateTimerDisplay() {
+            const mins = Math.floor(currentTimerSec / 60);
+            const secs = currentTimerSec % 60;
+            const str = (mins < 10 ? '0' + mins : mins) + ':' + (secs < 10 ? '0' + secs : secs);
+            document.getElementById('timerText').innerText = str;
+
+            if (window.pipWin && window.pipWin.document) {
+                const pipTimer = window.pipWin.document.getElementById('pipTimer');
+                if (pipTimer) pipTimer.innerText = str;
+            }
+        }
+
+        function dropOnePokemonBall() {
+            playDropSound();
+            collectedBalls.push({ id: Date.now() + '_' + Math.random(), lvl: 1, opened: false, prize: null });
+            updateMachineDisplay();
+        }
+
+        function playDropSound() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const now = ctx.currentTime;
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(440, now);
+                osc.frequency.exponentialRampToValueAtTime(880, now + 0.15);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+                osc.connect(gain); gain.connect(ctx.destination);
+                osc.start(now); osc.stop(now + 0.15);
+            } catch(e) {}
+        }
+
+        function updateMachineDisplay() {
+            const machine = document.getElementById('machineBox');
+            const totalCount = collectedBalls.length;
+            document.getElementById('collectedBallCount').innerText = totalCount;
+
+            const progressPct = Math.min(100, Math.round((totalCount / guaranteeTarget) * 100));
+            document.getElementById('guaranteeProgressBar').style.width = progressPct + '%';
+            document.getElementById('guaranteeProgressText').innerText = `${totalCount}/${guaranteeTarget}`;
+
+            if (window.pipWin && window.pipWin.document) {
+                const pipBallCount = window.pipWin.document.getElementById('pipBallCount');
+                if (pipBallCount) pipBallCount.innerText = totalCount;
+            }
+
+            if (totalCount === 0) {
+                machine.innerHTML = `<div style="width:100%; text-align:center; color:#95A5A6; font-weight:bold; margin-top:50px;">🐾 保持安静，宝可梦球将自动掉落在箱子中...</div>`;
+                document.getElementById('enterPhase2Btn').style.display = 'none';
+                return;
+            }
+
+            machine.innerHTML = '';
+            collectedBalls.forEach((ball) => {
+                const ballEl = document.createElement('div');
+                ballEl.className = 'ball-item';
+                ballEl.innerHTML = `
+                    ${getBallSvgHtml(ball.lvl)}
+                    <div class="ball-lvl-badge badge-l${ball.lvl}">L${ball.lvl}</div>
+                `;
+                machine.appendChild(ballEl);
+            });
+
+            if (totalCount >= guaranteeTarget) {
+                document.getElementById('enterPhase2Btn').style.display = 'block';
+            } else {
+                document.getElementById('enterPhase2Btn').style.display = 'none';
+            }
+        }
+
+        async function toggleFloatingPip() {
+            let pipTarget = null;
+            try {
+                if (window.top && window.top.documentPictureInPicture) {
+                    pipTarget = window.top.documentPictureInPicture;
+                } else if (window.documentPictureInPicture) {
+                    pipTarget = window.documentPictureInPicture;
+                }
+            } catch(e) {
+                pipTarget = window.documentPictureInPicture;
+            }
+
+            if (pipTarget) {
+                if (window.pipWin && !window.pipWin.closed) {
+                    window.pipWin.close();
+                    window.pipWin = null;
+                    return;
+                }
+
+                try {
+                    const pipWindow = await pipTarget.requestWindow({
+                        width: 280,
+                        height: 160,
+                    });
+                    window.pipWin = pipWindow;
+
+                    const style = pipWindow.document.createElement('style');
+                    style.textContent = `
+                        body { font-family: sans-serif; background: #FAF6EE; margin: 0; padding: 12px; color: #3C281E; border: 3px solid #5A3E2D; border-radius: 12px; }
+                        .pip-header { font-size: 13px; font-weight: bold; text-align: center; margin-bottom: 8px; }
+                        .pip-bar-bg { background: #DDD; border: 2px solid #5A3E2D; height: 16px; border-radius: 8px; overflow: hidden; margin-bottom: 8px; }
+                        .pip-bar-fill { height: 100%; background: #52BE80; width: 0%; transition: width 0.1s; }
+                        .pip-flex { display: flex; justify-content: space-between; font-weight: bold; font-size: 12px; }
+                        .pip-badge { background: #F5B041; padding: 3px 8px; border-radius: 8px; border: 1.5px solid #5A3E2D; }
+                    `;
+                    pipWindow.document.head.appendChild(style);
+                    pipWindow.document.body.innerHTML = `
+                        <div class="pip-header">🤫 课堂安静悬浮监控</div>
+                        <div class="pip-bar-bg"><div id="pipVolFill" class="pip-bar-fill"></div></div>
+                        <div class="pip-flex">
+                            <span id="pipStatus">🟢 保持安静中</span>
+                            <span class="pip-badge">🔮 球数: <span id="pipBallCount">${collectedBalls.length}</span></span>
+                        </div>
+                        <div style="text-align:center; font-size:11px; color:#777; margin-top:8px; font-weight:bold;">倒计时: <span id="pipTimer">00:00</span></div>
+                    `;
+                } catch(e) {
+                    alert("打开悬浮小窗失败！请确保浏览器支持 Picture-in-Picture 功能！");
+                }
+            } else {
+                alert("提示：当前浏览器暂不支持悬浮窗功能。");
+            }
+        }
+
+        function openSynthesisModal() {
+            stopRecording();
+            sortAndRenderSynthesisGrid();
+            document.getElementById('synthesisModal').style.display = 'flex';
+        }
+
+        function sortAndRenderSynthesisGrid() {
+            const l1List = collectedBalls.filter(b => b.lvl === 1);
+            const l2List = collectedBalls.filter(b => b.lvl === 2);
+            const l3List = collectedBalls.filter(b => b.lvl === 3);
+
+            const containerL1 = document.getElementById('synthColL1');
+            const containerL2 = document.getElementById('synthColL2');
+            const containerL3 = document.getElementById('synthColL3');
+
+            containerL1.innerHTML = '';
+            containerL2.innerHTML = '';
+            containerL3.innerHTML = '';
+
+            const canMergeL1 = l1List.length >= 3;
+            const canMergeL2 = l2List.length >= 3;
+
+            l1List.forEach((ball) => {
+                const node = document.createElement('div');
+                node.className = 'synth-ball-node' + (canMergeL1 ? ' can-merge-ready' : '');
+                node.setAttribute('data-ball-id', ball.id);
+                node.onclick = () => onSynthBallClick(ball.id, 1);
+                node.innerHTML = getBallSvgHtml(1);
+                containerL1.appendChild(node);
+            });
+
+            l2List.forEach((ball) => {
+                const node = document.createElement('div');
+                node.className = 'synth-ball-node' + (canMergeL2 ? ' can-merge-ready' : '');
+                node.setAttribute('data-ball-id', ball.id);
+                node.onclick = () => onSynthBallClick(ball.id, 2);
+                node.innerHTML = getBallSvgHtml(2);
+                containerL2.appendChild(node);
+            });
+
+            l3List.forEach((ball) => {
+                const node = document.createElement('div');
+                node.className = 'synth-ball-node';
+                node.setAttribute('data-ball-id', ball.id);
+                node.innerHTML = getBallSvgHtml(3);
+                containerL3.appendChild(node);
+            });
+
+            const hint = document.getElementById('synthesisCountHint');
+            if (hint) {
+                if (canMergeL1 || canMergeL2) {
+                    hint.innerText = "✨ 闪耀发光的球代表凑齐 3 个！点击任意一颗即可合并升级！";
+                } else {
+                    hint.innerText = "当前没有满足 3 个同级条件的球，可直接进入开奖！";
+                }
+            }
+        }
+
+        function onSynthBallClick(targetId, currentLvl) {
+            if (currentLvl >= 3) return;
+
+            const peers = collectedBalls.filter(b => b.lvl === currentLvl);
+            if (peers.length < 3) {
+                alert(`该等级的宝可梦球当前只有 ${peers.length} 个，凑齐 3 个才能合成升级！`);
+                return;
+            }
+
+            const targetBall = peers.find(b => b.id === targetId);
+            const sibling1 = peers.find(b => b.id !== targetId);
+            const sibling2 = peers.find(b => b.id !== targetId && b.id !== sibling1.id);
+
+            const targetDom = document.querySelector(`[data-ball-id="${targetBall.id}"]`);
+            const sib1Dom = document.querySelector(`[data-ball-id="${sibling1.id}"]`);
+            const sib2Dom = document.querySelector(`[data-ball-id="${sibling2.id}"]`);
+
+            if (sib1Dom) sib1Dom.classList.add('merging-shrink');
+            if (sib2Dom) sib2Dom.classList.add('merging-shrink');
+            if (targetDom) targetDom.classList.add('upgraded-flash');
+
+            playSynthSound();
+
+            setTimeout(() => {
+                collectedBalls = collectedBalls.filter(b => b.id !== sibling1.id && b.id !== sibling2.id);
+                targetBall.lvl += 1;
+
+                updateMachineDisplay();
+                sortAndRenderSynthesisGrid();
+            }, 360);
+        }
+
+        function playSynthSound() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const now = ctx.currentTime;
+                [330, 440, 660, 880].forEach((freq, i) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + i * 0.06);
+                    gain.gain.setValueAtTime(0.2, now + i * 0.06);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.12);
+                    osc.connect(gain); gain.connect(ctx.destination);
+                    osc.start(now + i * 0.06); osc.stop(now + i * 0.06 + 0.12);
+                });
+            } catch(e) {}
+        }
+
+        function autoSynthesizeAllGrid() {
+            let changed = false;
+            let loop = true;
+
+            while (loop) {
+                loop = false;
+                const l1List = collectedBalls.filter(b => b.lvl === 1);
+                const l2List = collectedBalls.filter(b => b.lvl === 2);
+
+                if (l1List.length >= 3) {
+                    const target = l1List[0];
+                    const sib1 = l1List[1];
+                    const sib2 = l1List[2];
+                    collectedBalls = collectedBalls.filter(b => b.id !== sib1.id && b.id !== sib2.id);
+                    target.lvl = 2;
+                    changed = true;
+                    loop = true;
+                    continue;
+                }
+
+                if (l2List.length >= 3) {
+                    const target = l2List[0];
+                    const sib1 = l2List[1];
+                    const sib2 = l2List[2];
+                    collectedBalls = collectedBalls.filter(b => b.id !== sib1.id && b.id !== sib2.id);
+                    target.lvl = 3;
+                    changed = true;
+                    loop = true;
+                    continue;
+                }
+            }
+
+            if (changed) {
+                updateMachineDisplay();
+                sortAndRenderSynthesisGrid();
+                alert("✨ 一键自动合成完成！所有满足条件的宝可梦球已升级！");
+            } else {
+                alert("提示：当前没有可供 3合1 合成的宝可梦球！");
+            }
+        }
+
+        function enterUnboxingStage() {
+            document.getElementById('synthesisModal').style.display = 'none';
+            renderUnboxingBallsGrid();
+            document.getElementById('unboxingModal').style.display = 'flex';
+        }
+
+        function renderUnboxingBallsGrid() {
+            const grid = document.getElementById('unboxBallsGrid');
+            grid.innerHTML = '';
+
+            collectedBalls.forEach((ball, index) => {
+                const card = document.createElement('div');
+                const wobbleClass = ball.opened ? '' : 'wobble-ball';
+                card.className = `unbox-ball-card ${wobbleClass}` + (ball.opened ? ' opened' : '');
+                card.onclick = () => onUnboxCardClick(index);
+
+                card.innerHTML = getBallSvgHtml(ball.lvl);
+                grid.appendChild(card);
+            });
+        }
+
+        function drawPrizeByLevel(lvl) {
+            const rand = Math.random() * 100;
+
+            if (lvl === 1) {
+                if (rand < 70.0) return { type: 'none', name: '🍃 谢谢参与', desc: '课堂非常安静，下一轮继续加油！' };
+                if (rand < 80.0) return { type: 'exp', val: 2, name: '⭐ EXP +2', desc: '宠物增加 2 点经验' };
+                if (rand < 86.0) return { type: 'exp', val: 5, name: '⭐ EXP +5', desc: '宠物增加 5 点经验' };
+                if (rand < 88.0) return { type: 'exp', val: 10, name: '⭐ EXP +10', desc: '宠物增加 10 点经验' };
+                if (rand < 93.0) return { type: 'score', val: 2, name: '💰 积分 +2', desc: '获得 2 积分' };
+                if (rand < 96.0) return { type: 'score', val: 5, name: '💰 积分 +5', desc: '获得 5 积分' };
+                if (rand < 97.0) return { type: 'score', val: 10, name: '💰 积分 +10', desc: '获得 10 积分' };
+                if (rand < 99.0) return { type: 'item', key: 'bread', val: 1, name: '🍞 面包 x1', desc: '背包获得 1 个面包' };
+                if (rand < 99.5) return { type: 'snack', name: '🍬 线下零食礼包', desc: '线下兑换糖果小礼品' };
+                return { type: 'jackpot', score: 20, exp: 20, name: '🎉 欧皇大奖 (+20分 & +20EXP)', desc: '双倍狂欢大奖！' };
+            } else if (lvl === 2) {
+                if (rand < 40.0) return { type: 'none', name: '🍃 谢谢参与', desc: '课堂非常安静，下一轮继续加油！' };
+                if (rand < 55.0) return { type: 'exp', val: 5, name: '⭐ EXP +5', desc: '宠物增加 5 点经验' };
+                if (rand < 67.0) return { type: 'exp', val: 10, name: '⭐ EXP +10', desc: '宠物增加 10 点经验' };
+                if (rand < 72.0) return { type: 'exp', val: 15, name: '⭐ EXP +15', desc: '宠物增加 15 点经验' };
+                if (rand < 84.0) return { type: 'score', val: 5, name: '💰 积分 +5', desc: '获得 5 积分' };
+                if (rand < 92.0) return { type: 'score', val: 10, name: '💰 积分 +10', desc: '获得 10 积分' };
+                if (rand < 95.0) return { type: 'score', val: 15, name: '💰 积分 +15', desc: '获得 15 积分' };
+                if (rand < 98.5) return { type: 'item', key: 'bread', val: 1, name: '🍞 面包 x1', desc: '背包获得 1 个面包' };
+                if (rand < 99.0) return { type: 'snack', name: '🍬 线下零食礼包', desc: '线下兑换糖果小礼品' };
+                return { type: 'jackpot', score: 30, exp: 30, name: '🎉 欧皇大奖 (+30分 & +30EXP)', desc: '双倍狂欢大奖！' };
+            } else {
+                if (rand < 30.0) return { type: 'exp', val: 10, name: '⭐ EXP +10', desc: '宠物增加 10 点经验' };
+                if (rand < 50.0) return { type: 'exp', val: 15, name: '⭐ EXP +15', desc: '宠物增加 15 点经验' };
+                if (rand < 58.0) return { type: 'exp', val: 20, name: '⭐ EXP +20', desc: '宠物增加 20 点经验' };
+                if (rand < 78.0) return { type: 'score', val: 10, name: '💰 积分 +10', desc: '获得 10 积分' };
+                if (rand < 88.0) return { type: 'score', val: 15, name: '💰 积分 +15', desc: '获得 15 积分' };
+                if (rand < 93.0) return { type: 'score', val: 20, name: '💰 积分 +20', desc: '获得 20 积分' };
+                if (rand < 98.0) return { type: 'item', key: 'pizza', val: 1, name: '🍕 Pizza x1', desc: '背包获得 1 个 Pizza' };
+                if (rand < 99.0) return { type: 'snack', name: '🍬 线下零食礼包', desc: '线下兑换糖果小礼品' };
+                return { type: 'jackpot', score: 50, exp: 50, name: '👑 终极爆率大奖 (+50分 & +50EXP)', desc: '大师球终极闪耀大奖！' };
+            }
+        }
+
+        function onUnboxCardClick(index) {
+            const ball = collectedBalls[index];
+            if (ball.opened) return;
+
+            activeOpeningIndex = index;
+
+            const popModal = document.getElementById('singleBallPopModal');
+            const shakeBox = document.getElementById('shakingBallBox');
+            const ticketCard = document.getElementById('lotteryTicketCard');
+            const shakeTip = document.getElementById('shakeTipText');
+
+            shakeBox.style.display = 'flex';
+            shakeBox.innerHTML = getBallSvgHtml(ball.lvl);
+            shakeTip.style.display = 'block';
+            ticketCard.style.display = 'none';
+
+            popModal.style.display = 'flex';
+        }
+
+        function crackOpenFocusBall() {
+            if (activeOpeningIndex === null) return;
+            const ball = collectedBalls[activeOpeningIndex];
+            if (ball.opened) return;
+
+            ball.opened = true;
+            ball.prize = drawPrizeByLevel(ball.lvl);
+
+            const shakeBox = document.getElementById('shakingBallBox');
+            const shakeTip = document.getElementById('shakeTipText');
+            const ticketCard = document.getElementById('lotteryTicketCard');
+
+            shakeBox.style.display = 'none';
+            shakeTip.style.display = 'none';
+
+            let lvlName = '🔴 精灵球奖券';
+            if (ball.lvl === 2) lvlName = '🔵 超级球奖券';
+            if (ball.lvl === 3) lvlName = '👑 高级球奖券';
+
+            document.getElementById('ticketLevelTag').innerText = lvlName;
+            document.getElementById('ticketPrizeTitle').innerText = ball.prize.name;
+            document.getElementById('ticketDescText').innerText = ball.prize.desc;
+
+            ticketCard.style.display = 'flex';
+            renderUnboxingBallsGrid();
+        }
+
+        function closeSingleBallPopModal() {
+            document.getElementById('singleBallPopModal').style.display = 'none';
+            activeOpeningIndex = null;
+        }
+
+        function openAllUnboxingBalls() {
+            collectedBalls.forEach((ball) => {
+                if (!ball.opened) {
+                    ball.opened = true;
+                    ball.prize = drawPrizeByLevel(ball.lvl);
+                }
+            });
+            renderUnboxingBallsGrid();
+            alert("🎉 已一键为所有宝可梦球完成摇摆开奖！");
+        }
+
+        function finishQuietSession() {
+            const unopenCount = collectedBalls.filter(b => !b.opened).length;
+            if (unopenCount > 0) {
+                if (confirm(`还有 ${unopenCount} 个宝可梦球未开启，是否一键开启全部并进入领奖分配？`)) {
+                    openAllUnboxingBalls();
+                } else {
+                    return;
+                }
+            }
+
+            document.getElementById('unboxingModal').style.display = 'none';
+            openClaimSelectionModal();
+        }
+
+        function openClaimSelectionModal() {
+            const container = document.getElementById('claimStudentListContainer');
+            container.innerHTML = '';
+
+            const activeClass = getCurrentClassKey();
+            const parentData = getParentDB();
+            const students = parentData[activeClass] || [];
+
+            if (!students || students.length === 0) {
+                alert(`当前班级 (${activeClass}) 没有找到学生！请先在主页确认学生名单。`);
+                return;
+            }
+
+            students.forEach(s => {
+                const item = document.createElement('div');
+                item.className = 'claim-student-item';
+                item.onclick = (e) => {
+                    if (e.target.tagName !== 'INPUT') {
+                        const cb = item.querySelector('input');
+                        cb.checked = !cb.checked;
+                    }
+                };
+                item.innerHTML = `
+                    <span>${s.name || '未命名'} (💰${s.score || 0})</span>
+                    <input type="checkbox" value="${s.id}" class="claim-cb" checked>
+                `;
+                container.appendChild(item);
+            });
+
+            let totalScore = 0, totalExp = 0, totalBread = 0, totalPizza = 0, totalSnack = 0;
+            collectedBalls.forEach(b => {
+                const p = b.prize;
+                if (!p) return;
+                if (p.type === 'score') totalScore += p.val;
+                if (p.type === 'exp') totalExp += p.val;
+                if (p.type === 'item') {
+                    if (p.key === 'bread') totalBread += p.val;
+                    if (p.key === 'pizza') totalPizza += p.val;
+                }
+                if (p.type === 'snack') totalSnack += 1;
+                if (p.type === 'jackpot') { totalScore += p.score; totalExp += p.exp; }
+            });
+
+            document.getElementById('claimRewardPreview').innerHTML = `
+                🎁 <b>本轮开出的总奖励池：</b><br>
+                💰 总积分: +${totalScore} | ⭐ 总经验: +${totalExp} EXP<br>
+                🍞 面包: ${totalBread}个 | 🍕 Pizza: ${totalPizza}个 | 🍬 零食包: ${totalSnack}份<br>
+                <i style="color:#7F8C8D; font-size:11px;">(勾选下方的学生将每人完整获得上述所有奖励！)</i>
+            `;
+
+            document.getElementById('claimSelectModal').style.display = 'flex';
+        }
+
+        function toggleAllClaimStudents(state) {
+            document.querySelectorAll('.claim-cb').forEach(cb => cb.checked = state);
+        }
+
+        function executeRewardDistribution() {
+            const selectedIds = [];
+            document.querySelectorAll('.claim-cb:checked').forEach(cb => {
+                selectedIds.push(cb.value);
+            });
+
+            if (selectedIds.length === 0) {
+                return alert("⚠️ 请至少勾选一位要领奖的学生！");
+            }
+
+            const activeClass = getCurrentClassKey();
+            const parentData = getParentDB();
+            const students = parentData[activeClass] || [];
+
+            let totalScore = 0, totalExp = 0, totalBread = 0, totalPizza = 0, totalSnack = 0;
+            collectedBalls.forEach(b => {
+                const p = b.prize;
+                if (!p) return;
+                if (p.type === 'score') totalScore += p.val;
+                if (p.type === 'exp') totalExp += p.val;
+                if (p.type === 'item') {
+                    if (p.key === 'bread') totalBread += p.val;
+                    if (p.key === 'pizza') totalPizza += p.val;
+                }
+                if (p.type === 'snack') totalSnack += 1;
+                if (p.type === 'jackpot') { totalScore += p.score; totalExp += p.exp; }
+            });
+
+            selectedIds.forEach(id => {
+                const student = students.find(s => s.id == id);
+                if (student) {
+                    if (totalScore > 0) student.score = (student.score || 0) + totalScore;
+                    if (totalExp > 0) student.exp = (student.exp || 0) + totalExp;
+
+                    student.inventory = Object.assign(getDefaultInventory(), student.inventory || {});
+                    if (totalBread > 0) student.inventory.bread = (student.inventory.bread || 0) + totalBread;
+                    if (totalPizza > 0) student.inventory.pizza = (student.inventory.pizza || 0) + totalPizza;
+
+                    try {
+                        if (window.parent && typeof window.parent.updateStudentCodex === 'function') {
+                            window.parent.updateStudentCodex(student);
+                        }
+                    } catch(e) {}
+                }
+            });
+
+            saveParentDB();
+
+            document.getElementById('claimSelectModal').style.display = 'none';
+
+            const summaryList = document.getElementById('summaryRewardList');
+            summaryList.innerHTML = `
+                <div>👥 成功发放给: <b>${selectedIds.length} 名勾选的学生</b></div>
+                <div>💰 每人增加积分: +${totalScore} 分</div>
+                <div>⭐ 每人增加经验: +${totalExp} EXP</div>
+                <div>🍞 每人获得面包: +${totalBread} 个</div>
+                <div>🍕 每人获得 Pizza: +${totalPizza} 个</div>
+                <div style="color:var(--accent-red);">🍬 线下零食/糖果礼包: ${totalSnack} 份 (请老师线下直接颁发)</div>
+            `;
+            document.getElementById('summaryRewardModal').style.display = 'flex';
+        }
+
+        function closeSummaryModal() {
+            document.getElementById('summaryRewardModal').style.display = 'none';
+            collectedBalls = [];
+            updateMachineDisplay();
+        }
+    </script>
+</body>
+</html>

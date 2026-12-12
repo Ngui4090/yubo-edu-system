@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>萌宠商城</title>
+    <style>
+        :root {
+            --bg-color: #FAF6EE;
+            --border-color: #5A3E2D;
+            --text-main: #3C281E;
+            --accent-yellow: #F5B041;
+            --accent-orange: #EB984E;
+            --accent-green: #52BE80;
+            --accent-purple: #AF7AC5;
+            --accent-blue: #4A90E2;
+            --accent-red: #EC7063;
+        }
+
+        body {
+            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: var(--bg-color); color: var(--text-main);
+            margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center; user-select: none;
+        }
+
+        .shop-header {
+            width: 100%; max-width: 950px; background: white;
+            border: 3.5px solid var(--border-color); border-radius: 20px;
+            padding: 15px 20px; display: flex; justify-content: space-between;
+            align-items: center; box-shadow: 0 6px 0 var(--border-color);
+            margin-bottom: 20px; box-sizing: border-box; flex-wrap: wrap; gap: 10px;
+        }
+
+        .student-select {
+            padding: 8px 14px; font-size: 15px; font-weight: bold;
+            border: 2.5px solid var(--border-color); border-radius: 12px;
+            background: var(--accent-yellow); outline: none; cursor: pointer;
+        }
+
+        .btn-add-item {
+            padding: 8px 16px; font-size: 14px; font-weight: bold; color: white;
+            background: var(--accent-purple); border: 2.5px solid var(--border-color);
+            border-radius: 12px; box-shadow: 0 3px 0 var(--border-color); cursor: pointer;
+        }
+
+        .shop-grid {
+            width: 100%; max-width: 950px;
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;
+        }
+
+        .shop-card {
+            background: white; border: 3.5px solid var(--border-color);
+            border-radius: 22px; padding: 16px; box-shadow: 0 6px 0 var(--border-color);
+            display: flex; flex-direction: column; align-items: center; text-align: center;
+            justify-content: space-between; min-height: 270px; box-sizing: border-box; position: relative;
+        }
+
+        .item-icon { font-size: 45px; margin-bottom: 4px; }
+        .item-title { font-size: 16px; font-weight: bold; margin-bottom: 2px; }
+        .item-desc { font-size: 12px; color: #7F8C8D; margin-bottom: 8px; font-weight: bold; line-height: 1.3; }
+        .item-price-tag {
+            font-size: 13px; font-weight: 900; color: var(--accent-orange);
+            background: #FFFDF9; border: 2px solid var(--border-color);
+            padding: 2px 8px; border-radius: 8px; margin-bottom: 8px; display: inline-flex; gap: 8px;
+        }
+
+        .btn-buy {
+            width: 100%; padding: 8px; background: var(--accent-green);
+            color: white; border-radius: 12px; font-size: 14px; font-weight: bold;
+            box-shadow: 0 3px 0 var(--border-color); cursor: pointer; border: 2.5px solid var(--border-color);
+        }
+        .btn-buy:disabled { background: #BDC3C7 !important; cursor: not-allowed; box-shadow: none !important; }
+        
+        .btn-del-item {
+            position: absolute; top: 10px; right: 10px; background: var(--accent-red); color: white;
+            border: 1.5px solid var(--border-color); border-radius: 8px; padding: 2px 6px; font-size: 11px;
+            font-weight: bold; cursor: pointer; display: none;
+        }
+
+        .modal-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.55); z-index: 1000; align-items: center; justify-content: center;
+        }
+        .modal-card {
+            background: #FFFDF9; border: 4px solid var(--border-color); border-radius: 28px;
+            padding: 22px; width: 400px; box-shadow: 0 10px 0 var(--border-color);
+            display: flex; flex-direction: column; gap: 12px; text-align: left;
+        }
+        .modal-card input {
+            padding: 8px 12px; border: 2.5px solid var(--border-color); border-radius: 10px;
+            font-size: 13px; font-weight: bold; outline: none; background: white; width: 100%; box-sizing: border-box;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="shop-header">
+        <div style="font-size: 20px; font-weight: bold;">🛒 萌宠课堂补给商城</div>
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <span>购买人: </span>
+            <select class="student-select" id="shopStudentSelect" onchange="updateStudentScoreDisplay()"></select>
+            <span style="font-weight: 900; color: var(--accent-orange);" id="currentScore">积分: 0</span>
+            <button class="btn-add-item" onclick="openAddItemModal()">➕ 添加自定义兑换项</button>
+        </div>
+    </div>
+
+    <div class="shop-grid" id="shopGridContainer"></div>
+
+    <div class="modal-overlay" id="addItemModal">
+        <div class="modal-card">
+            <div style="font-size: 18px; font-weight: 900; text-align: center;">➕ 添加线下兑换礼品/特权</div>
+            <div>
+                <label style="font-size: 12px; font-weight: bold;">礼品/特权名称:</label>
+                <input type="text" id="customItemName" placeholder="例如：免做作业卡 / 换座位一天">
+            </div>
+            <div>
+                <label style="font-size: 12px; font-weight: bold;">礼品/特权简单说明:</label>
+                <input type="text" id="customItemDesc" placeholder="例如：向老师领取实物卡/仅限下课使用">
+            </div>
+            <div>
+                <label style="font-size: 12px; font-weight: bold;">图标 Emoji:</label>
+                <input type="text" id="customItemIcon" placeholder="例如：🎫 / 🪑 / 🎁" value="🎁">
+            </div>
+            <div>
+                <label style="font-size: 12px; font-weight: bold;">所需积分:</label>
+                <input type="number" id="customItemCost" placeholder="例如：50" value="50" min="1">
+            </div>
+            <div>
+                <label style="font-size: 12px; font-weight: bold;">可兑换库存数量:</label>
+                <input type="number" id="customItemStock" placeholder="例如：5" value="5" min="1">
+            </div>
+            <div style="display: flex; gap: 10px; margin-top: 10px;">
+                <button onclick="saveCustomShopItem()" style="flex:1; padding:8px; background:var(--accent-green); color:white; border-radius:10px; font-weight:bold;">保存添加</button>
+                <button onclick="closeAddItemModal()" style="flex:1; padding:8px; background:#7F8C8D; color:white; border-radius:10px; font-weight:bold;">取消</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function getParentDB() {
+            try {
+                if (window.parent && window.parent !== window && window.parent.classroomDatabase) {
+                    return window.parent.classroomDatabase;
+                }
+            } catch(e) {}
+            return {};
+        }
+
+        function getCurrentClassKey() {
+            try {
+                if (window.parent && window.parent.localCurrentClass) {
+                    return window.parent.localCurrentClass;
+                }
+            } catch(e) {}
+            return localStorage.getItem('local_selected_class') || 'class_A';
+        }
+
+        // 🌟【局部存盘助手】
+        function savePartial(path, val) {
+            try {
+                if (window.parent && typeof window.parent.savePartialData === 'function') {
+                    window.parent.savePartialData(path, val);
+                } else if (window.parent && typeof window.parent.saveData === 'function') {
+                    window.parent.saveData();
+                }
+            } catch(e) {}
+        }
+
+        function saveParentDB() {
+            try {
+                if (window.parent && window.parent !== window && typeof window.parent.saveData === 'function') {
+                    window.parent.saveData();
+                }
+            } catch(e) {}
+        }
+
+        const DEFAULT_PRESET_ITEMS = [
+            { id: 'preset_1', icon: '🍞', title: '香甜小面包', desc: '投喂给宠物恢复 20 饱腹', cost: 10, isPreset: true },
+            { id: 'preset_2', icon: '🍕', title: '美味大披萨', desc: '投喂给宠物恢复 50 饱腹', cost: 25, isPreset: true },
+            { id: 'preset_3', icon: '💖', title: '治愈药水', desc: '给宠物恢复 20 生命值(HP)', cost: 30, isPreset: true }
+        ];
+
+        window.onParentDatabaseUpdate = function() {
+            renderStudentOptions();
+            renderShopGrid();
+        };
+
+        window.addEventListener('DOMContentLoaded', () => {
+            renderStudentOptions();
+            renderShopGrid();
+        });
+
+        function renderStudentOptions() {
+            const select = document.getElementById('shopStudentSelect');
+            if (!select) return;
+
+            const previousSelectedId = select.value;
+            select.innerHTML = '';
+
+            const db = getParentDB();
+            const currentActiveKey = getCurrentClassKey();
+            if (!db || !db[currentActiveKey] || db[currentActiveKey].length === 0) {
+                const opt = document.createElement('option');
+                opt.innerText = '暂无学生';
+                select.appendChild(opt);
+                document.getElementById('currentScore').innerText = '积分: 0';
+                return;
+            }
+
+            const currentStudents = db[currentActiveKey];
+            currentStudents.forEach(s => {
+                const opt = document.createElement('option');
+                opt.value = s.id;
+                opt.innerText = s.name;
+                select.appendChild(opt);
+            });
+
+            if (previousSelectedId && currentStudents.some(s => s.id == previousSelectedId)) {
+                select.value = previousSelectedId;
+            }
+
+            updateStudentScoreDisplay();
+        }
+
+        function updateStudentScoreDisplay() {
+            const select = document.getElementById('shopStudentSelect');
+            const studentId = select.value;
+            const db = getParentDB();
+            const currentActiveKey = getCurrentClassKey();
+            if (!studentId || !db || !db[currentActiveKey]) return;
+
+            const student = db[currentActiveKey].find(s => s.id == studentId);
+            if (student) {
+                document.getElementById('currentScore').innerText = `积分: ${student.score} 分`;
+            }
+        }
+
+        function renderShopGrid() {
+            const container = document.getElementById('shopGridContainer');
+            if (!container) return;
+            container.innerHTML = '';
+
+            const db = getParentDB();
+            db.customShopItems = db.customShopItems || [];
+
+            DEFAULT_PRESET_ITEMS.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'shop-card';
+                card.innerHTML = `
+                    <div>
+                        <div class="item-icon">${item.icon}</div>
+                        <div class="item-title">${item.title}</div>
+                        <div class="item-desc">${item.desc}</div>
+                    </div>
+                    <div>
+                        <div class="item-price-tag">💰 ${item.cost} 积分</div>
+                        <button class="btn-buy" onclick="buyPresetFoodItem('${item.id}', ${item.cost}, '${item.title}')">购买食物</button>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+
+            db.customShopItems.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'shop-card';
+                const isSoldOut = item.stock <= 0;
+
+                card.innerHTML = `
+                    <button class="btn-del-item" style="display:block;" onclick="deleteCustomShopItem('${item.id}')">🗑️ 删除</button>
+                    <div>
+                        <div class="item-icon">${item.icon}</div>
+                        <div class="item-title">${item.title}</div>
+                        <div class="item-desc">${item.desc || '线下向老师兑换 (不占背包)'}</div>
+                    </div>
+                    <div>
+                        <div class="item-price-tag">
+                            <span>💰 ${item.cost} 积分</span>
+                            <span style="color:${isSoldOut ? '#C0392B' : '#27AE60'};">库存: ${item.stock}</span>
+                        </div>
+                        <button class="btn-buy" style="background:${isSoldOut ? '#BDC3C7' : 'var(--accent-purple)'};" 
+                                ${isSoldOut ? 'disabled' : ''} 
+                                onclick="buyCustomOfflineItem('${item.id}', ${item.cost}, '${item.title}')">
+                            ${isSoldOut ? '❌ 已售罄' : '兑换礼品/特权'}
+                        </button>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function buyPresetFoodItem(itemId, cost, title) {
+            const select = document.getElementById('shopStudentSelect');
+            const targetStudentId = select.value;
+            const db = getParentDB();
+            const currentActiveKey = getCurrentClassKey();
+
+            if (!targetStudentId || !db || !db[currentActiveKey]) return alert('请先选择要购买的学生！');
+
+            const student = db[currentActiveKey].find(s => s.id == targetStudentId);
+            if (!student) return;
+
+            if (student.score < cost) return alert(`积分不足！购买需要 ${cost} 积分！`);
+
+            student.score -= cost;
+            student.inventory = student.inventory || { bread: 0, pizza: 0, potion: 0 };
+
+            if (itemId === 'preset_1') student.inventory.bread = (student.inventory.bread || 0) + 1;
+            if (itemId === 'preset_2') student.inventory.pizza = (student.inventory.pizza || 0) + 1;
+            if (itemId === 'preset_3') student.inventory.potion = (student.inventory.potion || 0) + 1;
+
+            saveParentDB();
+            alert(`🎉 购买成功！【${student.name}】获得了 1 个【${title}】！已存入个人背包！`);
+        }
+
+        function buyCustomOfflineItem(itemId, cost, title) {
+            const select = document.getElementById('shopStudentSelect');
+            const targetStudentId = select.value;
+            const db = getParentDB();
+            const currentActiveKey = getCurrentClassKey();
+
+            if (!targetStudentId || !db || !db[currentActiveKey]) return alert('请先选择要兑换的学生！');
+
+            const student = db[currentActiveKey].find(s => s.id == targetStudentId);
+            if (!student) return;
+
+            const item = (db.customShopItems || []).find(i => i.id === itemId);
+            if (!item) return;
+
+            if (item.stock <= 0) return alert('该商品已被抢光，库存不足！');
+            if (student.score < cost) return alert(`积分不足！兑换需要 ${cost} 积分，而【${student.name}】只有 ${student.score} 积分！`);
+
+            if (confirm(`确定要为【${student.name}】扣除 ${cost} 积分兑换【${title}】吗？`)) {
+                student.score -= cost;
+                item.stock -= 1;
+
+                saveParentDB();
+                renderShopGrid();
+                alert(`🎉 兑换成功！已成功扣除【${student.name}】${cost} 积分！\n现剩余库存: ${item.stock} 份。\n请老师线下颁发/兑换该特权！`);
+            }
+        }
+
+        function openAddItemModal() {
+            document.getElementById('addItemModal').style.display = 'flex';
+        }
+
+        function closeAddItemModal() {
+            document.getElementById('addItemModal').style.display = 'none';
+        }
+
+        function saveCustomShopItem() {
+            const name = document.getElementById('customItemName').value.trim();
+            const desc = document.getElementById('customItemDesc').value.trim();
+            const icon = document.getElementById('customItemIcon').value.trim() || '🎁';
+            const cost = parseInt(document.getElementById('customItemCost').value, 10);
+            const stock = parseInt(document.getElementById('customItemStock').value, 10);
+
+            if (!name || isNaN(cost) || cost <= 0 || isNaN(stock) || stock < 0) {
+                return alert('请填写完整的名称、积分与有效库存数值！');
+            }
+
+            const db = getParentDB();
+            db.customShopItems = db.customShopItems || [];
+
+            db.customShopItems.push({
+                id: 'custom_' + Date.now(),
+                title: name,
+                desc: desc || '线下向老师兑换 (不占背包)',
+                icon: icon,
+                cost: cost,
+                stock: stock
+            });
+
+            savePartial('customShopItems', db.customShopItems);
+            closeAddItemModal();
+            renderShopGrid();
+            alert(`🎉 成功添加自定义商品【${name}】！`);
+        }
+
+        function deleteCustomShopItem(itemId) {
+            if (confirm('确定要删除这个自定义兑换项吗？')) {
+                const db = getParentDB();
+                db.customShopItems = (db.customShopItems || []).filter(i => i.id !== itemId);
+                savePartial('customShopItems', db.customShopItems);
+                renderShopGrid();
+            }
+        }
+    </script>
+</body>
+</html>

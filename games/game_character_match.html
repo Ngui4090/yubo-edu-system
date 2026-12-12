@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>识字消消乐</title>
+    <style>
+        /* --- 基础与字体设置 --- */
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700&family=Nunito:wght@700&display=swap');
+
+        :root {
+            --sky-blue-light: #a7e0ff;
+            --sky-blue-dark: #69c0ff;
+            --bubble-pink: rgba(255, 183, 197, 0.9);
+            --bubble-yellow: rgba(255, 246, 183, 0.9);
+            --bubble-green: rgba(183, 255, 197, 0.9);
+            --bubble-purple: rgba(220, 183, 255, 0.9);
+            --highlight-color: #ffdd57;
+            --font-family: 'Nunito', 'Noto Sans SC', sans-serif;
+            --text-color: #2c3e50;
+            --white-color: #ffffff;
+            --success-color: #27ae60;
+            --start-btn-bg: #ff7675;
+            --start-btn-hover: #d63031;
+            --selected-color: #48dbfb;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100vw;
+            height: 100vh;
+            font-family: var(--font-family);
+            overflow: hidden;
+            background: linear-gradient(to bottom, var(--sky-blue-light), var(--sky-blue-dark));
+            color: var(--text-color);
+            user-select: none;
+            font-weight: 700;
+        }
+
+        /* --- 背景云朵动画 --- */
+        .cloud { position: absolute; background: var(--white-color); border-radius: 50%; opacity: 0.8; filter: blur(2px); animation: moveClouds 80s linear infinite; }
+        .cloud:before, .cloud:after { content: ''; position: absolute; background: var(--white-color); border-radius: 50%; }
+        .cloud1 { width: 200px; height: 60px; top: 10%; left: -250px; }
+        .cloud1:before { width: 100px; height: 100px; top: -50px; left: 40px; }
+        .cloud1:after { width: 140px; height: 120px; top: -60px; right: 20px; }
+        .cloud2 { width: 250px; height: 80px; top: 25%; left: -300px; animation-duration: 60s; animation-delay: -20s; }
+        .cloud2:before { width: 120px; height: 120px; top: -60px; left: 50px; }
+        .cloud2:after { width: 160px; height: 140px; top: -70px; right: 30px; }
+        .cloud3 { width: 180px; height: 50px; top: 60%; left: -200px; animation-duration: 100s; animation-delay: -40s; }
+        .cloud3:before { width: 90px; height: 90px; top: -40px; left: 30px; }
+        .cloud3:after { width: 120px; height: 100px; top: -50px; right: 20px; }
+        @keyframes moveClouds { from { transform: translateX(0); } to { transform: translateX(calc(100vw + 300px)); } }
+
+        /* --- 整体布局 --- */
+        .game-container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            width: 100%;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 1.5vh 2vw;
+            box-sizing: border-box;
+            position: relative;
+            z-index: 10;
+        }
+
+        /* --- 控制区 --- */
+        .controls-area {
+            background: rgba(255, 255, 255, 0.7);
+            border-radius: 20px;
+            padding: 1vh 2vw;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            backdrop-filter: blur(5px);
+            margin-bottom: 1.5vh;
+            flex-shrink: 0;
+        }
+        
+        .title {
+            text-align: center;
+            font-size: clamp(1.5em, 4vmin, 2.2em);
+            color: var(--start-btn-hover);
+            margin: 0 0 1vh 0;
+            text-shadow: 1px 1px 3px rgba(0,0,0,0.1);
+        }
+
+        #unit-selection-container {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 1vh;
+        }
+
+        #unit-selection-container label {
+            display: flex;
+            align-items: center;
+            background: var(--white-color);
+            padding: 0.8vh 1.5vw;
+            font-size: clamp(0.8em, 2vmin, 1em);
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        #unit-selection-container input { margin-right: 8px; width: 1.8vmin; height: 1.8vmin; }
+        
+        #custom-list-container {
+            padding: 1vh;
+        }
+        #custom-list-textarea {
+            width: 100%;
+            height: 80px;
+            border-radius: 10px;
+            border: 1px solid #ccc;
+            padding: 10px;
+            font-size: clamp(0.8em, 2vmin, 1em);
+            box-sizing: border-box;
+        }
+
+
+        .game-info { 
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            align-items: center;
+            gap: 10px;
+        }
+        .progress-container { justify-self: start; }
+        .start-button-wrapper { justify-self: center; }
+        .timer-container { justify-self: end; }
+        
+        .progress-container, .timer-container { font-size: clamp(0.8em, 2.2vmin, 1.1em); }
+        .progress-bar { width: 20vw; max-width: 150px; height: 2.2vmin; min-height: 18px; background: #e0e0e0; border-radius: 10px; overflow: hidden; display: inline-block; margin-left: 10px; vertical-align: middle; }
+        .progress-bar-inner { width: 0%; height: 100%; background: var(--success-color); border-radius: 10px; transition: width 0.5s ease; }
+
+        .start-button {
+            padding: 1vh 3vw;
+            font-size: clamp(1em, 2.5vmin, 1.3em);
+            border: none; border-radius: 15px; background: var(--start-btn-bg); color: var(--white-color); cursor: pointer;
+            transition: all 0.3s ease; box-shadow: 0 5px 10px rgba(0,0,0,0.2);
+        }
+        .start-button:hover { background: var(--start-btn-hover); transform: translateY(-2px); }
+        .start-button:disabled { background: #ccc; cursor: not-allowed; transform: none; box-shadow: none; }
+
+        /* --- 游戏区 --- */
+        .game-area {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 0;
+        }
+
+        .bubbles-container {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            grid-template-rows: repeat(4, 1fr);
+            gap: 1.2vmin;
+            padding: 1.2vmin;
+            width: 100%;
+            box-sizing: border-box;
+            background: rgba(255, 255, 255, 0.5);
+            border-radius: 20px;
+            box-shadow: 0 8px 15px rgba(0,0,0,0.1) inset;
+            flex-grow: 1;
+            min-height: 0;
+        }
+
+        .bubble {
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: clamp(14px, 5vmin, 40px);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 10px rgba(0,0,0,0.15);
+            animation: float 6s ease-in-out infinite;
+        }
+
+        .bubble:nth-child(4n+1) { background-color: var(--bubble-pink); animation-delay: 0s; }
+        .bubble:nth-child(4n+2) { background-color: var(--bubble-yellow); animation-delay: -1.5s; }
+        .bubble:nth-child(4n+3) { background-color: var(--bubble-green); animation-delay: -3s; }
+        .bubble:nth-child(4n) { background-color: var(--bubble-purple); animation-delay: -4.5s; }
+        
+        @keyframes float { 0% { transform: translateY(0px); } 50% { transform: translateY(-5px); } 100% { transform: translateY(0px); } }
+        
+        .bubble.selected {
+            transform: scale(1.1);
+            box-shadow: 0 0 25px var(--selected-color);
+            border: 4px solid var(--selected-color);
+        }
+        
+        .bubble.pop {
+            animation: pop-out 0.5s forwards;
+            pointer-events: none;
+        }
+        @keyframes pop-out {
+            0% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(0); opacity: 0; visibility: hidden; }
+        }
+
+        .bubble.wrong { animation: shake 0.4s; }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+
+        /* --- 结束弹窗 --- */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: flex; justify-content: center; align-items: center; z-index: 1000; visibility: hidden; opacity: 0; transition: opacity 0.5s ease, visibility 0.5s ease; }
+        .modal-overlay.show { visibility: visible; opacity: 1; }
+        .modal-content { background: var(--white-color); padding: 40px; border-radius: 25px; text-align: center; transform: scale(0.7); transition: transform 0.5s ease; position: relative; box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
+        .modal-overlay.show .modal-content { transform: scale(1); }
+        .modal-content h2 { font-size: 2.5em; color: var(--success-color); margin-top: 0; margin-bottom: 20px; }
+        .modal-content p { font-size: 1.5em; margin-bottom: 30px; }
+
+        /* --- 烟花效果 --- */
+        .firework { position: absolute; width: 4px; height: 4px; background: #fff; border-radius: 50%; opacity: 1; animation: firework-explode 1s forwards; }
+        @keyframes firework-explode { to { transform: translate(var(--x), var(--y)) scale(1.5); opacity: 0; } }
+
+        /* --- 响应式设计 --- */
+        @media (orientation: portrait) {
+            .bubbles-container {
+                grid-template-columns: repeat(4, 1fr);
+                grid-template-rows: repeat(6, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 背景云朵 -->
+    <div class="cloud cloud1"></div>
+    <div class="cloud cloud2"></div>
+    <div class="cloud cloud3"></div>
+
+    <div class="game-container">
+        <!-- 控制区 -->
+        <div class="controls-area">
+            <h1 class="title">识字消消乐 🎈</h1>
+            <div id="unit-selection-container">
+                <label><input type="checkbox" name="unit" value="unit1"> 第一单元</label>
+                <label><input type="checkbox" name="unit" value="unit2"> 第二单元</label>
+                <label><input type="checkbox" name="unit" value="unit3"> 第三单元</label>
+                <label><input type="checkbox" name="unit" value="unit4"> 第四单元</label>
+                <label><input type="checkbox" name="unit" value="unit5"> 第五单元</label>
+                <label><input type="checkbox" name="unit" value="unit6"> 第六单元</label>
+                <label><input type="checkbox" name="unit" value="unit7"> 第七单元</label>
+                <label><input type="checkbox" name="unit" value="unit8"> 第八单元</label>
+                <label><input type="checkbox" name="unit" value="custom" id="custom-checkbox"> 自定义</label>
+            </div>
+            <div id="custom-list-container" style="display: none;">
+                <textarea id="custom-list-textarea" placeholder="请输入生字和拼音，每行一对，用空格隔开。例如:&#10;我 wǒ&#10;你 nǐ&#10;天 tiān"></textarea>
+            </div>
+            <div class="game-info">
+                <div class="progress-container">
+                    <span>进度:</span>
+                    <div class="progress-bar"><div class="progress-bar-inner"></div></div>
+                </div>
+                <div class="start-button-wrapper">
+                    <button class="start-button" id="startButton" disabled>开始游戏</button>
+                </div>
+                <div class="timer-container">
+                    <span>时间:</span>
+                    <span id="timer">0s</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 游戏区 -->
+        <div class="game-area">
+            <div class="bubbles-container" id="bubblesContainer">
+                <!-- 泡泡会由JS动态生成在这里 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 游戏结束弹窗 -->
+    <div class="modal-overlay" id="winModal">
+        <div class="modal-content">
+            <h2 id="winMessage">🎉 恭喜你！🎉</h2>
+            <p id="winTime"></p>
+            <button class="start-button" id="playAgainButton">再玩一次</button>
+        </div>
+    </div>
+
+    <!-- 引入Tone.js用于音效 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            // --- DOM 元素获取 ---
+            const startButton = document.getElementById('startButton');
+            const playAgainButton = document.getElementById('playAgainButton');
+            const bubblesContainer = document.getElementById('bubblesContainer');
+            const timerEl = document.getElementById('timer');
+            const progressBarInner = document.querySelector('.progress-bar-inner');
+            const winModal = document.getElementById('winModal');
+            const unitCheckboxes = document.querySelectorAll('input[name="unit"]');
+            const customCheckbox = document.getElementById('custom-checkbox');
+            const customListContainer = document.getElementById('custom-list-container');
+            const customListTextarea = document.getElementById('custom-list-textarea');
+
+            // --- 生字数据 ---
+            const wordLists = {
+                unit1: [{char:"晨",pinyin:"chén"},{char:"绒",pinyin:"róng"},{char:"球",pinyin:"qiú"},{char:"汉",pinyin:"hàn"},{char:"艳",pinyin:"yàn"},{char:"服",pinyin:"fú"},{char:"装",pinyin:"zhuāng"},{char:"扮",pinyin:"bàn"},{char:"读",pinyin:"dú"},{char:"静",pinyin:"jìng"},{char:"停",pinyin:"tíng"},{char:"粗",pinyin:"cū"},{char:"影",pinyin:"yǐng"},{char:"落",pinyin:"luò"},{char:"荒",pinyin:"huāng"},{char:"笛",pinyin:"dí"},{char:"舞",pinyin:"wǔ"},{char:"狂",pinyin:"kuáng"},{char:"罚",pinyin:"fá"},{char:"假",pinyin:"jiǎ"},{char:"互",pinyin:"hù"},{char:"所",pinyin:"suǒ"},{char:"够",pinyin:"gòu"},{char:"猜",pinyin:"cāi"},{char:"扬",pinyin:"yáng"},{char:"臂",pinyin:"bì"}],
+                unit2: [{char:"寒",pinyin:"hán"},{char:"径",pinyin:"jìng"},{char:"斜",pinyin:"xié"},{char:"霜",pinyin:"shuāng"},{char:"赠",pinyin:"zèng"},{char:"刘",pinyin:"liú"},{char:"盖",pinyin:"gài"},{char:"菊",pinyin:"jú"},{char:"残",pinyin:"cán"},{char:"君",pinyin:"jūn"},{char:"橙",pinyin:"chéng"},{char:"送",pinyin:"sòng"},{char:"挑",pinyin:"tiāo"},{char:"铺",pinyin:"pū"},{char:"泥",pinyin:"ní"},{char:"晶",pinyin:"jīng"},{char:"紧",pinyin:"jǐn"},{char:"院",pinyin:"yuàn"},{char:"印",pinyin:"yìn"},{char:"排",pinyin:"pái"},{char:"列",pinyin:"liè"},{char:"规",pinyin:"guī"},{char:"则",pinyin:"zé"},{char:"乱",pinyin:"luàn"},{char:"棕",pinyin:"zōng"},{char:"迟",pinyin:"chí"},{char:"盒",pinyin:"hé"},{char:"颜",pinyin:"yán"},{char:"料",pinyin:"liào"},{char:"票",pinyin:"piào"},{char:"飘",pinyin:"piāo"},{char:"争",pinyin:"zhēng"},{char:"仙",pinyin:"xiān"},{char:"闻",pinyin:"wén"},{char:"梨",pinyin:"lí"},{char:"勾",pinyin:"gōu"},{char:"油",pinyin:"yóu"},{char:"曲",pinyin:"qū"},{char:"丰",pinyin:"fēng"}],
+                unit3: [{char:"柴",pinyin:"chái"},{char:"冷",pinyin:"lěng"},{char:"旧",pinyin:"jiù"},{char:"裙",pinyin:"qún"},{char:"怜",pinyin:"lián"},{char:"饿",pinyin:"è"},{char:"乎",pinyin:"hū"},{char:"焰",pinyin:"yàn"},{char:"蜡",pinyin:"là"},{char:"烛",pinyin:"zhú"},{char:"富",pinyin:"fù"},{char:"诉",pinyin:"sù"},{char:"离",pinyin:"lí"},{char:"缩",pinyin:"suō"},{char:"努",pinyin:"nǔ"},{char:"茎",pinyin:"jīng"},{char:"推",pinyin:"tuī"},{char:"吱",pinyin:"zhī"},{char:"拆",pinyin:"chāi"},{char:"旅",pinyin:"lǚ"},{char:"咱",pinyin:"zán"},{char:"救",pinyin:"jiù"},{char:"命",pinyin:"mìng"},{char:"拼",pinyin:"pīn"},{char:"扫",pinyin:"sǎo"},{char:"胃",pinyin:"wèi"},{char:"管",pinyin:"guǎn"},{char:"等",pinyin:"děng"},{char:"刚",pinyin:"gāng"},{char:"流",pinyin:"liú"},{char:"泪",pinyin:"lèi"},{char:"算",pinyin:"suàn"},{char:"宣",pinyin:"xuān"},{char:"处",pinyin:"chù"},{char:"诱",pinyin:"yòu"},{char:"舔",pinyin:"tiǎn"},{char:"毅",pinyin:"yì"},{char:"强",pinyin:"qiáng"},{char:"犯",pinyin:"fàn"},{char:"禁",pinyin:"jìn"},{char:"稍",pinyin:"shāo"},{char:"豫",pinyin:"yù"},{char:"跺",pinyin:"duò"},{char:"聚",pinyin:"jù"}],
+                unit4: [{char:"洞",pinyin:"dòng"},{char:"准",pinyin:"zhǔn"},{char:"备",pinyin:"bèi"},{char:"暴",pinyin:"bào"},{char:"墙",pinyin:"qiáng"},{char:"壁",pinyin:"bì"},{char:"蜘",pinyin:"zhī"},{char:"蛛",pinyin:"zhū"},{char:"漂",pinyin:"piāo"},{char:"撞",pinyin:"zhuàng"},{char:"饱",pinyin:"bǎo"},{char:"晒",pinyin:"shài"},{char:"萝",pinyin:"luó"},{char:"卜",pinyin:"bo"},{char:"愁",pinyin:"chóu"},{char:"沾",pinyin:"zhān"},{char:"晾",pinyin:"liàng"},{char:"蒲",pinyin:"pú"},{char:"英",pinyin:"yīng"},{char:"盛",pinyin:"shèng"},{char:"耍",pinyin:"shuǎ"},{char:"喊",pinyin:"hǎn"},{char:"欠",pinyin:"qiàn"},{char:"钓",pinyin:"diào"},{char:"而",pinyin:"ér"},{char:"察",pinyin:"chá"},{char:"拢",pinyin:"lǒng"},{char:"趣",pinyin:"qù"},{char:"喜",pinyin:"xǐ"},{char:"睡",pinyin:"shuì"}],
+                unit5: [{char:"搭",pinyin:"dā"},{char:"亲",pinyin:"qīn"},{char:"父",pinyin:"fù"},{char:"沙",pinyin:"shā"},{char:"啦",pinyin:"la"},{char:"响",pinyin:"xiǎng"},{char:"羽",pinyin:"yǔ"},{char:"翠",pinyin:"cuì"},{char:"嘴",pinyin:"zuǐ"},{char:"悄",pinyin:"qiāo"},{char:"吞",pinyin:"tūn"},{char:"哦",pinyin:"ó"},{char:"捕",pinyin:"bǔ"}],
+                unit6: [{char:"断",pinyin:"duàn"},{char:"楚",pinyin:"chǔ"},{char:"至",pinyin:"zhì"},{char:"孤",pinyin:"gū"},{char:"帆",pinyin:"fān"},{char:"饮",pinyin:"yǐn"},{char:"初",pinyin:"chū"},{char:"镜",pinyin:"jìng"},{char:"未",pinyin:"wèi"},{char:"磨",pinyin:"mó"},{char:"遥",pinyin:"yáo"},{char:"银",pinyin:"yín"},{char:"盘",pinyin:"pán"},{char:"优",pinyin:"yōu"},{char:"淡",pinyin:"dàn"},{char:"浅",pinyin:"qiǎn"},{char:"错",pinyin:"cuò"},{char:"岩",pinyin:"yán"},{char:"虾",pinyin:"xiā"},{char:"挺",pinyin:"tǐng"},{char:"鼓",pinyin:"gǔ"},{char:"数",pinyin:"shù"},{char:"厚",pinyin:"hòu"},{char:"宝",pinyin:"bǎo"},{char:"贵",pinyin:"guì"},{char:"滨",pinyin:"bīn"},{char:"灰",pinyin:"huī"},{char:"渔",pinyin:"yú"},{char:"遍",pinyin:"biàn"},{char:"躺",pinyin:"tǎng"},{char:"载",pinyin:"zài"},{char:"靠",pinyin:"kào"},{char:"栽",pinyin:"zāi"},{char:"亚",pinyin:"yà"},{char:"夏",pinyin:"xià"},{char:"除",pinyin:"chú"},{char:"踩",pinyin:"cǎi"},{char:"洁",pinyin:"jié"},{char:"脑",pinyin:"nǎo"},{char:"袋",pinyin:"dài"},{char:"严",pinyin:"yán"},{char:"实",pinyin:"shí"},{char:"挡",pinyin:"dǎng"},{char:"视",pinyin:"shì"},{char:"线",pinyin:"xiàn"},{char:"浸",pinyin:"jìn"},{char:"献",pinyin:"xiàn"},{char:"药",pinyin:"yào"},{char:"材",pinyin:"cái"},{char:"软",pinyin:"ruǎn"},{char:"刮",pinyin:"guā"}],
+                unit7: [{char:"妙",pinyin:"miào"},{char:"奏",pinyin:"zòu"},{char:"琴",pinyin:"qín"},{char:"柔",pinyin:"róu"},{char:"感",pinyin:"gǎn"},{char:"受",pinyin:"shòu"},{char:"激",pinyin:"jī"},{char:"击",pinyin:"jī"},{char:"器",pinyin:"qì"},{char:"滴",pinyin:"dī"},{char:"敲",pinyin:"qiāo"},{char:"鸣",pinyin:"míng"},{char:"诉",pinyin:"sù"},{char:"润",pinyin:"rùn"},{char:"拉",pinyin:"lā"},{char:"呢",pinyin:"ne"},{char:"喃",pinyin:"nán"},{char:"伟",pinyin:"wěi"},{char:"汇",pinyin:"huì"},{char:"喳",pinyin:"zhā"}],
+                unit8: [{char:"刺",pinyin:"cì"},{char:"枣",pinyin:"zǎo"},{char:"颗",pinyin:"kē"},{char:"忽",pinyin:"hū"},{char:"沟",pinyin:"gōu"},{char:"聪",pinyin:"cōng"},{char:"偷",pinyin:"tōu"},{char:"缓",pinyin:"huǎn"},{char:"斑",pinyin:"bān"},{char:"投",pinyin:"tóu"},{char:"况",pinyin:"kuàng"},{char:"吞",pinyin:"tūn"},{char:"烈",pinyin:"liè"},{char:"绪",pinyin:"xù"},{char:"述",pinyin:"shù"},{char:"普",pinyin:"pǔ"},{char:"通",pinyin:"tōng"},{char:"鼓",pinyin:"gǔ"},{char:"励",pinyin:"lì"},{char:"险",pinyin:"xiǎn"},{char:"顺",pinyin:"shùn"},{char:"俩",pinyin:"liǎ"},{char:"索",pinyin:"suǒ"},{char:"激",pinyin:"jī"},{char:"堵",pinyin:"dǔ"},{char:"获",pinyin:"huò"},{char:"予",pinyin:"yǔ"},{char:"担",pinyin:"dān"},{char:"宽",pinyin:"kuān"},{char:"裕",pinyin:"yù"},{char:"买",pinyin:"mǎi"},{char:"猜",pinyin:"cāi"},{char:"糖",pinyin:"táng"},{char:"即",pinyin:"jí"},{char:"卡",pinyin:"kǎ"},{char:"盼",pinyin:"pàn"},{char:"仁",pinyin:"rén"},{char:"贴",pinyin:"tiē"}]
+            };
+
+            // --- 音效合成器 ---
+            let synth;
+            const correctSound = () => { if (synth) synth.triggerAttackRelease('C5', '8n', Tone.now()); };
+            const wrongSound = () => { if (synth) synth.triggerAttackRelease('G3', '8n', Tone.now()); };
+            const popSound = () => { if(Tone && Tone.MembraneSynth){ const popSynth = new Tone.MembraneSynth().toDestination(); popSynth.triggerAttackRelease('C2', '8n', Tone.now()); } };
+
+            // --- 游戏状态变量 ---
+            let gameState = { isGameRunning: false, timerId: null, seconds: 0, firstSelection: null, totalPairs: 0, foundPairs: 0 };
+
+            // --- 事件监听 ---
+            startButton.addEventListener('click', startGame);
+            playAgainButton.addEventListener('click', startGame);
+            bubblesContainer.addEventListener('click', handleBubbleClick);
+            unitCheckboxes.forEach(checkbox => checkbox.addEventListener('change', checkStartButtonState));
+            customListTextarea.addEventListener('input', checkStartButtonState);
+
+
+            function checkStartButtonState() {
+                const anyUnitChecked = Array.from(unitCheckboxes).some(cb => cb.checked && cb.value !== 'custom');
+                const customChecked = customCheckbox.checked;
+                customListContainer.style.display = customChecked ? 'block' : 'none';
+
+                if (customChecked) {
+                    startButton.disabled = parseCustomList(customListTextarea.value).length === 0;
+                } else {
+                    startButton.disabled = !anyUnitChecked;
+                }
+            }
+
+
+            // --- 核心功能函数 ---
+            function startGame() {
+                // 初始化音效
+                if (!synth && typeof Tone !== 'undefined') { 
+                    try { 
+                        synth = new Tone.PolySynth(Tone.FMSynth).toDestination();
+                    } catch (e) { 
+                        console.error("Tone.js could not be initialized.", e); 
+                    } 
+                }
+
+                // 重置游戏状态
+                if (gameState.timerId) clearInterval(gameState.timerId);
+                gameState = { ...gameState, isGameRunning: true, seconds: 0, foundPairs: 0, firstSelection: null };
+                bubblesContainer.innerHTML = '';
+                winModal.classList.remove('show');
+                timerEl.textContent = '0s';
+
+                // 获取生字列表
+                let wordList = getWordList();
+                if (wordList.length < 12) {
+                    alert('所选单元的生字不足12对，请选择更多单元或在自定义中添加！');
+                    return;
+                }
+
+                // 准备游戏数据
+                const gamePairs = shuffleArray(wordList).slice(0, 12);
+                gameState.totalPairs = gamePairs.length;
+                let allBubblesData = [];
+                gamePairs.forEach((pair, index) => {
+                    allBubblesData.push({ value: pair.char, type: 'char', pairId: index });
+                    allBubblesData.push({ value: pair.pinyin, type: 'pinyin', pairId: index });
+                });
+                
+                // 创建泡泡并开始计时
+                shuffleArray(allBubblesData).forEach(data => createBubble(data));
+                updateProgress();
+                gameState.timerId = setInterval(updateTimer, 1000);
+            }
+            
+            function getWordList() {
+                let combinedList = [];
+                unitCheckboxes.forEach(checkbox => {
+                    if (checkbox.checked && checkbox.value !== 'custom') {
+                        combinedList = combinedList.concat(wordLists[checkbox.value]);
+                    }
+                });
+
+                if (customCheckbox.checked) {
+                    combinedList = combinedList.concat(parseCustomList(customListTextarea.value));
+                }
+                // 去重
+                return combinedList.filter((item, index, self) => 
+                    index === self.findIndex((t) => (
+                        t.char === item.char && t.pinyin === item.pinyin
+                    ))
+                );
+            }
+
+            function parseCustomList(text) {
+                return text.split('\n')
+                           .map(line => line.trim())
+                           .filter(line => line)
+                           .map(line => {
+                               const parts = line.split(/\s+/);
+                               if (parts.length >= 2) {
+                                   return { char: parts[0], pinyin: parts[1] };
+                               }
+                               return null;
+                           })
+                           .filter(item => item);
+            }
+
+
+            function handleBubbleClick(e) {
+                if (!gameState.isGameRunning) return;
+                const clickedBubble = e.target.closest('.bubble');
+                if (!clickedBubble || clickedBubble.classList.contains('pop')) return;
+
+                if (gameState.firstSelection === clickedBubble) {
+                    clickedBubble.classList.remove('selected');
+                    gameState.firstSelection = null;
+                    return;
+                }
+
+                if (!gameState.firstSelection) {
+                    gameState.firstSelection = clickedBubble;
+                    clickedBubble.classList.add('selected');
+                } else {
+                    const first = gameState.firstSelection.dataset;
+                    const second = clickedBubble.dataset;
+
+                    if (first.pairId === second.pairId && first.type !== second.type) {
+                        correctSound();
+                        popSound();
+                        gameState.firstSelection.classList.add('pop');
+                        clickedBubble.classList.add('pop');
+                        gameState.foundPairs++;
+                        updateProgress();
+                        if (gameState.foundPairs === gameState.totalPairs) {
+                            endGame();
+                        }
+                    } else {
+                        wrongSound();
+                        gameState.firstSelection.classList.add('wrong');
+                        clickedBubble.classList.add('wrong');
+                        setTimeout(() => {
+                            gameState.firstSelection.classList.remove('wrong');
+                            clickedBubble.classList.remove('wrong');
+                        }, 400);
+                    }
+                    gameState.firstSelection.classList.remove('selected');
+                    gameState.firstSelection = null;
+                }
+            }
+
+            function endGame() {
+                clearInterval(gameState.timerId);
+                gameState.isGameRunning = false;
+                document.getElementById('winMessage').textContent = '🎉 太棒啦！全部完成！ 🎉';
+                document.getElementById('winTime').textContent = `用时: ${gameState.seconds} 秒`;
+                winModal.classList.add('show');
+                for (let i = 0; i < 30; i++) createFirework();
+            }
+
+            function createBubble(data) {
+                const bubble = document.createElement('div');
+                bubble.className = 'bubble';
+                bubble.textContent = data.value;
+                bubble.dataset.value = data.value;
+                bubble.dataset.type = data.type;
+                bubble.dataset.pairId = data.pairId;
+                bubblesContainer.appendChild(bubble);
+            }
+
+            function updateTimer() {
+                gameState.seconds++;
+                timerEl.textContent = `${gameState.seconds}s`;
+            }
+            
+            function updateProgress() {
+                const percentage = gameState.totalPairs > 0 ? (gameState.foundPairs / gameState.totalPairs) * 100 : 0;
+                progressBarInner.style.width = `${percentage}%`;
+            }
+
+            function createFirework() {
+                const firework = document.createElement('div');
+                firework.className = 'firework';
+                const modalContent = winModal.querySelector('.modal-content');
+                modalContent.appendChild(firework);
+                const angle = Math.random() * Math.PI * 2;
+                const radius = Math.random() * 150 + 50;
+                const x = Math.cos(angle) * radius;
+                const y = Math.sin(angle) * radius;
+                firework.style.setProperty('--x', `${x}px`);
+                firework.style.setProperty('--y', `${y}px`);
+                firework.style.background = `hsl(${Math.random() * 360}, 100%, 50%)`;
+                const startX = modalContent.offsetWidth / 2;
+                const startY = modalContent.offsetHeight / 2;
+                firework.style.left = `${startX}px`;
+                firework.style.top = `${startY}px`;
+                setTimeout(() => firework.remove(), 1000);
+            }
+
+            function shuffleArray(array) {
+                let currentIndex = array.length, randomIndex;
+                while (currentIndex != 0) {
+                    randomIndex = Math.floor(Math.random() * currentIndex);
+                    currentIndex--;
+                    [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
+                }
+                return array;
+            }
+        });
+    </script>
+<!-- ================= 新增：返回游戏大厅悬浮按钮 ================= -->
+<button id="backToLobbyBtn" onclick="exitToLobby()" style="
+    position: fixed;
+    top: 15px;
+    left: 15px;
+    z-index: 999999;
+    padding: 8px 16px;
+    font-size: 14px;
+    font-weight: bold;
+    color: #3C281E;
+    background-color: #F5B041;
+    border: 3px solid #5A3E2D;
+    border-radius: 16px;
+    box-shadow: 0 4px 0 #5A3E2D;
+    cursor: pointer;
+    font-family: sans-serif;
+    user-select: none;
+">🏠 返回游戏大厅</button>
+
+<script>
+function exitToLobby() {
+    // 1. 如果处于全屏状态，自动退出全屏
+    try {
+        if (document.fullscreenElement || document.webkitFullscreenElement || (window.parent && window.parent.document.fullscreenElement)) {
+            if (document.exitFullscreen) {
+                document.exitFullscreen().catch(function(){});
+            } else if (document.webkitExitFullscreen) {
+                document.webkitExitFullscreen();
+            } else if (window.parent && window.parent.document.exitFullscreen) {
+                window.parent.document.exitFullscreen().catch(function(){});
+            }
+        }
+    } catch(e) {}
+
+    // 2. 保留 branch 分行参数并跳转回 page_game.html
+    var urlParams = new URLSearchParams(window.location.search);
+    var branch = urlParams.get('branch');
+    window.location.href = 'page_game.html' + (branch ? '?branch=' + branch : '');
+}
+</script>
+<!-- ============================================================ -->
+</body>
+</html>

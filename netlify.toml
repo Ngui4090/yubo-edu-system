@@ -1,0 +1,29 @@
+[build]
+  publish = "."
+  functions = "netlify/functions"
+
+[[redirects]]
+  from = "/api/integrations/delta/*"
+  to = "/.netlify/functions/delta-proxy/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/teacher"
+  to = "/teacher.html"
+  status = 200
+
+[[redirects]]
+  from = "/student"
+  to = "/student.html"
+  status = 200
+
+[[headers]]
+  for = "/games/*"
+  [headers.values]
+    X-Frame-Options = "SAMEORIGIN"
+
+[[headers]]
+  for = "/tools/*"
+  [headers.values]
+    X-Frame-Options = "SAMEORIGIN"

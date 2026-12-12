@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>多音多义字大冒险 - 教材精准双词组版</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background-color: #BFF4FF;
+            color: #4A4A4A;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            touch-action: none;
+        }
+
+        /* 横版全屏满屏大舞台 */
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(180deg, #A6F0FF 0%, #E3FFCC 100%);
+            overflow: hidden;
+        }
+
+        /* 唯美卡通多层自然风景线 */
+        .decor-cloud {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.75);
+            border-radius: 30px;
+            pointer-events: none;
+            z-index: 1;
+        }
+        .cloud-1 { width: 180px; height: 55px; top: 110px; left: 8%; animation: floatCloud 30s infinite linear alternate; }
+        .cloud-2 { width: 240px; height: 65px; top: 170px; right: 6%; animation: floatCloud 35s infinite linear alternate-reverse; }
+        
+        @keyframes floatCloud {
+            0% { transform: translateX(-40px); }
+            100% { transform: translateX(60px); }
+        }
+
+        .bg-hill {
+            position: absolute;
+            bottom: 0;
+            width: 120%;
+            height: 180px;
+            background: linear-gradient(180deg, #96D763 0%, #69AF35 100%);
+            border-radius: 50% 50% 0 0 / 45px 45px 0 0;
+            z-index: 1;
+        }
+        .hill-left { left: -15%; bottom: -30px; opacity: 0.8; height: 200px; background: linear-gradient(180deg, #A3E272 0%, #76BC3D 100%); }
+        .hill-right { right: -15%; bottom: -15px; }
+
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 20;
+            padding: 20px;
+            text-align: center;
+        }
+
+        /* 初始画面 */
+        #start-screen {
+            background: linear-gradient(135deg, #FFEDA3 0%, #FFFDF3 100%);
+            z-index: 25;
+        }
+
+        #start-screen h1 {
+            font-size: 60px;
+            color: #FF5C4D;
+            text-shadow: 4px 4px 0px #FFF, 8px 8px 0px #FFD2CC;
+            margin-bottom: 50px;
+            font-weight: 900;
+            letter-spacing: 5px;
+        }
+
+        .btn {
+            background: linear-gradient(180deg, #FF9D66 0%, #FF5C4D 100%);
+            color: white;
+            border: none;
+            padding: 18px 85px;
+            font-size: 34px;
+            font-weight: bold;
+            border-radius: 60px;
+            cursor: pointer;
+            box-shadow: 0 12px 25px rgba(255, 92, 77, 0.4);
+            border-bottom: 8px solid #C93B2F;
+            transition: transform 0.1s;
+        }
+
+        .btn:active {
+            transform: translateY(5px);
+            border-bottom: 2px solid #C93B2F;
+        }
+
+        /* HUD 面板控制条 */
+        #hud-left { position: absolute; top: 25px; left: 30px; z-index: 15; }
+        #hud-right { position: absolute; top: 25px; right: 30px; z-index: 15; }
+        
+        #hud-center-progress {
+            position: absolute;
+            top: 25px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: linear-gradient(180deg, #FFED85 0%, #FFC400 100%);
+            padding: 12px 45px;
+            border-radius: 35px;
+            font-weight: 900;
+            font-size: 28px;
+            color: #5D4037;
+            box-shadow: 0 8px 16px rgba(212, 163, 0, 0.4);
+            border: 4px solid #FFF;
+            z-index: 15;
+            letter-spacing: 2px;
+        }
+
+        .hud-badge {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 12px 26px;
+            border-radius: 25px;
+            font-weight: bold;
+            box-shadow: 0 6px 15px rgba(0,0,0,0.06);
+            font-size: 22px;
+            border: 2px solid #FFF;
+        }
+        #audio-toggle { cursor: pointer; background: #FFF; border: 2px solid #FF9800; color: #E65100; }
+
+        /* 三横栏大区域 */
+        #main-stage {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            z-index: 2;
+        }
+
+        .side-lane {
+            width: 22%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            padding-bottom: 45px;
+            position: relative;
+            cursor: pointer;
+        }
+        .side-lane:active .monster {
+            transform: scale(0.95);
+        }
+
+        /* 中央纯定位字组缓冲池 */
+        #center-pool {
+            width: 56%;
+            height: 100%;
+            position: relative;
+        }
+
+        /* 字组饼干基本样式 */
+        .cookie {
+            position: absolute;
+            width: 220px;
+            height: 220px;
+            background: radial-gradient(circle, #FFFBF5 0%, #FADAA6 100%);
+            border: 6px solid #C69355;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 36px;
+            font-weight: bold;
+            color: #5D4037;
+            box-shadow: 0 10px 22px rgba(0,0,0,0.1);
+            z-index: 5;
+            will-change: transform;
+        }
+        .cookie .highlight { color: #E64A19; font-size: 44px; }
+
+        /* 目标字组的高亮金黄呼吸发光特效 */
+        .glowing {
+            animation: borderGlow 0.8s infinite alternate ease-in-out !important;
+            z-index: 10 !important;
+        }
+
+        @keyframes borderGlow {
+            0% {
+                box-shadow: 0 10px 22px rgba(0,0,0,0.1), 0 0 10px rgba(255, 157, 102, 0.5);
+                border-color: #FF9D66;
+            }
+            100% {
+                box-shadow: 0 10px 22px rgba(0,0,0,0.1), 0 0 30px #FF5C4D, 0 0 15px #FFD2CC;
+                border-color: #FF5C4D;
+            }
+        }
+
+        /* 静态柔和微漂浮 */
+        .gentle-floating { animation: cookieDrift 4s infinite alternate ease-in-out; }
+        .slot-0 { animation-delay: 0s; }
+        .slot-1 { animation-delay: 0.5s; }
+        .slot-2 { animation-delay: 1s; }
+        .slot-3 { animation-delay: 1.5s; }
+
+        @keyframes cookieDrift {
+            0% { transform: translateY(0px); }
+            100% { transform: translateY(-12px); }
+        }
+
+        /* 怪兽区域 */
+        .monster-base {
+            width: 160px;
+            height: 18px;
+            background: #84603B;
+            border-radius: 50%;
+            position: absolute;
+            bottom: 115px;
+            box-shadow: 0 8px 12px rgba(0,0,0,0.3);
+            border: 2px solid #5D4037;
+        }
+
+        .monster {
+            width: 100%;
+            height: 185px;
+            margin-bottom: 25px;
+            z-index: 3;
+            will-change: transform;
+            transition: transform 0.15s ease-out;
+        }
+
+        .monster-label {
+            background: #FFF;
+            padding: 8px 25px;
+            border-radius: 25px;
+            font-size: 32px;
+            font-weight: bold;
+            box-shadow: 0 6px 15px rgba(0,0,0,0.08);
+            border: 3px solid #DDD;
+            z-index: 3;
+        }
+        .color-left { border-color: #FFB74D; color: #E65100; }
+        .color-right { border-color: #4FC3F7; color: #01579B; }
+
+        .idle { animation: monsterLounge 2.2s infinite alternate ease-in-out; }
+        .eating { animation: monsterGulp 0.25s ease-in-out; }
+        .spitting { animation: monsterBarf 0.3s ease-in-out; }
+
+        @keyframes monsterLounge {
+            0% { transform: scale(1); }
+            100% { transform: scale(1.05) translateY(-5px); }
+        }
+        @keyframes monsterGulp {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.35); }
+        }
+        @keyframes monsterBarf {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-15px) rotate(-5deg); }
+            75% { transform: translateX(15px) rotate(5deg); }
+        }
+
+        /* 气泡对话 */
+        .bubble {
+            position: absolute;
+            bottom: 285px;
+            background: white;
+            border: 5px solid;
+            padding: 16px 22px;
+            border-radius: 26px;
+            font-size: 20px;
+            font-weight: bold;
+            box-shadow: 0 12px 30px rgba(0,0,0,0.15);
+            z-index: 10;
+            width: 330px;
+            opacity: 0;
+            transform: scale(0);
+            transition: all 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.25);
+            pointer-events: none;
+        }
+        #bubble-left { left: 25px; border-color: #4CAF50; color: #2E7D32; }
+        #bubble-right { right: 25px; border-color: #4CAF50; color: #2E7D32; }
+        
+        .bubble.show { opacity: 1; transform: scale(1); }
+        .bubble.error-state { border-color: #FF5252 !important; color: #C62828 !important; text-align: left; }
+
+        #end-screen {
+            background: rgba(255, 255, 255, 0.98);
+            transform: scale(0);
+            transition: transform 0.3s ease;
+            z-index: 30;
+        }
+        #end-screen.show { transform: scale(1); }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div class="decor-cloud cloud-1"></div>
+        <div class="decor-cloud cloud-2"></div>
+        <div class="bg-hill hill-left"></div>
+        <div class="bg-hill hill-right"></div>
+
+        <!-- 初始屏幕 -->
+        <div id="start-screen" class="screen">
+            <div class="title-box">
+                <h1>多音多义字游戏</h1>
+            </div>
+            <button class="btn" id="start-btn">开始</button>
+        </div>
+
+        <!-- HUD 面板栏 -->
+        <div id="hud-left" style="display: none;"><div class="hud-badge" id="level-title">目标汉字：便</div></div>
+        <div id="hud-center-progress" style="display: none;">第 1 / 18 关</div>
+        <div id="hud-right" style="display: none;"><button class="hud-badge" id="audio-toggle">🎵 音乐：开</button></div>
+
+        <!-- 主战场结构 -->
+        <div id="main-stage" style="display: none;">
+            <!-- 左怪兽点击区域 -->
+            <div class="side-lane" id="lane-left">
+                <div id="bubble-left" class="bubble">真好吃！😋</div>
+                <div class="monster-base"></div>
+                <div id="monster-left" class="monster idle">
+                    <svg viewBox="0 0 120 120" width="100%" height="100%">
+                        <circle cx="60" cy="65" r="45" fill="#FFB74D" stroke="#FB8C00" stroke-width="4"/>
+                        <path d="M45 25 Q40 10 35 15 M75 25 Q80 10 85 15" stroke="#FB8C00" stroke-width="4" fill="none"/>
+                        <circle cx="35" cy="15" r="6" fill="#FFB74D" stroke="#FB8C00" stroke-width="2"/>
+                        <circle cx="85" cy="15" r="6" fill="#FFB74D" stroke="#FB8C00" stroke-width="2"/>
+                        <ellipse cx="42" cy="52" rx="5" ry="7" fill="#424242"/><circle cx="44" cy="50" r="2" fill="#FFFFFF"/>
+                        <ellipse cx="78" cy="52" rx="5" ry="7" fill="#424242"/><circle cx="80" cy="50" r="2" fill="#FFFFFF"/>
+                        <path d="M 35 75 Q 60 105 85 75 Z" fill="#D84315" stroke="#BF360C" stroke-width="3"/>
+                        <path d="M 48 85 Q 60 98 72 85 Z" fill="#FF7043"/>
+                    </svg>
+                </div>
+                <div id="label-left" class="monster-label color-left">biàn</div>
+            </div>
+
+            <!-- 中央定位池 -->
+            <div id="center-pool"></div>
+
+            <!-- 右怪兽点击区域 -->
+            <div class="side-lane" id="lane-right">
+                <div id="bubble-right" class="bubble">真好吃！😋</div>
+                <div class="monster-base"></div>
+                <div id="monster-right" class="monster idle">
+                    <svg viewBox="0 0 120 120" width="100%" height="100%">
+                        <rect x="20" y="25" width="80" height="80" rx="25" fill="#4FC3F7" stroke="#1E88E5" stroke-width="4"/>
+                        <path d="M30 30 Q60 5 90 30" stroke="#E91E63" stroke-width="6" fill="none"/>
+                        <rect x="12" y="40" width="12" height="25" rx="4" fill="#E91E63"/>
+                        <rect x="96" y="40" width="12" height="25" rx="4" fill="#E91E63"/>
+                        <path d="M35 52 Q45 60 50 52" stroke="#424242" stroke-width="4" fill="none" stroke-linecap="round"/>
+                        <path d="M70 52 Q75 60 85 52" stroke="#424242" stroke-width="4" fill="none" stroke-linecap="round"/>
+                        <path d="M 40 72 Q 60 95 80 72 Z" fill="#880E4F" stroke="#4A148C" stroke-width="3"/>
+                    </svg>
+                </div>
+                <div id="label-right" class="monster-label color-right">pián</div>
+            </div>
+        </div>
+
+        <!-- 终极通关面板 -->
+        <div id="end-screen" class="screen">
+            <h2 style="font-size: 46px; color: #4CAF50; margin-bottom: 25px;">🏆 完美通关大胜利！</h2>
+            <p style="font-size: 24px; color: #7F8C8D; margin-bottom: 45px;">太厉害了！课本里的多音多义字你已全部掌握！</p>
+            <button class="btn" id="restart-btn">再玩一次</button>
+        </div>
+    </div>
+
+    <script>
+        // 【严格匹配截图版】全面重写数据，A组固定2个，B组固定2个
+        const courseData = [
+            { character: "便", soundA: "biàn", soundB: "pián", examples: [
+                { text: "方<span class='highlight'>便</span>", type: "A", hint: "“方便”表示便利、合适，所以读 biàn。" },
+                { text: "<span class='highlight'>便</span>衣", type: "A", hint: "“便衣”指日常穿的普通衣服，这里读 biàn。" },
+                { text: "<span class='highlight'>便</span>宜", type: "B", hint: "“便宜”表示买东西价钱低，这里要读 pián。" },
+                { text: "大腹<span class='highlight'>便</span><span class='highlight'>便</span>", type: "B", hint: "“大腹便便”形容肚子很大、肥胖的样子，读 pián。" }
+            ]},
+            { character: "脏", soundA: "zāng", soundB: "zàng", examples: [
+                { text: "肮<span class='highlight'>脏</span>", type: "A", hint: "“肮脏”表示不干净、有污垢，读 zāng。" },
+                { text: "弄<span class='highlight'>脏</span>", type: "A", hint: "“弄脏”指把干净的东西搞污损了，读 zāng。" },
+                { text: "内<span class='highlight'>脏</span>", type: "B", hint: "“内脏”指人或动物身体内部的器官，读 zàng。" },
+                { text: "肾<span class='highlight'>脏</span>", type: "B", hint: "“肾脏”属于生物体内负责排泄的器官，读 zàng。" }
+            ]},
+            { character: "提", soundA: "tí", soundB: "dī", examples: [
+                { text: "<span class='highlight'>提</span>问", type: "A", hint: "“提问”指提出问题来询问，读 tí。" },
+                { text: "<span class='highlight'>提</span>升", type: "A", hint: "“提升”指提高位置、等级或质量，读 tí。" },
+                { text: "<span class='highlight'>提</span>防", type: "B", hint: "“提防”表示小心防备、警惕，这里必须读 dī。" },
+                { text: "<span class='highlight'>提</span>溜", type: "B", hint: "“提溜”在口语中表示手提着东西，读 dī。" }
+            ]},
+            { character: "行", soundA: "háng", soundB: "xíng", examples: [
+                { text: "<span class='highlight'>行</span>业", type: "A", hint: "“行业”指职业和各行各业的类别，应该读 háng。" },
+                { text: "<span class='highlight'>行</span>家", type: "A", hint: "“行家”指对某项业务非常精通的专家，读 háng。" },
+                { text: "<span class='highlight'>行</span>程", type: "B", hint: "“行程”指路程或者旅行的计划进度，这里读 xíng。" },
+                { text: "<span class='highlight'>行</span>为", type: "B", hint: "“行为”指受思想支配表现出来的外在活动，读 xíng。" }
+            ]},
+            { character: "转", soundA: "zhuǎn", soundB: "zhuàn", examples: [
+                { text: "<span class='highlight'>转</span>变", type: "A", hint: "“转变”指改变了方向、态度或者状态，应该读 zhuǎn。" },
+                { text: "<span class='highlight'>转</span>达", type: "A", hint: "“转达”指把一方的话传告给另一方，读 zhuǎn。" },
+                { text: "<span class='highlight'>转</span>椅", type: "B", hint: "“转椅”指能够绕着主轴心打转转的椅子，读 zhuàn。" },
+                { text: "<span class='highlight'>转</span>台", type: "B", hint: "“转台”指换电视节目频道或者旋转的舞台，读 zhuàn。" }
+            ]},
+            { character: "色", soundA: "sè", soundB: "shǎi", examples: [
+                { text: "颜<span class='highlight'>色</span>", type: "A", hint: "“颜色”指色彩、斑斓的面貌，应该读 sè。" },
+                { text: "出<span class='highlight'>色</span>", type: "A", hint: "“出色”形容表现特别好、超出一般，读 sè。" },
+                { text: "褪<span class='highlight'>色</span>", type: "B", hint: "“褪色”指衣服布料等颜色变淡、脱色，这里读 shǎi。" },
+                { text: "<span class='highlight'>色</span>子", type: "B", hint: "“色子”是玩游戏、掷点数用的小方块，读 shǎi。" }
+            ]},
+            { character: "载", soundA: "zǎi", soundB: "zài", examples: [
+                { text: "记<span class='highlight'>载</span>", type: "A", hint: "“记载”表示把事情用文字记录下来，这里读 zǎi。" },
+                { text: "一年半<span class='highlight'>载</span>", type: "A", hint: "“一年半载”中的载表示“年”的意思，应该读 zǎi。" },
+                { text: "<span class='highlight'>载</span>货", type: "B", hint: "“载货”表示交通工具装运、承受货物，应该读 zài。" },
+                { text: "<span class='highlight'>载</span>送", type: "B", hint: "“载送”指用车辆把人或物运送到某处，读 zài。" }
+            ]},
+            { character: "数", soundA: "shù", soundB: "shǔ", examples: [
+                { text: "<span class='highlight'>数</span>目", type: "A", hint: "“数目”指物体的数量、数字多少，应该读 shù。" },
+                { text: "<span class='highlight'>数</span>量", type: "A", hint: "“数量”指事物的多少、尺寸等数学概念，读 shù。" },
+                { text: "<span class='highlight'>数</span>不清", type: "B", hint: "“数不清”表示动作：去清点，因为太多清点不过来，读 shǔ。" },
+                { text: "多不<span class='highlight'>数</span>胜", type: "B", hint: "“多不胜数”意为多得清点不完，这里的动作读 shǔ。" }
+            ]},
+            { character: "更", soundA: "gēng", soundB: "gèng", examples: [
+                { text: "<span class='highlight'>更</span>改", type: "A", hint: "“更改”指改变、改换原本的事物，这里读 gēng。" },
+                { text: "<span class='highlight'>更</span>衣", type: "A", hint: "“更衣”指换衣服，这里的换读 gēng。" },
+                { text: "<span class='highlight'>更</span>加", type: "B", hint: "“更加”表示程度进一步增加，这里读 gèng。" },
+                { text: "<span class='highlight'>更</span>上层楼", type: "B", hint: "“更上一层楼”指在原有的基础上进一步提高，读 gèng。" }
+            ]},
+            { character: "觉", soundA: "jué", soundB: "jiào", examples: [
+                { text: "感<span class='highlight'>觉</span>", type: "A", hint: "“感觉”指器官对外界的察觉、体会，应该读 jué。" },
+                { text: "察<span class='highlight'>觉</span>", type: "A", hint: "“察觉”指由于发觉或看出来而了解，读 jué。" },
+                { text: "睡<span class='highlight'>觉</span>", type: "B", hint: "“睡觉”指进入睡眠状态休息，这里必须读 jiào。" },
+                { text: "午<span class='highlight'>觉</span>", type: "B", hint: "“午觉”指中午时间的睡眠休息，应该读 jiào。" }
+            ]},
+            { character: "曾", soundA: "céng", soundB: "zeng", examples: [
+                { text: "<span class='highlight'>曾</span>经", type: "A", hint: "“曾经”表示从前有过某种行为或情况，应该读 céng。" },
+                { text: "不<span class='highlight'>曾</span>", type: "A", hint: "“不曾”表示过去从来没有发生过，读 céng。" },
+                { text: "<span class='highlight'>曾</span>孙", type: "B", hint: "“曾孙”指孙子的儿子，用来称呼家族关系，读 zēng。" },
+                { text: "<span class='highlight'>曾</span>祖父", type: "B", hint: "“曾祖父”指爷爷的父亲，辈分称呼中读 zēng。" }
+            ]},
+            { character: "差", soundA: "chā", soundB: "chà", examples: [
+                { text: "<span class='highlight'>差</span>别", type: "A", hint: "“差别”指形式或内容上的不相同，应该读 chā。" },
+                { text: "<span class='highlight'>差</span>异", type: "A", hint: "“差异”形容事物相互之间的不同和差距，读 chā。" },
+                { text: "相<span class='highlight'>差</span>", type: "B", hint: "“相差”表示彼此高低、长短不齐，欠缺，读 chà。" },
+                { text: "<span class='highlight'>差</span>不多", type: "B", hint: "“差不多”形容接近、缺得不多，这里要读 chà。" }
+            ]},
+            { character: "难", soundA: "nán", soundB: "nàn", examples: [
+                { text: "<span class='highlight'>难</span>过", type: "A", hint: "“难过”表示心里因不容易过而感到伤心，读 nán。" },
+                { text: "<span class='highlight'>难</span>得", type: "A", hint: "“难得”形容少有、不容易得到，应该读 nán。" },
+                { text: "<span class='highlight'>难</span>民", type: "B", hint: "“难民”指遭受战争、自然灾害等灾难而流离失所的人，读 nàn。" },
+                { text: "刁<span class='highlight'>难</span>", type: "B", hint: "“刁难”指故意使人陷入困境、遭受为难，读 nàn。" }
+            ]},
+            { character: "吐", soundA: "tǔ", soundB: "tù", examples: [
+                { text: "<span class='highlight'>吐</span>露", type: "A", hint: "“吐露”指说出、显露内心的真实想法，属于动作，读 tǔ。" },
+                { text: "<span class='highlight'>吐</span>气", type: "A", hint: "“吐气”表示把胸中的气呼出来，这里读 tǔ。" },
+                { text: "呕<span class='highlight'>吐</span>", type: "B", hint: "“呕吐”指胃里的食物从嘴里涌出来，生理反应读 tù。" },
+                { text: "<span class='highlight'>吐</span>泻", type: "B", hint: "“吐泻”形容上吐下泻的生病状态，这里读 tù。" }
+            ]},
+            { character: "种", soundA: "zhǒng", soundB: "zhòng", examples: [
+                { text: "<span class='highlight'>种</span>类", type: "A", hint: "“种类”指依照事物的共同特征分成的类别，名词，读 zhǒng。" },
+                { text: "<span class='highlight'>种</span>子", type: "A", hint: "“种子”指植物所结的用于繁殖的颗粒，名词，读 zhǒng。" },
+                { text: "<span class='highlight'>种</span>植", type: "B", hint: "“种植”属于耕种、把植物栽进土里的动作，动词，读 zhòng。" },
+                { text: "播<span class='highlight'>种</span>", type: "B", hint: "“播种”指把种子撒到田地里的农活动作，动词，读 zhòng。" }
+            ]},
+            { character: "分", soundA: "fēn", soundB: "fèn", examples: [
+                { text: "<span class='highlight'>分</span>辩", type: "A", hint: "“分辨”指辨别、区分不同的事物，应该读 fēn。" },
+                { text: "<span class='highlight'>分</span>数", type: "A", hint: "“分数”指考试评定的成绩或数学的分数，读 fēn。" },
+                { text: "<span class='highlight'>分</span>量", type: "B", hint: "“分量”指物体的重量或者价值程度，这里必须读 fèn。" },
+                { text: "处<span class='highlight'>分</span>", type: "B", hint: "“处分”指对犯错的人进行惩罚、定罪的处理，这里读 fèn。" }
+            ]},
+            { character: "重", soundA: "zhòng", soundB: "chóng", examples: [
+                { text: "<span class='highlight'>重</span>视", type: "A", hint: "“重视”表示认为很重要、给予极大的关注，读 zhòng。" },
+                { text: "<span class='highlight'>重</span>担", type: "A", hint: "“重担”形容分量很重、很艰巨的担子或任务，读 zhòng。" },
+                { text: "重<span class='highlight'>新</span>", type: "B", hint: "“重新”表示再一次、从头开始重新做，读 chóng。" },
+                { text: "<span class='highlight'>重</span>复", type: "B", hint: "“重复”指相同的事物又一次出现、翻来覆去，读 chóng。" }
+            ]},
+            { character: "省", soundA: "shěng", soundB: "xǐng", examples: [
+                { text: "<span class='highlight'>省</span>事", type: "A", hint: "“省事”表示减少办事程序、简便不用费心，读 shěng。" },
+                { text: "<span class='highlight'>省</span>略", type: "A", hint: "“省略”指免去或删掉不必要的部分，这里读 shěng。" },
+                { text: "反<span class='highlight'>省</span>", type: "B", hint: "“反省”指检查、思考自己思想和行为中的错误，读 xǐng。" },
+                { text: "<span class='highlight'>省</span>察", type: "B", hint: "“省察”表示仔细检查和反省自己的言行，读 xǐng。" }
+            ]}
+        ];
+
+        let currentLevel = 0;
+        let successCount = 0;
+        let gameActive = false;
+        let audioCtx = null;
+        let isMuted = false;
+        
+        let cookiesList = [];
+        let activeCookieIndex = 0;
+        let isAnimating = false;
+
+        const startScreen = document.getElementById('start-screen');
+        const endScreen = document.getElementById('end-screen');
+        const hudLeft = document.getElementById('hud-left');
+        const hudCenterProgress = document.getElementById('hud-center-progress');
+        const hudRight = document.getElementById('hud-right');
+        const mainStage = document.getElementById('main-stage');
+        const centerPool = document.getElementById('center-pool');
+        
+        const monsterLeft = document.getElementById('monster-left');
+        const monsterRight = document.getElementById('monster-right');
+        const labelLeft = document.getElementById('label-left');
+        const labelRight = document.getElementById('label-right');
+        
+        const bubbleLeft = document.getElementById('bubble-left');
+        const bubbleRight = document.getElementById('bubble-right');
+        const levelTitle = document.getElementById('level-title');
+        const audioToggle = document.getElementById('audio-toggle');
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                loopBgm();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function loopBgm() {
+            let tempo = 155; 
+            let beat = 60 / tempo;
+            let step = 0;
+            const notes = [60, 67, 64, 67, 62, 69, 66, 69, 64, 71, 67, 71, 67, 72, 71, 74]; 
+
+            setInterval(() => {
+                if (isMuted || !gameActive || !audioCtx) return;
+                let osc = audioCtx.createOscillator();
+                let gain = audioCtx.createGain();
+                
+                osc.type = 'triangle'; 
+                let currentMidi = notes[step % notes.length];
+                
+                osc.frequency.setValueAtTime(440 * Math.pow(2, (currentMidi - 69) / 12), audioCtx.currentTime);
+                
+                gain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + beat * 0.35); 
+                
+                osc.connect(gain); 
+                gain.connect(audioCtx.destination);
+                
+                osc.start(); 
+                osc.stop(audioCtx.currentTime + beat * 0.4);
+                step++;
+            }, beat * 500); 
+        }
+
+        function playSoundEffect(isEat) {
+            if (!audioCtx || isMuted) return;
+            let osc = audioCtx.createOscillator();
+            let gain = audioCtx.createGain();
+            const now = audioCtx.currentTime;
+
+            if (isEat) {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(523, now);
+                osc.frequency.exponentialRampToValueAtTime(988, now + 0.12);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.005, now + 0.12);
+            } else {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(320, now);
+                osc.frequency.linearRampToValueAtTime(90, now + 0.2);
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.005, now + 0.2);
+            }
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(); osc.stop(now + 0.25);
+        }
+
+        function fisherYatesShuffle(array) {
+            let currentIndex = array.length, randomIndex;
+            while (currentIndex != 0) {
+                randomIndex = Math.floor(Math.random() * currentIndex);
+                currentIndex--;
+                [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
+            }
+            return array;
+        }
+
+        function loadLevel() {
+            centerPool.innerHTML = '';
+            successCount = 0;
+            activeCookieIndex = 0;
+            cookiesList = [];
+            isAnimating = false;
+            
+            let levelData = courseData[currentLevel];
+            levelTitle.textContent = `目标汉字：${levelData.character}`;
+            hudCenterProgress.textContent = `第 ${currentLevel + 1} / ${courseData.length} 关`;
+            
+            labelLeft.textContent = levelData.soundA;
+            labelRight.textContent = levelData.soundB;
+
+            let shuffled = fisherYatesShuffle([...levelData.examples]);
+
+            const poolWidth = centerPool.clientWidth || (window.innerWidth * 0.56);
+            const poolHeight = centerPool.clientHeight || window.innerHeight;
+
+            // 【核心重构】由于固定为 4 个字块，布局升级为 2列 × 2行 四宫格定位，完美整体居中
+            const cellW = poolWidth / 2;
+            const cellH = poolHeight / 2;
+
+            shuffled.forEach((item, index) => {
+                const cookie = document.createElement('div');
+                cookie.className = `cookie gentle-floating slot-${index % 4}`;
+                cookie.innerHTML = item.text;
+                cookie.dataset.type = item.type;
+                cookie.dataset.hint = item.hint;
+                
+                const col = index % 2;
+                const row = Math.floor(index / 2);
+                const exactX = (col * cellW) + (cellW / 2) - 110;
+                const exactY = (row * cellH) + (cellH / 2) - 110;
+
+                cookie.style.left = exactX + "px";
+                cookie.style.top = exactY + "px";
+                
+                centerPool.appendChild(cookie);
+                cookiesList.push(cookie);
+            });
+
+            if (cookiesList.length > 0) {
+                cookiesList[0].classList.add('glowing');
+            }
+        }
+
+        // 处理点击怪兽选择机制
+        function handleMonsterClick(choice) {
+            if (isAnimating || !gameActive || activeCookieIndex >= cookiesList.length) return;
+
+            const activeCookie = cookiesList[activeCookieIndex];
+            isAnimating = true;
+
+            activeCookie.classList.remove('glowing', 'gentle-floating');
+            activeCookie.style.animation = 'none';
+
+            const targetMonster = choice === 'A' ? monsterLeft : monsterRight;
+            const targetBubble = choice === 'A' ? bubbleLeft : bubbleRight;
+
+            const cookieRect = activeCookie.getBoundingClientRect();
+            const monsterRect = targetMonster.getBoundingClientRect();
+
+            const cx = cookieRect.left + cookieRect.width / 2;
+            const cy = cookieRect.top + cookieRect.height / 2;
+            const mx = monsterRect.left + monsterRect.width / 2;
+            const my = monsterRect.top + monsterRect.height / 2; 
+
+            const deltaX = mx - cx;
+            const deltaY = my - cy;
+
+            activeCookie.style.transition = "transform 0.35s cubic-bezier(0.25, 1, 0.35, 1)";
+            activeCookie.style.zIndex = "9999";
+            activeCookie.style.transform = `translate3d(${deltaX}px, ${deltaY}px, 0) scale(0.3)`;
+
+            setTimeout(() => {
+                if (activeCookie.dataset.type === choice) {
+                    // 【答案正确】
+                    playSoundEffect(true);
+                    activeCookie.remove();
+                    successCount++;
+                    
+                    targetMonster.className = "monster eating";
+                    targetBubble.textContent = "真好吃！😋";
+                    targetBubble.className = "bubble show";
+
+                    setTimeout(() => {
+                        targetMonster.className = "monster idle";
+                        targetBubble.className = "bubble";
+                        
+                        activeCookieIndex++;
+                        // 【判定调整】每关满 4 个词组即代表完美通关当前字组
+                        if (activeCookieIndex < cookiesList.length) {
+                            cookiesList[activeCookieIndex].classList.add('glowing');
+                            isAnimating = false;
+                        } else {
+                            setTimeout(() => {
+                                currentLevel++;
+                                if (currentLevel < courseData.length) {
+                                    loadLevel();
+                                } else {
+                                    gameActive = false;
+                                    endScreen.classList.add('show');
+                                }
+                            }, 300);
+                        }
+                    }, 600);
+
+                } else {
+                    // 【答案错误】
+                    playSoundEffect(false);
+                    targetMonster.className = "monster spitting";
+                    targetBubble.textContent = activeCookie.dataset.hint;
+                    targetBubble.className = "bubble error-state show";
+
+                    activeCookie.style.transition = "transform 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.25)";
+                    activeCookie.style.transform = "translate3d(0, 0, 0) scale(1)";
+
+                    // 错误的硬性锁定和解释框保留时间 3 秒 
+                    setTimeout(() => {
+                        targetMonster.className = "monster idle";
+                        targetBubble.className = "bubble";
+                        
+                        activeCookie.classList.add('glowing', 'gentle-floating');
+                        activeCookie.style.zIndex = "5";
+                        isAnimating = false; 
+                    }, 3000);
+                }
+            }, 350);
+        }
+
+        // 全局入口绑定
+        document.getElementById('start-btn').addEventListener('click', () => {
+            gameActive = true;
+            initAudio();
+            startScreen.style.display = 'none';
+            hudLeft.style.display = 'block';
+            hudCenterProgress.style.display = 'block';
+            hudRight.style.display = 'block';
+            mainStage.style.display = 'flex';
+            currentLevel = 0;
+            loadLevel();
+        });
+
+        document.getElementById('lane-left').addEventListener('click', () => handleMonsterClick('A'));
+        document.getElementById('lane-right').addEventListener('click', () => handleMonsterClick('B'));
+
+        audioToggle.addEventListener('click', () => {
+            isMuted = !isMuted;
+            audioToggle.textContent = isMuted ? "🎵 音乐：关" : "🎵 音乐：开";
+            initAudio();
+        });
+
+        document.getElementById('restart-btn').addEventListener('click', () => {
+            endScreen.classList.remove('show');
+            gameActive = true;
+            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+            currentLevel = 0;
+            loadLevel();
+        });
+    </script>
+
+<!-- ================= 新增：返回游戏大厅悬浮按钮 ================= -->
+<button id="backToLobbyBtn" onclick="exitToLobby()" style="
+    position: fixed;
+    top: 15px;
+    left: 15px;
+    z-index: 999999;
+    padding: 8px 16px;
+    font-size: 14px;
+    font-weight: bold;
+    color: #3C281E;
+    background-color: #F5B041;
+    border: 3px solid #5A3E2D;
+    border-radius: 16px;
+    box-shadow: 0 4px 0 #5A3E2D;
+    cursor: pointer;
+    font-family: sans-serif;
+    user-select: none;
+">🏠 返回游戏大厅</button>
+
+<script>
+function exitToLobby() {
+    // 1. 如果处于全屏状态，自动退出全屏
+    try {
+        if (document.fullscreenElement || document.webkitFullscreenElement || (window.parent && window.parent.document.fullscreenElement)) {
+            if (document.exitFullscreen) {
+                document.exitFullscreen().catch(function(){});
+            } else if (document.webkitExitFullscreen) {
+                document.webkitExitFullscreen();
+            } else if (window.parent && window.parent.document.exitFullscreen) {
+                window.parent.document.exitFullscreen().catch(function(){});
+            }
+        }
+    } catch(e) {}
+
+    // 2. 保留 branch 分行参数并跳转回 page_game.html
+    var urlParams = new URLSearchParams(window.location.search);
+    var branch = urlParams.get('branch');
+    window.location.href = 'page_game.html' + (branch ? '?branch=' + branch : '');
+}
+</script>
+<!-- ============================================================ -->
+</body>
+</html>

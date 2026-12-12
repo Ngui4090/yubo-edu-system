@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>小怪兽课堂探照灯 - Spotlight Pro</title>
+  <style>
+    :root { --spot-x: 50vw; --spot-y: 50vh; --spot-size: 140px; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: radial-gradient(circle at center, #1e1b4b 0%, #09090b 100%); color: #fff; font-family: 'Fredoka', -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; min-height: 100vh; display: flex; flex-direction: column; align-items: center; overflow: hidden; user-select: none; }
+    header { width: 100%; padding: 12px 28px; display: flex; justify-content: space-between; align-items: center; background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(12px); z-index: 50; border-bottom: 2px solid rgba(255, 255, 255, 0.08); flex-wrap: wrap; gap: 10px; }
+    .brand { display: flex; align-items: center; gap: 12px; font-size: 1.25rem; font-weight: 800; color: #facc15; }
+    .class-selector-group { display: flex; align-items: center; gap: 8px; background: rgba(255, 255, 255, 0.06); padding: 4px 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.1); }
+    select { background: transparent; color: #f8fafc; border: none; font-size: 0.95rem; font-weight: 700; outline: none; cursor: pointer; }
+    select option { background: #1e1b4b; color: #fff; }
+    .btn-group { display: flex; gap: 10px; align-items: center; }
+    button { padding: 9px 18px; font-size: 0.95rem; font-weight: 700; border: none; border-radius: 999px; cursor: pointer; transition: all 0.2s; }
+    .btn-primary { background: linear-gradient(135deg, #facc15, #f97316); color: #000; }
+    .btn-secondary { background: rgba(255, 255, 255, 0.1); color: #e2e8f0; border: 1px solid rgba(255, 255, 255, 0.15); }
+    .btn-danger { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); }
+    .grid-container { flex: 1; width: 100%; max-width: 1300px; padding: 20px 30px; display: grid; grid-template-columns: repeat(auto-fill, minmax(125px, 1fr)); gap: 14px; align-content: center; position: relative; z-index: 10; overflow-y: auto; }
+    .monster-card { background: rgba(255, 255, 255, 0.04); border: 2px solid rgba(255, 255, 255, 0.08); border-radius: 16px; padding: 10px 8px 8px; display: flex; flex-direction: column; align-items: center; gap: 4px; transition: transform 0.2s; }
+    .monster-svg { width: 55px; height: 55px; animation: float 3s ease-in-out infinite alternate; }
+    @keyframes float { 0% { transform: translateY(0px); } 100% { transform: translateY(-4px); } }
+    .student-name { font-size: 0.9rem; font-weight: 700; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    .spotlight-mask { position: fixed; inset: 0; pointer-events: none; z-index: 30; opacity: 0; transition: opacity 0.4s; background: radial-gradient(circle var(--spot-size) at var(--spot-x) var(--spot-y), rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.02) 40%, rgba(3, 7, 18, 0.94) 80%, rgba(3, 7, 18, 0.98) 100%); }
+    body.searching .spotlight-mask { opacity: 1; }
+    .monster-card.focused { transform: scale(1.12); border-color: #facc15; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.85); backdrop-filter: blur(10px); z-index: 100; display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+    .modal-backdrop.show { opacity: 1; pointer-events: auto; }
+    .winner-box { background: linear-gradient(145deg, #1e1e38, #0f0e24); border: 3px solid #facc15; border-radius: 28px; padding: 36px 50px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+    .modal-monster { width: 130px; height: 130px; }
+    .winner-title { font-size: 1rem; font-weight: 700; color: #94a3b8; letter-spacing: 2px; }
+    .winner-name { font-size: 2.6rem; font-weight: 900; color: #facc15; }
+    .edit-box { background: #1e1e38; border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 20px; padding: 24px; width: 90%; max-width: 500px; display: flex; flex-direction: column; gap: 16px; }
+    .form-item { display: flex; flex-direction: column; gap: 6px; }
+    .form-item input, textarea { background: #0f0e24; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px; padding: 10px; color: #fff; font-size: 0.95rem; outline: none; }
+    textarea { height: 150px; resize: vertical; }
+    .edit-actions { display: flex; justify-content: space-between; align-items: center; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><span>👾</span><span>SPOTLIGHT PRO</span></div>
+    <div class="class-selector-group"><label style="font-size:0.85rem;color:#94a3b8;">当前班级：</label><select id="classSelect" onchange="handleClassChange(this.value)"></select></div>
+    <div class="btn-group"><button class="btn-secondary" onclick="openClassModal()">⚙️ 编辑当前班级</button><button class="btn-primary" id="startBtn" onclick="startSpotlight()">🔦 开始探照 (Space)</button></div>
+  </header>
+  <div class="grid-container" id="grid"></div><div class="spotlight-mask" id="mask"></div>
+  <div class="modal-backdrop" id="winnerModal"><div class="winner-box"><div class="winner-title">🎯 锁定回答同学</div><div id="modalMonsterBox"></div><div class="winner-name" id="modalWinnerName"></div><button class="btn-secondary" onclick="closeWinnerModal()">好的，准备回答 (Space)</button></div></div>
+  <div class="modal-backdrop" id="classModal"><div class="edit-box"><h2 style="color:#facc15;">📚 班级名册管理</h2><div class="form-item"><label>班级名称</label><input type="text" id="classNameInput" placeholder="例如：三年二班"></div><div class="form-item"><label>学生名单（换行、空格或逗号隔开）</label><textarea id="classNamesInput"></textarea></div><div class="edit-actions"><button class="btn-danger" onclick="deleteCurrentClass()">删除此班级</button><div style="display:flex;gap:8px;"><button class="btn-secondary" onclick="closeClassModal()">取消</button><button class="btn-primary" onclick="saveClassData()">保存修改</button></div></div></div></div>
+  <script>
+    const STORAGE_CLASSES_KEY = 'SPOTLIGHT_CLASSES_MAP_V4', STORAGE_ACTIVE_ID_KEY = 'SPOTLIGHT_ACTIVE_ID_V4';
+    let classesMap = { class_default: { name: "默认示范班级", students: ["张伟","王芳","李伟","李秀英","李强","王秀英","张敏","李军","张丽","王静","王丽","李杰","张磊","王磊","刘伟","张艳"] } }, activeClassId = "class_default";
+    const monsterTemplates = [
+      c => `<svg class="monster-svg" viewBox="0 0 100 100"><rect x="20" y="25" width="60" height="60" rx="30" fill="${c}"/><circle cx="50" cy="45" r="16" fill="#fff"/><circle cx="50" cy="45" r="7" fill="#1e1b4b"/><rect x="42" y="66" width="16" height="4" rx="2" fill="#1e1b4b"/></svg>`,
+      c => `<svg class="monster-svg" viewBox="0 0 100 100"><polygon points="25,30 35,10 45,30" fill="#f43f5e"/><polygon points="55,30 65,10 75,30" fill="#f43f5e"/><circle cx="50" cy="55" r="32" fill="${c}"/><circle cx="40" cy="48" r="6" fill="#fff"/><circle cx="60" cy="48" r="6" fill="#fff"/><circle cx="40" cy="48" r="3" fill="#000"/><circle cx="60" cy="48" r="3" fill="#000"/></svg>`,
+      c => `<svg class="monster-svg" viewBox="0 0 100 100"><rect x="22" y="30" width="56" height="50" rx="20" fill="${c}"/><circle cx="36" cy="46" r="8" fill="#fff"/><circle cx="64" cy="46" r="8" fill="#fff"/><circle cx="36" cy="46" r="4" fill="#000"/><circle cx="64" cy="46" r="4" fill="#000"/></svg>`,
+      c => `<svg class="monster-svg" viewBox="0 0 100 100"><path d="M25 50 Q25 20 50 20 Q75 20 75 50 L75 80 L65 74 L50 80 L35 74 L25 80 Z" fill="${c}"/><circle cx="42" cy="42" r="5" fill="#000"/><circle cx="58" cy="42" r="5" fill="#000"/></svg>`
+    ];
+    const colors = ["#ec4899","#8b5cf6","#06b6d4","#10b981","#f59e0b","#f97316","#a855f7","#14b8a6","#3b82f6","#ef4444"];
+    const grid = document.getElementById('grid'), startBtn = document.getElementById('startBtn'), classSelect = document.getElementById('classSelect'), winnerModal = document.getElementById('winnerModal'), classModal = document.getElementById('classModal'), classNameInput = document.getElementById('classNameInput'), classNamesInput = document.getElementById('classNamesInput');
+    let cardElements = [], isRunning = false, audioCtx = null, studentMonsterData = [], isCreatingNew = false;
+    function initStorage() {
+      try { const p = JSON.parse(localStorage.getItem(STORAGE_CLASSES_KEY)); if (p && Object.keys(p).length) classesMap = p; } catch {}
+      const sa = localStorage.getItem(STORAGE_ACTIVE_ID_KEY); activeClassId = (sa && classesMap[sa]) ? sa : Object.keys(classesMap)[0];
+      updateClassSelectOptions();
+    }
+    function updateClassSelectOptions() {
+      classSelect.innerHTML = '';
+      Object.keys(classesMap).forEach(id => { const o = document.createElement('option'); o.value = id; o.textContent = `${classesMap[id].name} (${classesMap[id].students.length}人)`; if (id === activeClassId) o.selected = true; classSelect.appendChild(o); });
+      const co = document.createElement('option'); co.value = "__CREATE_NEW__"; co.textContent = "+ 新建班级..."; classSelect.appendChild(co);
+      renderCurrentGrid();
+    }
+    function handleClassChange(v) { if (v === "__CREATE_NEW__") { isCreatingNew = true; classNameInput.value = ''; classNamesInput.value = ''; classModal.classList.add('show'); classSelect.value = activeClassId; return; } activeClassId = v; localStorage.setItem(STORAGE_ACTIVE_ID_KEY, activeClassId); renderCurrentGrid(); }
+    function renderCurrentGrid() {
+      grid.innerHTML = ''; studentMonsterData = []; const list = classesMap[activeClassId]?.students || [];
+      startBtn.disabled = !list.length;
+      list.forEach((name, i) => {
+        const svg = monsterTemplates[i % monsterTemplates.length](colors[i % colors.length]);
+        studentMonsterData.push({ name, svg });
+        const card = document.createElement('div'); card.className = 'monster-card'; card.innerHTML = `${svg}<div class="student-name">${name}</div>`; grid.appendChild(card);
+      });
+      cardElements = Array.from(document.querySelectorAll('.monster-card'));
+    }
+    function openClassModal() { if (isRunning) return; isCreatingNew = false; classNameInput.value = classesMap[activeClassId]?.name || ''; classNamesInput.value = (classesMap[activeClassId]?.students || []).join('\n'); classModal.classList.add('show'); }
+    function closeClassModal() { classModal.classList.remove('show'); }
+    function saveClassData() {
+      const name = classNameInput.value.trim(), list = classNamesInput.value.split(/[\n,，;；\s]+/).map(s => s.trim()).filter(Boolean);
+      if (!name || !list.length) return alert('班级名和学生名单不能为空！');
+      const id = isCreatingNew ? 'class_' + Date.now() : activeClassId;
+      classesMap[id] = { name, students: list }; activeClassId = id;
+      localStorage.setItem(STORAGE_CLASSES_KEY, JSON.stringify(classesMap)); localStorage.setItem(STORAGE_ACTIVE_ID_KEY, activeClassId);
+      updateClassSelectOptions(); closeClassModal();
+    }
+    function deleteCurrentClass() { if (Object.keys(classesMap).length <= 1) return alert('至少保留一个班级！'); if (confirm('删除当前班级？')) { delete classesMap[activeClassId]; activeClassId = Object.keys(classesMap)[0]; localStorage.setItem(STORAGE_CLASSES_KEY, JSON.stringify(classesMap)); localStorage.setItem(STORAGE_ACTIVE_ID_KEY, activeClassId); updateClassSelectOptions(); closeClassModal(); } }
+    function playBeep(pitch = 1) { try { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(160 * pitch, audioCtx.currentTime); g.gain.setValueAtTime(0.4, audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.08); o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + 0.09); } catch{} }
+    function startSpotlight() {
+      if (isRunning || !cardElements.length) return; closeWinnerModal(); isRunning = true; startBtn.disabled = true; document.body.classList.add('searching');
+      const total = 20, target = Math.floor(Math.random() * cardElements.length); let step = 0, prev = null;
+      function tick() {
+        step++; const p = step / total, pick = step === total ? target : Math.floor(Math.random() * cardElements.length), card = cardElements[pick];
+        if (prev) prev.classList.remove('focused'); card.classList.add('focused'); prev = card;
+        const r = card.getBoundingClientRect(); document.documentElement.style.setProperty('--spot-x', (r.left + r.width / 2) + 'px'); document.documentElement.style.setProperty('--spot-y', (r.top + r.height / 2) + 'px');
+        if (step < total) { playBeep(1 + p * 0.8); setTimeout(tick, 60 + Math.pow(p, 3) * 280); }
+        else { playBeep(3); setTimeout(() => { document.body.classList.remove('searching'); card.classList.remove('focused'); document.getElementById('modalMonsterBox').innerHTML = studentMonsterData[target].svg.replace('monster-svg', 'modal-monster'); document.getElementById('modalWinnerName').textContent = studentMonsterData[target].name; winnerModal.classList.add('show'); isRunning = false; startBtn.disabled = false; }, 380); }
+      }
+      tick();
+    }
+    function closeWinnerModal() { winnerModal.classList.remove('show'); }
+    window.addEventListener('keydown', e => { if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA') return; if (e.code === 'Space') { e.preventDefault(); if (winnerModal.classList.contains('show')) closeWinnerModal(); else if (!isRunning && !classModal.classList.contains('show')) startSpotlight(); } });
+    initStorage();
+  </script>
+</body>
+</html>

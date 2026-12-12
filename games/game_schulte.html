@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>舒尔特专注力训练大师 - Schulte Focus Master</title>
+    <style>
+        :root { --bg-base: #F5F1EB; --card-bg: #FCFAF7; --card-sub: #F0EAE1; --text-main: #3D3A37; --text-muted: #7D7871; --text-light: #A5A098; --border-color: #E2DBD0; --morandi-sage: #889C86; --morandi-sage-hover: #768A74; --morandi-blue: #7E92A0; --morandi-blue-light: #E7EDF1; --morandi-clay: #C48B7F; --morandi-clay-light: #F7EDE9; --morandi-sand: #D1B392; --morandi-sand-light: #F7F1EA; --morandi-gold: #C9A464; --success: #7EA172; --wrong: #D47B70; --disabled-cell: #E5DFD5; --shadow-sm: 0 2px 8px rgba(90, 80, 70, 0.05); --shadow-md: 0 8px 24px rgba(90, 80, 70, 0.08); --shadow-lg: 0 16px 40px rgba(90, 80, 70, 0.12); --radius-sm: 10px; --radius-md: 16px; --radius-lg: 24px; }
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background-color: var(--bg-base); color: var(--text-main); min-height: 100vh; overflow-x: hidden; display: flex; justify-content: center; align-items: center; position: relative; }
+        .doodle-bg { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 0; overflow: hidden; }
+        .doodle { position: absolute; fill: none; stroke: var(--text-light); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0.35; animation: floatDoodle 16s ease-in-out infinite alternate; }
+        @keyframes floatDoodle { 0% { transform: translateY(0px) rotate(0deg) scale(1); } 50% { transform: translateY(-18px) rotate(8deg) scale(1.05); } 100% { transform: translateY(12px) rotate(-6deg) scale(0.95); } }
+        #app { position: relative; z-index: 1; width: 100%; max-width: 680px; min-height: 100vh; padding: 24px 16px; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+        .page-card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); width: 100%; padding: 36px 32px; backdrop-filter: blur(8px); transition: all 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+        .header-title { text-align: center; margin-bottom: 28px; }
+        .header-title h1 { font-size: 28px; font-weight: 700; color: var(--text-main); letter-spacing: 1px; display: flex; align-items: center; justify-content: center; gap: 10px; }
+        .header-title p { font-size: 14px; color: var(--text-muted); margin-top: 6px; }
+        .section-group { margin-bottom: 22px; }
+        .section-label { font-size: 14px; font-weight: 600; color: var(--text-muted); margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; }
+        .section-label-left { display: flex; align-items: center; gap: 6px; }
+        .input-text { width: 100%; padding: 14px 18px; font-size: 15px; background: #fff; border: 1.5px solid var(--border-color); border-radius: var(--radius-md); color: var(--text-main); outline: none; transition: border-color 0.2s, box-shadow 0.2s; font-family: inherit; }
+        .input-text:focus { border-color: var(--morandi-sage); box-shadow: 0 0 0 3px rgba(136, 156, 134, 0.2); }
+        .student-picker-box { display: flex; gap: 10px; align-items: center; }
+        .select-custom { flex: 1; cursor: pointer; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%237D7871' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; padding-right: 38px; }
+        .btn-icon-del { background: #fff; border: 1.5px solid var(--border-color); border-radius: var(--radius-md); padding: 13px 15px; cursor: pointer; color: var(--wrong); transition: all 0.2s; font-size: 14px; display: none; }
+        #newPlayerWrap { margin-top: 10px; }
+        .btn-group { display: flex; gap: 10px; flex-wrap: wrap; }
+        .btn-option { flex: 1; min-width: 100px; padding: 12px 14px; background: var(--card-sub); border: 1.5px solid transparent; border-radius: var(--radius-md); font-size: 14px; font-weight: 600; color: var(--text-muted); cursor: pointer; transition: all 0.2s; text-align: center; }
+        .btn-option.active { background: #fff; border-color: var(--morandi-sage); color: var(--morandi-sage); box-shadow: var(--shadow-sm); }
+        .btn-option .sub-desc { font-size: 11px; font-weight: normal; display: block; margin-top: 3px; opacity: 0.8; }
+        .action-bar { margin-top: 30px; display: flex; gap: 14px; }
+        .btn-primary { flex: 2; padding: 16px 24px; background: var(--morandi-sage); color: #fff; border: none; border-radius: var(--radius-md); font-size: 17px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 14px rgba(136, 156, 134, 0.35); transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .btn-primary:hover { background: var(--morandi-sage-hover); transform: translateY(-2px); }
+        .btn-secondary { flex: 1; padding: 16px 18px; background: #fff; color: var(--text-muted); border: 1.5px solid var(--border-color); border-radius: var(--radius-md); font-size: 15px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+        #screen-game { display: none; width: 100%; }
+        .game-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; flex-wrap: wrap; gap: 12px; }
+        .game-player-info { display: flex; align-items: center; gap: 10px; }
+        .tag-badge { background: var(--morandi-blue-light); color: var(--morandi-blue); padding: 6px 14px; border-radius: 20px; font-size: 14px; font-weight: 700; }
+        .tag-difficulty { background: var(--morandi-clay-light); color: var(--morandi-clay); padding: 6px 12px; border-radius: 20px; font-size: 13px; font-weight: 600; }
+        .hud-timer { font-family: "Courier New", monospace; font-size: 28px; font-weight: 800; color: var(--morandi-clay); background: #fff; padding: 8px 18px; border-radius: var(--radius-md); border: 1.5px solid var(--border-color); }
+        .target-prompt-bar { background: #fff; border: 1.5px solid var(--border-color); border-radius: var(--radius-md); padding: 14px 20px; margin-bottom: 20px; display: flex; align-items: center; justify-content: space-between; }
+        .target-prompt-bar .hint-label { font-size: 14px; color: var(--text-muted); font-weight: 600; }
+        .target-prompt-bar .target-val { font-size: 22px; font-weight: 800; color: var(--morandi-sage); background: var(--card-sub); padding: 4px 18px; border-radius: var(--radius-sm); border: 1px solid var(--border-color); }
+        .grid-wrapper { display: flex; justify-content: center; align-items: center; margin: 0 auto; width: 100%; max-width: 540px; }
+        .schulte-grid { display: grid; width: 100%; aspect-ratio: 1 / 1; gap: 8px; background: var(--card-sub); padding: 10px; border-radius: var(--radius-lg); border: 1.5px solid var(--border-color); }
+        .schulte-grid.size-5 { grid-template-columns: repeat(5, 1fr); }
+        .schulte-grid.size-6 { grid-template-columns: repeat(6, 1fr); }
+        .schulte-grid.size-7 { grid-template-columns: repeat(7, 1fr); }
+        .grid-cell { background: #fff; border: 1px solid var(--border-color); border-radius: var(--radius-sm); display: flex; justify-content: center; align-items: center; font-weight: 700; color: var(--text-main); cursor: pointer; transition: transform 0.15s, background-color 0.2s; text-align: center; padding: 4px; }
+        .grid-cell.size-5 { font-size: 24px; } .grid-cell.size-6 { font-size: 20px; } .grid-cell.size-7 { font-size: 16px; }
+        .grid-cell.disabled { background: var(--disabled-cell); color: #B5AEA4; border-color: transparent; cursor: not-allowed; opacity: 0.65; }
+        .grid-cell.wrong-flash { animation: wrongShakeAndFade 1.0s forwards; }
+        @keyframes wrongShakeAndFade { 0%, 75% { background-color: var(--wrong); color: #fff; border-color: var(--wrong); } 15% { transform: translateX(-7px); } 30% { transform: translateX(7px); } 45% { transform: translateX(-4px); } 60% { transform: translateX(4px); } 100% { transform: translateX(0); background-color: #fff; color: var(--text-main); border-color: var(--border-color); } }
+        .grid-cell.swap-flash { animation: swapGlow 0.4s ease; }
+        @keyframes swapGlow { 50% { transform: scale(1.08); background: var(--morandi-sand-light); border-color: var(--morandi-sand); } }
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(61, 58, 55, 0.55); backdrop-filter: blur(6px); z-index: 100; display: none; justify-content: center; align-items: center; padding: 20px; }
+        .modal-overlay.show { display: flex; }
+        .modal-card { background: var(--card-bg); border: 1px solid var(--border-color); border-radius: var(--radius-lg); width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; padding: 32px 28px; box-shadow: var(--shadow-lg); }
+        .result-badge-wrap { text-align: center; margin-bottom: 20px; }
+        .level-badge { display: inline-block; padding: 8px 24px; border-radius: 30px; font-size: 22px; font-weight: 800; background: linear-gradient(135deg, var(--morandi-gold), #E8CB94); color: #fff; }
+        .result-time-text { font-size: 38px; font-weight: 800; color: var(--text-main); margin-top: 10px; font-family: "Courier New", monospace; }
+        .result-delta-msg { font-size: 14px; font-weight: 600; margin-top: 6px; padding: 6px 14px; border-radius: 20px; display: inline-block; }
+        .delta-better { background: #EBF4E9; color: var(--success); } .delta-worse { background: #FCEEEC; color: var(--wrong); } .delta-first { background: var(--morandi-blue-light); color: var(--morandi-blue); }
+        .rank-list-title { font-size: 15px; font-weight: 700; margin: 20px 0 12px; display: flex; justify-content: space-between; align-items: center; }
+        .rank-container { position: relative; min-height: 180px; }
+        .rank-item { background: #fff; border: 1.5px solid var(--border-color); border-radius: var(--radius-md); padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; transition: transform 0.65s, opacity 0.4s; }
+        .rank-item.is-current { background: var(--morandi-sand-light); border-color: var(--morandi-gold); font-weight: 700; }
+        .rank-num { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--card-sub); font-weight: 800; font-size: 13px; color: var(--text-muted); margin-right: 12px; }
+        .rank-num.top-1 { background: #FFD700; color: #8C6F00; } .rank-num.top-2 { background: #E0E0E0; color: #616161; } .rank-num.top-3 { background: #E6C2A0; color: #734F2C; }
+        .rank-player { flex: 1; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .rank-time { font-family: "Courier New", monospace; font-weight: 700; font-size: 15px; color: var(--morandi-clay); }
+        .modal-btn-row { display: flex; gap: 12px; margin-top: 24px; }
+        @media (max-width: 600px) { .page-card { padding: 24px 16px; } .header-title h1 { font-size: 22px; } .hud-timer { font-size: 22px; padding: 6px 12px; } .schulte-grid { gap: 5px; padding: 6px; } .grid-cell.size-5 { font-size: 20px; } .grid-cell.size-6 { font-size: 16px; } .grid-cell.size-7 { font-size: 13px; } }
+    </style>
+</head>
+<body>
+    <div class="doodle-bg" id="doodleBg"></div>
+    <div id="app">
+        <div class="page-card" id="screen-start">
+            <div class="header-title"><h1><span>🎯</span> 舒尔特专注力训练</h1><p>拓展周边视野 · 强化视觉搜索 · 提升瞬时专注</p></div>
+            <div class="section-group">
+                <div class="section-label"><span class="section-label-left"><span>👤</span> 选择/新建学员账号</span><span id="studentCountTip" style="font-size: 12px; font-weight: normal; color: var(--text-light);">已存 0 位学员</span></div>
+                <div class="student-picker-box"><select id="playerSelect" class="input-text select-custom"><option value="__NEW__">➕ 新建学员账号...</option></select><button type="button" id="btnDelStudent" class="btn-icon-del" title="删除该学员账号">🗑️</button></div>
+                <div id="newPlayerWrap"><input type="text" id="newPlayerName" class="input-text" placeholder="输入新学员姓名（开始时自动保存账号）" maxlength="12"></div>
+            </div>
+            <div class="section-group">
+                <label class="section-label"><span class="section-label-left"><span>📐</span> 网格规格</span></label>
+                <div class="btn-group" id="groupSize">
+                    <button type="button" class="btn-option active" data-value="5">5 × 5<span class="sub-desc">1 ~ 25 (入门)</span></button>
+                    <button type="button" class="btn-option" data-value="6">6 × 6<span class="sub-desc">1 ~ 36 (进阶)</span></button>
+                    <button type="button" class="btn-option" data-value="7">7 × 7<span class="sub-desc">1 ~ 49 (大师)</span></button>
+                </div>
+            </div>
+            <div class="section-group">
+                <label class="section-label"><span class="section-label-left"><span>⚡</span> 动态难度机制</span></label>
+                <div class="btn-group" id="groupDiff">
+                    <button type="button" class="btn-option active" data-value="normal">🌱 普通模式<span class="sub-desc">开始后静止不动</span></button>
+                    <button type="button" class="btn-option" data-value="hard">🔥 困难模式<span class="sub-desc">每次点击调换两个位置</span></button>
+                    <button type="button" class="btn-option" data-value="hell">⚡ 地狱模式<span class="sub-desc">每次点击全盘重组洗牌</span></button>
+                </div>
+            </div>
+            <div class="action-bar"><button type="button" class="btn-secondary" id="btnShowRank">🏆 排行榜</button><button type="button" class="btn-primary" id="btnStartGame"><span>🚀 开始专注训练</span></button></div>
+        </div>
+        <div class="page-card" id="screen-game">
+            <div class="game-header">
+                <div class="game-player-info"><button type="button" class="btn-secondary" id="btnBackHome" style="padding: 6px 14px; font-size: 13px;">← 返回</button><span class="tag-badge" id="hudPlayerName">学员</span><span class="tag-difficulty" id="hudDiffTag">5x5 · 普通</span></div>
+                <div class="hud-timer" id="hudTimer">00:00.00</div>
+            </div>
+            <div class="target-prompt-bar"><span class="hint-label">🎯 请寻找并点击数字：</span><span class="target-val" id="hudTargetVal">1</span></div>
+            <div class="grid-wrapper"><div class="schulte-grid size-5" id="schulteGrid"></div></div>
+        </div>
+    </div>
+    <div class="modal-overlay" id="modalResult">
+        <div class="modal-card">
+            <div class="result-badge-wrap"><div class="level-badge" id="resLevelBadge">SSS · 超凡大师</div><div class="result-time-text" id="resTimeText">00:18.45</div><div id="resDeltaMsg" class="result-delta-msg delta-first">🎉 本模式首战告捷！</div></div>
+            <div class="rank-list-title"><span>🏆 当前模式最新排行榜（最佳成绩）</span><span style="font-size: 12px; color: var(--text-muted);" id="resModeTitle">5x5 · 普通</span></div>
+            <div class="rank-container" id="resRankContainer"></div>
+            <div class="modal-btn-row"><button type="button" class="btn-secondary" id="btnResHome" style="flex:1;">返回主页</button><button type="button" class="btn-primary" id="btnResReplay" style="flex:1.5;">再来一局 🔄</button></div>
+        </div>
+    </div>
+    <div class="modal-overlay" id="modalLeaderboard">
+        <div class="modal-card">
+            <div class="header-title" style="margin-bottom: 16px;"><h2>🏆 荣耀排行榜</h2><p>每位学员仅记录历史最佳单次用时</p></div>
+            <div class="section-group">
+                <div class="btn-group" id="rankFilterSize" style="margin-bottom: 8px;"><button type="button" class="btn-option active" data-size="5">5 × 5</button><button type="button" class="btn-option" data-size="6">6 × 6</button><button type="button" class="btn-option" data-size="7">7 × 7</button></div>
+                <div class="btn-group" id="rankFilterDiff"><button type="button" class="btn-option active" data-diff="normal">普通</button><button type="button" class="btn-option" data-diff="hard">困难</button><button type="button" class="btn-option" data-diff="hell">地狱</button></div>
+            </div>
+            <div class="rank-container" id="boardRankContainer" style="min-height: 200px;"></div>
+            <div class="modal-btn-row"><button type="button" class="btn-secondary" id="btnClearData" style="color: var(--wrong); border-color: var(--wrong);">清空此榜</button><button type="button" class="btn-primary" id="btnCloseBoard">关闭</button></div>
+        </div>
+    </div>
+    <script>
+        const STORAGE_KEY_RANK = 'SCHULTE_FOCUS_MATH_RANKINGS_V4', STORAGE_KEY_STUDENTS = 'SCHULTE_FOCUS_STUDENTS_LIST_V1', STORAGE_KEY_LAST_STUDENT = 'SCHULTE_FOCUS_LAST_SELECTED_STUDENT';
+        const state = { playerName: "专注学员", gridSize: 5, difficulty: "normal", targetNum: 1, totalItems: 25, gridNumbers: [], startTime: 0, timerInterval: null, elapsedTime: 0, isPlaying: false };
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playTone(freq, type = 'sine', duration = 0.08, gainVal = 0.15) { try { if (audioCtx.state === 'suspended') audioCtx.resume(); const osc = audioCtx.createOscillator(), gain = audioCtx.createGain(); osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime); gain.gain.setValueAtTime(gainVal, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration); osc.connect(gain); gain.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + duration); } catch(e){} }
+        function soundSuccess() { playTone(587.33, 'sine', 0.08, 0.12); }
+        function soundWrong() { playTone(220, 'triangle', 0.15, 0.2); }
+        function soundFinish() { playTone(523.25, 'sine', 0.1, 0.15); setTimeout(() => playTone(659.25, 'sine', 0.1, 0.15), 100); setTimeout(() => playTone(783.99, 'sine', 0.2, 0.18), 200); }
+        function initDoodles() {
+            const container = document.getElementById('doodleBg');
+            const icons = [`<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>`, `<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>`, `<circle cx="12" cy="12" r="3"/>`];
+            for (let i = 0; i < 14; i++) {
+                const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+                svg.setAttribute("viewBox", "0 0 24 24"); const s = Math.floor(Math.random() * 24 + 28);
+                svg.setAttribute("width", s); svg.setAttribute("height", s); svg.classList.add("doodle"); svg.innerHTML = icons[i % icons.length];
+                svg.style.left = Math.random() * 95 + "vw"; svg.style.top = Math.random() * 95 + "vh"; svg.style.animationDelay = (Math.random() * 8) + "s"; container.appendChild(svg);
+            }
+        }
+        function getStudentList() { const raw = localStorage.getItem(STORAGE_KEY_STUDENTS); return raw ? JSON.parse(raw) : ["小明", "小红"]; }
+        function saveStudentList(list) { localStorage.setItem(STORAGE_KEY_STUDENTS, JSON.stringify(list)); }
+        function addStudent(name) { const list = getStudentList(); if (!list.includes(name)) { list.unshift(name); saveStudentList(list); } localStorage.setItem(STORAGE_KEY_LAST_STUDENT, name); }
+        function removeStudent(name) { saveStudentList(getStudentList().filter(n => n !== name)); localStorage.removeItem(STORAGE_KEY_LAST_STUDENT); renderStudentPicker(); }
+        function renderStudentPicker(selectedName = null) {
+            const list = getStudentList(), selectEl = document.getElementById('playerSelect'), newWrap = document.getElementById('newPlayerWrap'), delBtn = document.getElementById('btnDelStudent');
+            document.getElementById('studentCountTip').innerText = `已存 ${list.length} 位学员`; selectEl.innerHTML = '';
+            list.forEach(name => { const opt = document.createElement('option'); opt.value = name; opt.innerText = `👤 ${name}`; selectEl.appendChild(opt); });
+            const newOpt = document.createElement('option'); newOpt.value = '__NEW__'; newOpt.innerText = '➕ 新建学员账号...'; selectEl.appendChild(newOpt);
+            const last = selectedName || localStorage.getItem(STORAGE_KEY_LAST_STUDENT);
+            if (last && list.includes(last)) { selectEl.value = last; newWrap.style.display = 'none'; delBtn.style.display = 'block'; }
+            else if (list.length > 0) { selectEl.value = list[0]; newWrap.style.display = 'none'; delBtn.style.display = 'block'; }
+            else { selectEl.value = '__NEW__'; newWrap.style.display = 'block'; delBtn.style.display = 'none'; }
+        }
+        function selectOption(groupId, value) {
+            document.getElementById(groupId).querySelectorAll('.btn-option').forEach(btn => btn.classList.toggle('active', btn.dataset.value == value));
+            if (groupId === 'groupSize') state.gridSize = parseInt(value); else if (groupId === 'groupDiff') state.difficulty = value;
+        }
+        function getRankings(size, diff) { const data = JSON.parse(localStorage.getItem(STORAGE_KEY_RANK) || '{}'); return data[`math_${size}x${size}_${diff}`] || []; }
+        function saveRanking(size, diff, newRecord) {
+            const data = JSON.parse(localStorage.getItem(STORAGE_KEY_RANK) || '{}'), key = `math_${size}x${size}_${diff}`;
+            if (!data[key]) data[key] = [];
+            const idx = data[key].findIndex(r => r.name === newRecord.name); let prevRecord = null, isNewBest = false;
+            if (idx !== -1) { prevRecord = { ...data[key][idx] }; if (newRecord.time < prevRecord.time) { data[key][idx] = newRecord; isNewBest = true; } }
+            else { data[key].push(newRecord); isNewBest = true; }
+            data[key].sort((a, b) => a.time - b.time); data[key] = data[key].slice(0, 30); localStorage.setItem(STORAGE_KEY_RANK, JSON.stringify(data));
+            return { prevRecord, currentRank: data[key].findIndex(r => r.name === newRecord.name) + 1, isNewBest, all: data[key] };
+        }
+        function clearRanking(size, diff) { const data = JSON.parse(localStorage.getItem(STORAGE_KEY_RANK) || '{}'); delete data[`math_${size}x${size}_${diff}`]; localStorage.setItem(STORAGE_KEY_RANK, JSON.stringify(data)); }
+        function calculateLevel(seconds, size, diff) {
+            const norm = seconds / ((size === 5 ? 1 : size === 6 ? 1.65 : 2.4) * (diff === 'normal' ? 1 : diff === 'hard' ? 1.35 : 1.85));
+            if (norm <= 15) return { level: 'SSS · 神级专注' }; if (norm <= 22) return { level: 'SS · 超凡大师' }; if (norm <= 30) return { level: 'S · 专注先锋' };
+            if (norm <= 40) return { level: 'A · 敏锐优秀' }; if (norm <= 55) return { level: 'B · 良好发挥' }; return { level: 'C · 循序渐进' };
+        }
+        function formatTime(ms) { const s = ms / 1000; return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}.${String(Math.floor((ms % 1000) / 10)).padStart(2, '0')}`; }
+        function shuffleArray(arr) { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; } }
+        function initGame() {
+            const selectEl = document.getElementById('playerSelect'); let chosenName = selectEl.value;
+            if (chosenName === '__NEW__') { chosenName = document.getElementById('newPlayerName').value.trim(); if (!chosenName) { alert("请输入新学员的姓名！"); return; } addStudent(chosenName); renderStudentPicker(chosenName); }
+            else localStorage.setItem(STORAGE_KEY_LAST_STUDENT, chosenName);
+            state.playerName = chosenName; state.totalItems = state.gridSize * state.gridSize; state.targetNum = 1; state.elapsedTime = 0; state.isPlaying = true;
+            state.gridNumbers = Array.from({ length: state.totalItems }, (_, i) => i + 1); shuffleArray(state.gridNumbers);
+            document.getElementById('hudPlayerName').innerText = state.playerName;
+            document.getElementById('hudDiffTag').innerText = `${state.gridSize}x${state.gridSize} · ${{ normal: '普通', hard: '困难', hell: '地狱' }[state.difficulty]}`;
+            updateTargetPrompt(); renderGrid();
+            document.getElementById('screen-start').style.display = 'none'; document.getElementById('screen-game').style.display = 'block';
+            state.startTime = performance.now(); if (state.timerInterval) clearInterval(state.timerInterval);
+            state.timerInterval = setInterval(() => { state.elapsedTime = performance.now() - state.startTime; document.getElementById('hudTimer').innerText = formatTime(state.elapsedTime); }, 30);
+        }
+        function updateTargetPrompt() { document.getElementById('hudTargetVal').innerText = `${state.targetNum} (${state.targetNum}/${state.totalItems})`; }
+        function renderGrid() {
+            const gridEl = document.getElementById('schulteGrid'); gridEl.className = `schulte-grid size-${state.gridSize}`; gridEl.innerHTML = '';
+            state.gridNumbers.forEach((num, idx) => {
+                const cell = document.createElement('div'); cell.className = `grid-cell size-${state.gridSize}` + (num < state.targetNum ? ' disabled' : '');
+                cell.dataset.slot = idx; cell.dataset.val = num; cell.innerText = num; gridEl.appendChild(cell);
+            });
+        }
+        function onGridPointerDown(e) {
+            if (!state.isPlaying) return; const cell = e.target.closest('.grid-cell'); if (!cell || cell.classList.contains('disabled')) return;
+            if (parseInt(cell.dataset.val, 10) === state.targetNum) {
+                soundSuccess(); cell.classList.add('disabled'); state.targetNum++;
+                if (state.targetNum > state.totalItems) return finishGame();
+                updateTargetPrompt();
+                if (state.difficulty === 'hard') handleHardModeSwap(); else if (state.difficulty === 'hell') handleHellModeReshuffle();
+            } else { soundWrong(); cell.classList.remove('wrong-flash'); void cell.offsetWidth; cell.classList.add('wrong-flash'); setTimeout(() => cell.classList.remove('wrong-flash'), 1000); }
+        }
+        function handleHardModeSwap() {
+            const unclicked = []; state.gridNumbers.forEach((n, i) => { if (n >= state.targetNum) unclicked.push(i); });
+            if (unclicked.length < 2) return;
+            const i1 = Math.floor(Math.random() * unclicked.length); let i2 = Math.floor(Math.random() * unclicked.length); while (i2 === i1) i2 = Math.floor(Math.random() * unclicked.length);
+            const a = unclicked[i1], b = unclicked[i2]; [state.gridNumbers[a], state.gridNumbers[b]] = [state.gridNumbers[b], state.gridNumbers[a]];
+            const gridEl = document.getElementById('schulteGrid');
+            [a, b].forEach(s => { const c = gridEl.children[s]; c.innerText = state.gridNumbers[s]; c.dataset.val = state.gridNumbers[s]; c.classList.add('swap-flash'); setTimeout(() => c.classList.remove('swap-flash'), 400); });
+        }
+        function handleHellModeReshuffle() {
+            const nums = [], slots = []; state.gridNumbers.forEach((n, i) => { if (n >= state.targetNum) { slots.push(i); nums.push(n); } });
+            shuffleArray(nums); const gridEl = document.getElementById('schulteGrid');
+            slots.forEach((s, i) => { state.gridNumbers[s] = nums[i]; const c = gridEl.children[s]; c.innerText = nums[i]; c.dataset.val = nums[i]; c.classList.add('swap-flash'); setTimeout(() => c.classList.remove('swap-flash'), 400); });
+        }
+        function finishGame() {
+            state.isPlaying = false; clearInterval(state.timerInterval); soundFinish();
+            const sec = state.elapsedTime / 1000;
+            const { prevRecord, currentRank, isNewBest, all } = saveRanking(state.gridSize, state.difficulty, { id: 'REC_' + Date.now(), name: state.playerName, time: sec, date: new Date().toLocaleDateString() });
+            document.getElementById('resLevelBadge').innerText = calculateLevel(sec, state.gridSize, state.difficulty).level;
+            document.getElementById('resTimeText').innerText = formatTime(state.elapsedTime);
+            const deltaEl = document.getElementById('resDeltaMsg');
+            if (!prevRecord) { deltaEl.className = 'result-delta-msg delta-first'; deltaEl.innerText = `🎉 首战告捷！登上第 ${currentRank} 名`; }
+            else if (isNewBest) { deltaEl.className = 'result-delta-msg delta-better'; deltaEl.innerText = `🚀 刷新个人纪录！快了 ${(prevRecord.time - sec).toFixed(2)} 秒 (第 ${currentRank} 名)`; }
+            else { deltaEl.className = 'result-delta-msg delta-worse'; deltaEl.innerText = `⏳ 较个人最佳慢 ${(sec - prevRecord.time).toFixed(2)} 秒，保留原最佳 (${prevRecord.time.toFixed(2)}s)`; }
+            document.getElementById('resModeTitle').innerText = `${state.gridSize}x${state.gridSize} · ${{ normal: '普通', hard: '困难', hell: '地狱' }[state.difficulty]}`;
+            const container = document.getElementById('resRankContainer'); container.innerHTML = '';
+            all.slice(0, 6).forEach((item, index) => {
+                const isCur = item.name === state.playerName; const el = document.createElement('div');
+                el.className = `rank-item ${isCur ? 'is-current' : ''}`;
+                el.innerHTML = `<div style="display:flex;align-items:center;"><span class="rank-num ${index<3?'top-'+(index+1):''}">${index+1}</span><span class="rank-player">${item.name}${isCur?' (当前学员)':''}</span></div><span class="rank-time">${item.time.toFixed(2)}s</span>`;
+                container.appendChild(el);
+            });
+            document.getElementById('modalResult').classList.add('show');
+        }
+        function renderFullLeaderboard() {
+            const size = parseInt(document.querySelector('#rankFilterSize .btn-option.active').dataset.size);
+            const diff = document.querySelector('#rankFilterDiff .btn-option.active').dataset.diff;
+            const container = document.getElementById('boardRankContainer'); container.innerHTML = '';
+            const list = getRankings(size, diff);
+            if (!list.length) { container.innerHTML = `<div style="text-align:center;padding:40px;color:var(--text-light);font-size:14px;">暂无该模式记录！</div>`; return; }
+            list.forEach((item, i) => {
+                const el = document.createElement('div'); el.className = 'rank-item';
+                el.innerHTML = `<div style="display:flex;align-items:center;"><span class="rank-num ${i<3?'top-'+(i+1):''}">${i+1}</span><span class="rank-player">${item.name}</span></div><span class="rank-time">${item.time.toFixed(2)}s</span>`;
+                container.appendChild(el);
+            });
+        }
+        document.addEventListener('DOMContentLoaded', () => {
+            initDoodles(); renderStudentPicker();
+            const selectEl = document.getElementById('playerSelect'), newWrap = document.getElementById('newPlayerWrap'), delBtn = document.getElementById('btnDelStudent');
+            selectEl.addEventListener('change', () => {
+                if (selectEl.value === '__NEW__') { newWrap.style.display = 'block'; delBtn.style.display = 'none'; document.getElementById('newPlayerName').focus(); }
+                else { newWrap.style.display = 'none'; delBtn.style.display = 'block'; localStorage.setItem(STORAGE_KEY_LAST_STUDENT, selectEl.value); }
+            });
+            delBtn.addEventListener('click', () => { if (selectEl.value !== '__NEW__' && confirm(`移除学员“${selectEl.value}”？`)) removeStudent(selectEl.value); });
+            document.getElementById('schulteGrid').addEventListener('pointerdown', onGridPointerDown);
+            document.querySelectorAll('#groupSize .btn-option').forEach(b => b.addEventListener('click', () => selectOption('groupSize', b.dataset.value)));
+            document.querySelectorAll('#groupDiff .btn-option').forEach(b => b.addEventListener('click', () => selectOption('groupDiff', b.dataset.value)));
+            document.getElementById('btnStartGame').addEventListener('click', initGame);
+            document.getElementById('btnBackHome').addEventListener('click', () => { clearInterval(state.timerInterval); state.isPlaying = false; document.getElementById('screen-game').style.display = 'none'; document.getElementById('screen-start').style.display = 'block'; });
+            document.getElementById('btnResHome').addEventListener('click', () => { document.getElementById('modalResult').classList.remove('show'); document.getElementById('screen-game').style.display = 'none'; document.getElementById('screen-start').style.display = 'block'; });
+            document.getElementById('btnResReplay').addEventListener('click', () => { document.getElementById('modalResult').classList.remove('show'); initGame(); });
+            document.getElementById('btnShowRank').addEventListener('click', () => { renderFullLeaderboard(); document.getElementById('modalLeaderboard').classList.add('show'); });
+            document.getElementById('btnCloseBoard').addEventListener('click', () => document.getElementById('modalLeaderboard').classList.remove('show'));
+            document.querySelectorAll('#rankFilterSize .btn-option').forEach(b => b.addEventListener('click', () => { document.querySelectorAll('#rankFilterSize .btn-option').forEach(x => x.classList.remove('active')); b.classList.add('active'); renderFullLeaderboard(); }));
+            document.querySelectorAll('#rankFilterDiff .btn-option').forEach(b => b.addEventListener('click', () => { document.querySelectorAll('#rankFilterDiff .btn-option').forEach(x => x.classList.remove('active')); b.classList.add('active'); renderFullLeaderboard(); }));
+            document.getElementById('btnClearData').addEventListener('click', () => { const size = parseInt(document.querySelector('#rankFilterSize .btn-option.active').dataset.size), diff = document.querySelector('#rankFilterDiff .btn-option.active').dataset.diff; if (confirm(`清空 ${size}x${size} 排行榜？`)) { clearRanking(size, diff); renderFullLeaderboard(); } });
+        });
+    </script>
+</body>
+</html>

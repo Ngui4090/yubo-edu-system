@@ -1,0 +1,313 @@
+// 演示模式预置种子数据（已自动导入 Mutiara Rini 真实班级/学生/商店数据 + 17 款游戏工具）
+import { encodeStudentEmail, encodeStaffEmail, getTodayStr } from './config.js';
+import { MUTIARA_RINI_CLASSROOM_DB } from './mutiara-rini-data.js';
+
+export function inferGradeFromClassName(name = '') {
+  const upper = String(name).toUpperCase();
+  const mP = upper.match(/(?:^|[^A-Z])(?:P|Y|YEAR)\s*([1-6])(?:\b|$)/);
+  if (mP) return 'Y' + mP[1];
+  const mF = upper.match(/(?:^|[^A-Z])(?:F|FORM)\s*([1-3])(?:\b|$)/);
+  if (mF) return 'F' + mF[1];
+  return 'Y4';
+}
+
+export function buildImportedClassroomState(rawDb, baseUsers = {}, defaultPassword = '123456') {
+  const users = {};
+  Object.values(baseUsers).forEach(u => {
+    if (u && u.role !== 'student') {
+      users[u.uid] = { ...u };
+    }
+  });
+
+  const existingStuByUid = {};
+  Object.values(baseUsers).forEach(u => {
+    if (u && u.role === 'student') existingStuByUid[u.uid] = u;
+  });
+
+  const usedEmails = new Set(Object.values(users).map(u => u.email));
+  const rawClasses = Array.isArray(rawDb?.classesList) ? rawDb.classesList : [];
+
+  const classroomDatabase = {
+    currentClass: rawDb?.currentClass || (rawClasses[0]?.id || ''),
+    classesList: [],
+    customShopItems: Array.isArray(rawDb?.customShopItems)
+      ? JSON.parse(JSON.stringify(rawDb.customShopItems))
+      : []
+  };
+
+  let studentCount = 0;
+
+  rawClasses.forEach(cls => {
+    if (!cls || !cls.id) return;
+    const clsGrade = cls.grade || inferGradeFromClassName(cls.name);
+    classroomDatabase.classesList.push({ id: cls.id, name: cls.name, grade: clsGrade });
+
+    const srcArr = Array.isArray(rawDb[cls.id]) ? rawDb[cls.id] : [];
+    const normalizedArr = srcArr.map((st, idx) => {
+      const clone = JSON.parse(JSON.stringify(st || {}));
+      const cleanName = String(clone.name || `学生${idx + 1}`).trim();
+      const stuGrade = clone.grade || clsGrade;
+      const uid = clone.uid || `stu_${String(cls.id).replace(/[^a-zA-Z0-9]/g, '')}_${clone.id ?? idx}`;
+      const scoreNum = Number(clone.score);
+      const expNum = Number(clone.exp);
+      const codex = (clone.codex && typeof clone.codex === 'object') ? clone.codex : {};
+      const showcasePetId = clone.showcasePetId || clone.petTypeId || Object.keys(codex)[0] || null;
+      const ownedStages = (showcasePetId && Array.isArray(codex[showcasePetId]) && codex[showcasePetId].length)
+        ? codex[showcasePetId]
+        : [0];
+      const showcaseStage = typeof clone.showcaseStage === 'number'
+        ? clone.showcaseStage
+        : (typeof clone.displayStage === 'number' ? clone.displayStage : Math.max(...ownedStages));
+
+      const normalizedStu = {
+        ...clone,
+        id: clone.id ?? (Date.now() + idx),
+        uid,
+        name: cleanName,
+        grade: stuGrade,
+        score: Number.isFinite(scoreNum) ? scoreNum : 0,
+        exp: Number.isFinite(expNum) ? expNum : 0,
+        hp: typeof clone.hp === 'number' ? clone.hp : 100,
+        fullness: typeof clone.fullness === 'number' ? clone.fullness : 100,
+        petTypeId: clone.petTypeId || null,
+        showcasePetId,
+        showcaseStage,
+        inventory: {
+          bread: 0,
+          pizza: 0,
+          potion: 0,
+          biscuit: 0,
+          snackVoucher: 0,
+          gameCard: 0,
+          doubleBuff: 0,
+          ...(clone.inventory || {})
+        },
+        codex
+      };
+
+      let email = encodeStudentEmail(stuGrade, cleanName);
+      if (usedEmails.has(email)) {
+        email = encodeStudentEmail(stuGrade, `${cleanName}_${idx + 1}`);
+      }
+      usedEmails.add(email);
+
+      const prev = existingStuByUid[uid];
+      users[uid] = {
+        uid,
+        role: 'student',
+        name: cleanName,
+        grade: stuGrade,
+        classId: cls.id,
+        email,
+        password: prev?.password || defaultPassword,
+        lastLoginAt: prev?.lastLoginAt || 0
+      };
+
+      studentCount++;
+      return normalizedStu;
+    });
+
+    classroomDatabase[cls.id] = normalizedArr;
+  });
+
+  if (!classroomDatabase.classesList.some(c => c.id === classroomDatabase.currentClass)) {
+    classroomDatabase.currentClass = classroomDatabase.classesList[0]?.id || '';
+  }
+
+  return {
+    users,
+    classroomDatabase,
+    classCount: classroomDatabase.classesList.length,
+    studentCount,
+    shopItemCount: classroomDatabase.customShopItems.length
+  };
+}
+
+function makeDemoComicSvg(title, subtitle, bg1, bg2, emoji, pageNum) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1000" viewBox="0 0 800 1000">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${bg1}"/><stop offset="100%" stop-color="${bg2}"/></linearGradient></defs>
+    <rect width="800" height="1000" rx="32" fill="url(#g)"/>
+    <rect x="36" y="36" width="728" height="928" rx="24" fill="#FFFDF9" stroke="#5A3E2D" stroke-width="10"/>
+    <rect x="70" y="76" width="220" height="54" rx="27" fill="#F5B041" stroke="#5A3E2D" stroke-width="5"/>
+    <text x="180" y="112" text-anchor="middle" font-size="24" font-weight="900" fill="#3C281E">第 ${pageNum} 页 · 漫画笔记</text>
+    <text x="400" y="360" text-anchor="middle" font-size="160">${emoji}</text>
+    <rect x="80" y="470" width="640" height="160" rx="24" fill="#EBF5FB" stroke="#5A3E2D" stroke-width="6"/>
+    <text x="400" y="540" text-anchor="middle" font-size="40" font-weight="900" fill="#3C281E">${title}</text>
+    <text x="400" y="595" text-anchor="middle" font-size="26" font-weight="700" fill="#5D6D7E">${subtitle}</text>
+    <rect x="80" y="680" width="640" height="220" rx="24" fill="#FEF9E7" stroke="#5A3E2D" stroke-width="5" stroke-dasharray="14 10"/>
+    <text x="400" y="765" text-anchor="middle" font-size="28" font-weight="800" fill="#7D6608">💡 老师可以在后台直接批量上传</text>
+    <text x="400" y="820" text-anchor="middle" font-size="26" font-weight="700" fill="#7D6608">真实手绘漫画 / 课本笔记照片（自动压缩 WebP）</text>
+  </svg>`;
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+
+export function createInitialSeedData() {
+  const now = Date.now();
+  const today = getTodayStr();
+  const yesterday = getTodayStr(new Date(now - 86400000));
+
+  const baseStaffUsers = {
+    teacher_main: {
+      uid: 'teacher_main',
+      role: 'teacher',
+      username: 'teacher',
+      email: encodeStaffEmail('teacher'),
+      password: '',
+      name: '育博老师',
+      lastLoginAt: now - 300000
+    }
+  };
+
+  const imported = buildImportedClassroomState(MUTIARA_RINI_CLASSROOM_DB, baseStaffUsers, '123456');
+  const users = imported.users;
+  const classroomDatabase = imported.classroomDatabase;
+
+  const gamesAndTools = [
+    // 学生游戏（外链 + 本地 HTML）
+    { id: 'g_delta', title: 'Delta Scholar Ops', icon: '🚀', url: 'https://delta-scholar-ops.netlify.app', desc: '星际学者行动：跨学科闯关挑战，锻炼逻辑与反应。', grades: ['Y4', 'Y5', 'Y6', 'F1', 'F2'], subject: '科学', audience: 'student', enabled: true },
+    { id: 'g_shopkeeper', title: 'Shopkeeper Math 2026', icon: '🏪', url: 'https://shopkeeper-math-2026.web.app', desc: '小小店主数学挑战：在模拟开店中练习加减乘除与找零。', grades: ['Y2', 'Y3', 'Y4', 'Y5', 'Y6'], subject: '数学', audience: 'student', enabled: true },
+    { id: 'g_words', title: '马了个马（Excel 多题库版）', icon: '🐑', url: 'games/game_words.html', desc: '马来文与华文词汇配对消消乐，支持多题库切换与 Excel 极速导入。', grades: ['Y1', 'Y2', 'Y3'], subject: '马来文', audience: 'student', enabled: true },
+    { id: 'g_schulte', title: '舒尔特专注力训练大师', icon: '🎯', url: 'games/game_schulte.html', desc: '5×5 / 6×6 / 7×7 舒尔特方格，支持普通/困难/地狱动态洗牌挑战。', grades: ['Y1', 'Y2', 'Y3', 'Y4', 'Y5', 'Y6', 'F1', 'F2'], subject: '数学', audience: 'student', enabled: true },
+    { id: 'g_candy', title: '糖果泡泡大整理', icon: '🍬', url: 'games/game_candy_word.html', desc: 'Q弹果冻堆叠整理，回答单词解锁卡牌，通关后自动生成错词复盘。', grades: ['Y1', 'Y2', 'Y3', 'Y4'], subject: '英文', audience: 'both', enabled: true },
+    { id: 'g_gomoku', title: '生字五子棋', icon: '♟️', url: 'games/game_gomoku.html', desc: '经典五子棋结合英文单词朗读拼写，边下棋边记生词。', grades: ['Y1', 'Y2', 'Y3'], subject: '英文', audience: 'student', enabled: true },
+    { id: 'g_word_match', title: '英语单词消消乐', icon: '🔤', url: 'games/game_word_match.html', desc: '气泡消除英文单词与中文释义，支持双人对战与语音朗读。', grades: ['Y2', 'Y3', 'Y4'], subject: '英文', audience: 'student', enabled: true },
+    { id: 'g_polyphonic', title: '多音多义字大冒险', icon: '🐲', url: 'games/game_polyphonic.html', desc: '双词组喂食怪兽，精准掌握华文多音多义字读音。', grades: ['Y2', 'Y3', 'Y4'], subject: '华文', audience: 'student', enabled: true },
+    { id: 'g_police', title: '警察与小偷大追捕', icon: '👮', url: 'games/game_police_thief.html', desc: '棋盘骰子竞技，答对单词推进步数抓捕小偷。', grades: ['Y3', 'Y4', 'Y5'], subject: '英文', audience: 'student', enabled: true },
+    { id: 'g_witch', title: '女巫的毒药', icon: '🧪', url: 'games/game_witch_potion.html', desc: '魔法卡牌对决，设置暗黑陷阱与解毒朗读挑战。', grades: ['Y4', 'Y5', 'Y6'], subject: '英文', audience: 'student', enabled: true },
+    { id: 'g_word_search', title: '趣味找单词', icon: '🔍', url: 'games/game_word_search.html', desc: '矩阵字母划线查找目标单词，考验眼力与拼写熟练度。', grades: ['Y1', 'Y2', 'Y3', 'Y4'], subject: '英文', audience: 'student', enabled: true },
+    { id: 'g_char_match', title: '识字消消乐', icon: '🎈', url: 'games/game_character_match.html', desc: '汉字与拼音配对消除，按单元精准复习课堂生字。', grades: ['Y1', 'Y2', 'Y3'], subject: '华文', audience: 'student', enabled: true },
+
+    // 老师课堂工具（默认仅老师工具箱可见，后台随时可改为师生双端）
+    { id: 't_ufo', title: '星际飞船点名', icon: '🛸', url: 'tools/tool_ufo_picker.html', desc: 'UFO 光束捕获学生并悬浮展示，支持多班级存档。', grades: ['Y1', 'Y2', 'Y3', 'Y4', 'Y5', 'Y6', 'F1', 'F2'], subject: '课堂工具', audience: 'teacher', enabled: true },
+    { id: 't_blindbox', title: '黑金盲盒点名系统', icon: '👑', url: 'tools/tool_blindbox_picker.html', desc: '酷炫爆炸粒子盲盒抽签点名，支持多教师账号与一键重置。', grades: ['Y1', 'Y2', 'Y3', 'Y4', 'Y5', 'Y6', 'F1', 'F2'], subject: '课堂工具', audience: 'teacher', enabled: true },
+    { id: 't_spotlight', title: '小怪兽课堂探照灯', icon: '👾', url: 'tools/tool_spotlight_picker.html', desc: '全屏暗场探照灯随机扫描怪兽卡片锁定回答同学，空格一键触发。', grades: ['Y1', 'Y2', 'Y3', 'Y4', 'Y5', 'Y6', 'F1', 'F2'], subject: '课堂工具', audience: 'teacher', enabled: true },
+    { id: 't_goldminer', title: '黄金矿工动态抽答', icon: '⛏️', url: 'tools/tool_goldminer_picker.html', desc: '矿工出钩抓取移动的学生矿石，趣味十足的课堂互动抽答。', grades: ['Y1', 'Y2', 'Y3', 'Y4', 'Y5', 'Y6', 'F1', 'F2'], subject: '课堂工具', audience: 'teacher', enabled: true },
+    { id: 't_bomb', title: '终极数字炸弹 1-50', icon: '💣', url: 'tools/tool_number_bomb.html', desc: '1-50 范围收缩猜数字炸弹，热场破冰与惩罚互动神器。', grades: ['Y1', 'Y2', 'Y3', 'Y4', 'Y5', 'Y6', 'F1', 'F2'], subject: '课堂工具', audience: 'teacher', enabled: true }
+  ];
+
+  const materials = [
+    {
+      id: 'mat_demo_1',
+      title: '【漫画】四年级科学 · 光的反射与折射冒险',
+      grade: 'Y4',
+      subject: '科学',
+      mode: 'comic',
+      coverUrl: makeDemoComicSvg('光的反射与折射', '为什么镜子能照出你的样子？', '#AED6F1', '#D6EAF8', '🔦', 1),
+      pages: [
+        { url: makeDemoComicSvg('光的直线传播', '光在同一种均匀介质里沿直线前进！', '#AED6F1', '#D6EAF8', '🔦', 1), caption: '第 1 话：光束出发！' },
+        { url: makeDemoComicSvg('镜面反射小实验', '入射角 = 反射角，潜望镜就是这样工作的！', '#A9DFBF', '#D4EFDF', '🪞', 2), caption: '第 2 话：潜望镜原理' },
+        { url: makeDemoComicSvg('光的折射奇观', '筷子放进水杯里看起来弯了，因为光速变慢啦！', '#F9E79F', '#FCF3CF', '🥤', 3), caption: '第 3 话：水杯里的魔术' }
+      ],
+      richContent: '',
+      authorName: '林老师',
+      createdAt: now - 86400000,
+      published: true
+    },
+    {
+      id: 'mat_demo_2',
+      title: '【笔记】四年级数学 · 分数加减法速记口诀',
+      grade: 'Y4',
+      subject: '数学',
+      mode: 'note',
+      coverUrl: '',
+      pages: [],
+      richContent: `<h3>📌 核心口诀：分母相同直接算，分母不同先通分！</h3>
+<p>在做分数加减法时，只要记住下面 <b>3 个黄金步骤</b>，再也不容易粗心扣分：</p>
+<ul>
+  <li><b>第一步：看分母</b> —— 分母相同直接把分子相加或相减，分母保持不变。</li>
+  <li><b>第二步：找最小公倍数通分</b> —— 例如 <code>1/2 + 1/3</code>，先把分母统一变成 <code>6</code>，即 <code>3/6 + 2/6 = 5/6</code>。</li>
+  <li><b>第三步：约成最简分数</b> —— 算出答案后，检查分子和分母能不能同时除以 2、3 或 5。</li>
+</ul>
+<div style="background:#FEF9E7;border:2px solid #F5B041;border-radius:12px;padding:12px 16px;margin-top:12px;">
+  <b>⭐ 随堂小测：</b> 算一算 <code>3/4 - 1/8</code> 等于多少？（答案：<code>5/8</code>）
+</div>`,
+      authorName: '林老师',
+      createdAt: now - 43200000,
+      published: true
+    },
+    {
+      id: 'mat_demo_3',
+      title: '【漫画】二年级马来文 · Kata Kerja 动词小剧场',
+      grade: 'Y2',
+      subject: '马来文',
+      mode: 'comic',
+      coverUrl: makeDemoComicSvg('Kata Kerja 常见动词', 'makan / minum / lari / baca', '#FADBD8', '#FDEDEC', '🏃', 1),
+      pages: [
+        { url: makeDemoComicSvg('makan = 吃 / minum = 喝', 'Ali makan nasi dan minum air.', '#FADBD8', '#FDEDEC', '🍚', 1), caption: '高频动词 1' },
+        { url: makeDemoComicSvg('membaca = 阅读', 'Siti membaca buku di perpustakaan.', '#D7BDE2', '#EBDEF0', '📚', 2), caption: '高频动词 2' }
+      ],
+      richContent: '',
+      authorName: '林老师',
+      createdAt: now - 36000000,
+      published: true
+    }
+  ];
+
+  const gameStats = {
+    stu_y4_1: {
+      lastLoginAt: now - 600000,
+      dailyActiveDates: { [today]: true, [yesterday]: true },
+      readMaterialIds: { mat_demo_1: now - 500000 },
+      games: {
+        g_delta: { plays: 4, totalSeconds: 745, lastPlayedAt: now - 1200000 },
+        g_schulte: { plays: 3, totalSeconds: 320, lastPlayedAt: now - 3600000 }
+      }
+    },
+    stu_y4_2: {
+      lastLoginAt: now - 86400000,
+      dailyActiveDates: { [yesterday]: true },
+      readMaterialIds: { mat_demo_1: now - 85000000, mat_demo_2: now - 84000000 },
+      games: {
+        g_shopkeeper: { plays: 6, totalSeconds: 1120, lastPlayedAt: now - 86000000 }
+      }
+    },
+    stu_y2_1: {
+      lastLoginAt: now - 7200000,
+      dailyActiveDates: { [today]: true },
+      readMaterialIds: {},
+      games: {
+        g_words: { plays: 5, totalSeconds: 610, lastPlayedAt: now - 7000000 }
+      }
+    }
+  };
+
+  const platformRules = {
+    title: '📜 平台积分与课堂使用规则',
+    updatedAt: now,
+    sections: [
+      {
+        type: 'plus',
+        heading: '👍 加分明细',
+        items: [
+          '听写每题 +10 分，全对额外奖励 +100 分',
+          '默写挑战完成固定基础积分 +100 分',
+          '主动举手并正确回答问题 +10 分',
+          '课堂表现专心且保持安静 +20 分',
+          '课堂练习：第一次尝试全对每题 +10 分，第二次 +5 分'
+        ]
+      },
+      {
+        type: 'minus',
+        heading: '👎 扣分明细',
+        items: [
+          '默写错字、写错或未写，每处 -10 分',
+          '听写任务无故没有朗读 -20 分',
+          '上课分心、态度不认真 -10 分',
+          '课堂喧哗吵闹或与旁人打闹 -20 分',
+          '言语不文明 -50 分；严重打架 -100 分'
+        ]
+      },
+      {
+        type: 'notice',
+        heading: '📌 平台使用守则',
+        items: [
+          '请使用老师分发的「姓名 + 年级 + 密码」登录，不要把密码告诉其他同学。',
+          '所有积分由老师根据课堂表现及原有养成系统统一发放，游戏游玩仅用于巩固复习。',
+          '复习库已自动锁定你所在年级的 5 科漫画与笔记，欢迎课后多翻阅复习！'
+        ]
+      }
+    ]
+  };
+
+  return { users, classroomDatabase, gamesAndTools, materials, gameStats, platformRules };
+}

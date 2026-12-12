@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>英语单词学习游戏 - 警察与小偷</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d);
+            min-height: 100vh;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+        }
+        
+        .game-container {
+            width: 100%;
+            max-width: 1400px;
+            background: rgba(0, 0, 30, 0.85);
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            padding: 25px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+        
+        .left-panel {
+            flex: 1;
+            min-width: 500px;
+        }
+        
+        .right-panel {
+            width: 400px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        
+        .game-header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        
+        .game-title {
+            font-size: 2.5rem;
+            margin: 0;
+            color: #FFD700;
+            text-shadow: 0 0 10px rgba(255, 215, 0, 0.7);
+            letter-spacing: 1px;
+        }
+        
+        .game-subtitle {
+            font-size: 1.2rem;
+            color: #7FFFD4;
+            margin-top: 5px;
+        }
+        
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 8px;
+            margin: 0 auto;
+            background: rgba(25, 25, 112, 0.4);
+            padding: 20px;
+            border-radius: 15px;
+        }
+        
+        .cell {
+            aspect-ratio: 1;
+            background: rgba(70, 130, 180, 0.3);
+            border-radius: 8px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 1.2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+            border: 2px solid #4682B4;
+            padding: 5px;
+        }
+        
+        .cell:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            background: rgba(70, 130, 180, 0.5);
+        }
+        
+        .cell.highlight {
+            background: rgba(50, 205, 50, 0.5);
+            border: 2px solid #32CD32;
+            box-shadow: 0 0 15px rgba(50, 205, 50, 0.7);
+        }
+        
+        .cell.police {
+            background: rgba(30, 144, 255, 0.6);
+            border: 2px solid #00BFFF;
+            box-shadow: 0 0 15px rgba(30, 144, 255, 0.7);
+        }
+        
+        .cell.thief {
+            background: rgba(220, 20, 60, 0.6);
+            border: 2px solid #FF4500;
+            box-shadow: 0 0 15px rgba(220, 20, 60, 0.7);
+        }
+        
+        .cell.both {
+            background: linear-gradient(135deg, rgba(30, 144, 255, 0.7), rgba(220, 20, 60, 0.7));
+            border: 2px solid #FFD700;
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.8);
+        }
+        
+        .game-stats {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            background: rgba(0, 30, 60, 0.7);
+            padding: 15px;
+            border-radius: 15px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+        }
+        
+        .team-stats {
+            padding: 15px;
+            border-radius: 10px;
+        }
+        
+        .police-stats {
+            background: rgba(30, 144, 255, 0.3);
+            border: 2px solid #1E90FF;
+        }
+        
+        .thief-stats {
+            background: rgba(220, 20, 60, 0.3);
+            border: 2px solid #DC143C;
+        }
+        
+        .team-name {
+            font-size: 1.4rem;
+            margin: 0 0 10px 0;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .team-name::before {
+            content: "";
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+        }
+        
+        .police-stats .team-name::before {
+            background: #1E90FF;
+        }
+        
+        .thief-stats .team-name::before {
+            background: #DC143C;
+        }
+        
+        .current-player {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 15px;
+            border-radius: 15px;
+            text-align: center;
+            font-size: 1.3rem;
+            font-weight: bold;
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.5);
+            border: 2px solid #FFD700;
+        }
+        
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        .dice-container {
+            background: rgba(25, 25, 112, 0.5);
+            padding: 20px;
+            border-radius: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        .dice {
+            width: 80px;
+            height: 80px;
+            background: white;
+            border-radius: 15px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: #1a2a6c;
+            margin: 15px 0;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+        
+        button {
+            background: linear-gradient(to bottom, #FF8C00, #FF4500);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            font-size: 1.1rem;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+            background: linear-gradient(to bottom, #FF9E40, #FF6347);
+        }
+        
+        button:active {
+            transform: translateY(1px);
+        }
+        
+        button:disabled {
+            background: #555;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        
+        .answer-panel {
+            background: rgba(0, 40, 80, 0.8);
+            padding: 20px;
+            border-radius: 15px;
+            text-align: center;
+            border: 2px solid #5F9EA0;
+        }
+        
+        .word-display {
+            font-size: 1.8rem;
+            margin: 15px 0;
+            color: #FFD700;
+            min-height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .meaning-display {
+            font-size: 1.2rem;
+            margin-bottom: 20px;
+            color: #7FFFD4;
+            min-height: 30px;
+        }
+        
+        .answer-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+        }
+        
+        .correct-btn {
+            background: linear-gradient(to bottom, #32CD32, #228B22);
+        }
+        
+        .incorrect-btn {
+            background: linear-gradient(to bottom, #FF4500, #B22222);
+        }
+        
+        .instructions {
+            background: rgba(0, 0, 0, 0.4);
+            padding: 15px;
+            border-radius: 15px;
+            font-size: 0.95rem;
+            line-height: 1.5;
+            border: 1px solid #4682B4;
+        }
+        
+        .instructions h3 {
+            color: #FFD700;
+            margin-top: 0;
+            margin-bottom: 10px;
+        }
+        
+        .instructions ul {
+            padding-left: 20px;
+        }
+        
+        .instructions li {
+            margin-bottom: 8px;
+        }
+        
+        .turn-indicator {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(255, 215, 0, 0.2);
+            border: 2px solid #FFD700;
+            border-radius: 10px;
+            padding: 8px 15px;
+            font-weight: bold;
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.5);
+        }
+        
+        .result-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s;
+        }
+        
+        .result-modal.active {
+            opacity: 1;
+            pointer-events: all;
+        }
+        
+        .modal-content {
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f);
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            max-width: 80%;
+            box-shadow: 0 0 40px rgba(255, 215, 0, 0.7);
+            border: 3px solid #FFD700;
+        }
+        
+        .modal-content h2 {
+            font-size: 3rem;
+            margin: 0 0 20px;
+            color: #FFD700;
+        }
+        
+        .modal-content p {
+            font-size: 1.5rem;
+            margin-bottom: 30px;
+        }
+        
+        .word-bank {
+            background: rgba(0, 30, 60, 0.7);
+            padding: 15px;
+            border-radius: 15px;
+            margin-top: 20px;
+        }
+        
+        .word-bank h3 {
+            color: #FFD700;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .word-bank h3::before {
+            content: "📚";
+            font-size: 1.5rem;
+        }
+        
+        .word-input {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        
+        .word-input textarea {
+            padding: 10px;
+            border-radius: 5px;
+            border: 1px solid #4682B4;
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            height: 80px;
+            resize: vertical;
+        }
+        
+        .word-input textarea::placeholder {
+            color: #aaa;
+        }
+        
+        #add-word {
+            background: linear-gradient(to bottom, #4CAF50, #45a049);
+        }
+        
+        .saved-words {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 10px;
+            border-radius: 10px;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+        
+        .saved-words h4 {
+            color: #7FFFD4;
+            margin-bottom: 8px;
+        }
+        
+        .word-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+            gap: 8px;
+            font-size: 0.9rem;
+        }
+        
+        .word-item {
+            background: rgba(70, 130, 180, 0.3);
+            padding: 5px;
+            border-radius: 5px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        .word-item .word {
+            font-weight: bold;
+            color: #FFD700;
+        }
+        
+        .word-item .meaning {
+            font-size: 0.8rem;
+            color: #7FFFD4;
+        }
+        
+        .bulk-add-info {
+            font-size: 0.9rem;
+            color: #FFD700;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 8px;
+            border-radius: 5px;
+            margin-top: 5px;
+        }
+        
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 25px;
+            background: rgba(50, 205, 50, 0.9);
+            color: white;
+            border-radius: 8px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            transform: translateX(120%);
+            transition: transform 0.3s ease;
+            z-index: 1001;
+            font-weight: bold;
+        }
+        
+        .notification.show {
+            transform: translateX(0);
+        }
+        
+        @media (max-width: 900px) {
+            .game-container {
+                flex-direction: column;
+            }
+            
+            .left-panel, .right-panel {
+                width: 100%;
+            }
+            
+            .right-panel {
+                max-width: 100%;
+            }
+            
+            .game-board {
+                max-width: 100%;
+            }
+        }
+        
+        @media (max-width: 600px) {
+            .game-board {
+                gap: 5px;
+                padding: 10px;
+            }
+            
+            .cell {
+                font-size: 0.8rem;
+                padding: 2px;
+            }
+            
+            .word-display {
+                font-size: 1.4rem;
+            }
+            
+            .meaning-display {
+                font-size: 1rem;
+            }
+            
+            .answer-buttons {
+                gap: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="left-panel">
+            <div class="game-header">
+                <h1 class="game-title">英语单词学习游戏</h1>
+                <p class="game-subtitle">警察与小偷 - 单词大追捕</p>
+            </div>
+            
+            <div class="game-board" id="game-board">
+                <!-- 7x7网格将通过JavaScript生成 -->
+            </div>
+        </div>
+        
+        <div class="right-panel">
+            <div class="game-stats">
+                <div class="team-stats police-stats">
+                    <h3 class="team-name">警察队伍</h3>
+                    <div class="position">位置: (0, 0)</div>
+                    <div class="turns">剩余回合: <span id="police-turns">10</span></div>
+                    <div class="score">得分: <span id="police-score">0</span></div>
+                </div>
+                
+                <div class="team-stats thief-stats">
+                    <h3 class="team-name">小偷队伍</h3>
+                    <div class="position">位置: (6, 6)</div>
+                    <div class="turns">剩余回合: <span id="thief-turns">10</span></div>
+                    <div class="score">得分: <span id="thief-score">0</span></div>
+                </div>
+            </div>
+            
+            <div class="current-player">
+                <span id="current-team">警察</span> 的回合
+            </div>
+            
+            <div class="controls">
+                <div class="dice-container">
+                    <h3>掷骰子</h3>
+                    <div class="dice" id="dice">?</div>
+                    <button id="roll-dice">掷骰子</button>
+                </div>
+                
+                <div class="dice-container">
+                    <h3>游戏控制</h3>
+                    <button id="reset-game">重新开始</button>
+                    <button id="clear-words" style="margin-top:10px; background: linear-gradient(to bottom, #9C27B0, #7B1FA2);">清空生字库</button>
+                </div>
+            </div>
+            
+            <div class="answer-panel">
+                <h3>单词挑战</h3>
+                <div class="word-display" id="current-word">等待掷骰子...</div>
+                <div class="meaning-display" id="current-meaning">单词意思将在这里显示</div>
+                <div class="answer-buttons">
+                    <button class="correct-btn" id="correct-btn" disabled>回答正确</button>
+                    <button class="incorrect-btn" id="incorrect-btn" disabled>回答错误</button>
+                </div>
+            </div>
+            
+            <div class="instructions">
+                <h3>游戏规则:</h3>
+                <ul>
+                    <li>👮 警察从左上角(0,0)出发，🧛 小偷从右下角(6,6)出发</li>
+                    <li>轮流掷骰子，按点数前进相应的步数</li>
+                    <li>回答正确后，点击相邻格子移动（绿色高亮）</li>
+                    <li>回答错误停留在原地</li>
+                    <li>警察和小偷走到同一格子，警察获胜</li>
+                    <li>10轮后小偷未被抓到，小偷获胜</li>
+                    <li>每次答对单词获得1分</li>
+                </ul>
+            </div>
+            
+            <div class="word-bank">
+                <h3>生字库管理</h3>
+                <div class="word-input">
+                    <textarea id="new-word" placeholder="输入多个单词（每行一个，或用逗号分隔）"></textarea>
+                    <button id="add-word">添加单词到生字库</button>
+                    <div class="bulk-add-info">
+                        提示：可一次输入多个单词，每行一个或用逗号分隔
+                    </div>
+                </div>
+                <div class="saved-words">
+                    <h4>已保存单词: <span id="word-count">0</span> 个</h4>
+                    <div class="word-list" id="word-list">
+                        <!-- 已保存单词列表 -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="result-modal" id="result-modal">
+        <div class="modal-content">
+            <h2 id="result-title">游戏结束!</h2>
+            <p id="result-message"></p>
+            <button id="play-again">再玩一次</button>
+        </div>
+    </div>
+
+    <div class="notification" id="notification">成功添加了5个单词！</div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // 游戏配置
+            const BOARD_SIZE = 7;
+            const MAX_TURNS = 10; // 回合数增加到10
+            
+            // 系统词库 - 单词到意思的映射
+            const SYSTEM_WORD_BANK = {
+                "Apple": "苹果",
+                "Book": "书",
+                "Cat": "猫",
+                "Dog": "狗",
+                "Elephant": "大象",
+                "Flower": "花",
+                "Garden": "花园",
+                "House": "房子",
+                "Ice": "冰",
+                "Jacket": "夹克",
+                "King": "国王",
+                "Lemon": "柠檬",
+                "Mountain": "山",
+                "Night": "夜晚",
+                "Ocean": "海洋",
+                "Pencil": "铅笔",
+                "Queen": "女王",
+                "River": "河流",
+                "Sun": "太阳",
+                "Tree": "树",
+                "Umbrella": "雨伞",
+                "Violin": "小提琴",
+                "Water": "水",
+                "Xylophone": "木琴",
+                "Yellow": "黄色",
+                "Zebra": "斑马",
+                "Air": "空气",
+                "Ball": "球",
+                "Cloud": "云",
+                "Desk": "书桌",
+                "Ear": "耳朵",
+                "Fish": "鱼",
+                "Glass": "玻璃",
+                "Hat": "帽子",
+                "Island": "岛屿",
+                "Juice": "果汁",
+                "Kite": "风筝",
+                "Light": "光",
+                "Moon": "月亮",
+                "Nose": "鼻子",
+                "Orange": "橙子",
+                "Pen": "钢笔",
+                "Quiet": "安静",
+                "Rain": "雨",
+                "Star": "星星",
+                "Time": "时间",
+                "Uniform": "制服",
+                "Voice": "声音",
+                "Window": "窗户"
+            };
+            
+            // 游戏状态
+            let gameState = {
+                currentTeam: 'police', // 'police' 或 'thief'
+                policePosition: { row: 0, col: 0 },
+                thiefPosition: { row: 6, col: 6 },
+                policeTurns: MAX_TURNS,
+                thiefTurns: MAX_TURNS,
+                policeScore: 0,
+                thiefScore: 0,
+                currentTurn: 1,
+                diceValue: 0,
+                remainingSteps: 0,
+                currentWord: null,
+                gameOver: false,
+                canMove: false,
+                highlightedCells: []
+            };
+            
+            // 默认单词库 (7x7)
+            const defaultWords = [
+                [
+                    { word: "Apple", meaning: "苹果" },
+                    { word: "Book", meaning: "书" },
+                    { word: "Cat", meaning: "猫" },
+                    { word: "Dog", meaning: "狗" },
+                    { word: "Elephant", meaning: "大象" },
+                    { word: "Flower", meaning: "花" },
+                    { word: "Garden", meaning: "花园" }
+                ],
+                [
+                    { word: "House", meaning: "房子" },
+                    { word: "Ice", meaning: "冰" },
+                    { word: "Jacket", meaning: "夹克" },
+                    { word: "King", meaning: "国王" },
+                    { word: "Lemon", meaning: "柠檬" },
+                    { word: "Mountain", meaning: "山" },
+                    { word: "Night", meaning: "夜晚" }
+                ],
+                [
+                    { word: "Ocean", meaning: "海洋" },
+                    { word: "Pencil", meaning: "铅笔" },
+                    { word: "Queen", meaning: "女王" },
+                    { word: "River", meaning: "河流" },
+                    { word: "Sun", meaning: "太阳" },
+                    { word: "Tree", meaning: "树" },
+                    { word: "Umbrella", meaning: "雨伞" }
+                ],
+                [
+                    { word: "Violin", meaning: "小提琴" },
+                    { word: "Water", meaning: "水" },
+                    { word: "Xylophone", meaning: "木琴" },
+                    { word: "Yellow", meaning: "黄色" },
+                    { word: "Zebra", meaning: "斑马" },
+                    { word: "Air", meaning: "空气" },
+                    { word: "Ball", meaning: "球" }
+                ],
+                [
+                    { word: "Cloud", meaning: "云" },
+                    { word: "Desk", meaning: "书桌" },
+                    { word: "Ear", meaning: "耳朵" },
+                    { word: "Fish", meaning: "鱼" },
+                    { word: "Glass", meaning: "玻璃" },
+                    { word: "Hat", meaning: "帽子" },
+                    { word: "Island", meaning: "岛屿" }
+                ],
+                [
+                    { word: "Juice", meaning: "果汁" },
+                    { word: "Kite", meaning: "风筝" },
+                    { word: "Light", meaning: "光" },
+                    { word: "Moon", meaning: "月亮" },
+                    { word: "Nose", meaning: "鼻子" },
+                    { word: "Orange", meaning: "橙子" },
+                    { word: "Pen", meaning: "钢笔" }
+                ],
+                [
+                    { word: "Quiet", meaning: "安静" },
+                    { word: "Rain", meaning: "雨" },
+                    { word: "Star", meaning: "星星" },
+                    { word: "Time", meaning: "时间" },
+                    { word: "Uniform", meaning: "制服" },
+                    { word: "Voice", meaning: "声音" },
+                    { word: "Window", meaning: "窗户" }
+                ]
+            ];
+            
+            // 单词库
+            let words = JSON.parse(JSON.stringify(defaultWords));
+            
+            // 生字库管理
+            const wordBankKey = 'english-word-bank';
+            
+            // 初始化生字库
+            function initWordBank() {
+                const savedWords = localStorage.getItem(wordBankKey);
+                if (savedWords) {
+                    return JSON.parse(savedWords);
+                }
+                return [];
+            }
+            
+            // 保存生字库到localStorage
+            function saveWordBank(wordBank) {
+                localStorage.setItem(wordBankKey, JSON.stringify(wordBank));
+            }
+            
+            // 使用生字库填充游戏板
+            function populateBoardWithWordBank() {
+                // 获取生字库
+                let wordBank = initWordBank();
+                
+                // 如果生字库为空，使用默认单词库
+                if (wordBank.length === 0) {
+                    words = JSON.parse(JSON.stringify(defaultWords));
+                    return;
+                }
+                
+                // 确保生字库中的单词有对应的意思
+                wordBank = wordBank.map(word => {
+                    // 如果单词在系统词库中，使用系统词库的意思
+                    if (SYSTEM_WORD_BANK[word]) {
+                        return { word, meaning: SYSTEM_WORD_BANK[word] };
+                    }
+                    // 否则使用默认意思
+                    return { word, meaning: "未知单词" };
+                });
+                
+                // 创建新的单词数组
+                const newWords = [];
+                
+                // 使用生字库填充游戏板
+                for (let row = 0; row < BOARD_SIZE; row++) {
+                    const rowWords = [];
+                    for (let col = 0; col < BOARD_SIZE; col++) {
+                        const index = (row * BOARD_SIZE + col) % wordBank.length;
+                        rowWords.push(wordBank[index]);
+                    }
+                    newWords.push(rowWords);
+                }
+                
+                words = newWords;
+            }
+            
+            // DOM 元素
+            const gameBoard = document.getElementById('game-board');
+            const diceElement = document.getElementById('dice');
+            const rollDiceBtn = document.getElementById('roll-dice');
+            const policeTurnsElement = document.getElementById('police-turns');
+            const thiefTurnsElement = document.getElementById('thief-turns');
+            const policeScoreElement = document.getElementById('police-score');
+            const thiefScoreElement = document.getElementById('thief-score');
+            const currentTeamElement = document.getElementById('current-team');
+            const currentWordElement = document.getElementById('current-word');
+            const currentMeaningElement = document.getElementById('current-meaning');
+            const correctBtn = document.getElementById('correct-btn');
+            const incorrectBtn = document.getElementById('incorrect-btn');
+            const resetBtn = document.getElementById('reset-game');
+            const resultModal = document.getElementById('result-modal');
+            const resultTitle = document.getElementById('result-title');
+            const resultMessage = document.getElementById('result-message');
+            const playAgainBtn = document.getElementById('play-again');
+            const newWordInput = document.getElementById('new-word');
+            const addWordBtn = document.getElementById('add-word');
+            const wordCountElement = document.getElementById('word-count');
+            const wordListElement = document.getElementById('word-list');
+            const clearWordsBtn = document.getElementById('clear-words');
+            const notification = document.getElementById('notification');
+            
+            // 显示通知
+            function showNotification(message) {
+                notification.textContent = message;
+                notification.classList.add('show');
+                
+                setTimeout(() => {
+                    notification.classList.remove('show');
+                }, 3000);
+            }
+            
+            // 初始化游戏
+            function initGame() {
+                // 使用生字库填充游戏板
+                populateBoardWithWordBank();
+                
+                gameState = {
+                    currentTeam: 'police',
+                    policePosition: { row: 0, col: 0 },
+                    thiefPosition: { row: 6, col: 6 },
+                    policeTurns: MAX_TURNS,
+                    thiefTurns: MAX_TURNS,
+                    policeScore: 0,
+                    thiefScore: 0,
+                    currentTurn: 1,
+                    diceValue: 0,
+                    remainingSteps: 0,
+                    currentWord: null,
+                    gameOver: false,
+                    canMove: false,
+                    highlightedCells: []
+                };
+                
+                // 创建游戏板
+                createBoard();
+                
+                // 更新UI
+                updateUI();
+                updateWordBankDisplay();
+                
+                // 隐藏结果模态框
+                resultModal.classList.remove('active');
+                
+                // 启用掷骰子按钮
+                rollDiceBtn.disabled = false;
+                correctBtn.disabled = true;
+                incorrectBtn.disabled = true;
+                
+                currentWordElement.textContent = "等待掷骰子...";
+                currentMeaningElement.textContent = "单词意思将在这里显示";
+            }
+            
+            // 更新生字库显示
+            function updateWordBankDisplay() {
+                const wordBank = initWordBank();
+                wordCountElement.textContent = wordBank.length;
+                
+                // 清空单词列表
+                wordListElement.innerHTML = '';
+                
+                // 添加单词项
+                wordBank.forEach(word => {
+                    const wordItem = document.createElement('div');
+                    wordItem.className = 'word-item';
+                    wordItem.innerHTML = `
+                        <div class="word">${word}</div>
+                    `;
+                    wordListElement.appendChild(wordItem);
+                });
+            }
+            
+            // 创建游戏板
+            function createBoard() {
+                gameBoard.innerHTML = '';
+                
+                for (let row = 0; row < BOARD_SIZE; row++) {
+                    for (let col = 0; col < BOARD_SIZE; col++) {
+                        const cell = document.createElement('div');
+                        cell.className = 'cell';
+                        cell.dataset.row = row;
+                        cell.dataset.col = col;
+                        
+                        const word = words[row][col];
+                        cell.innerHTML = `<div class="word">${word.word}</div>`;
+                        
+                        cell.addEventListener('click', () => handleCellClick(row, col));
+                        
+                        gameBoard.appendChild(cell);
+                    }
+                }
+                
+                // 更新位置
+                updatePositions();
+            }
+            
+            // 处理格子点击
+            function handleCellClick(row, col) {
+                if (!gameState.canMove || gameState.gameOver) return;
+                
+                // 检查是否是可移动的格子
+                const isHighlighted = gameState.highlightedCells.some(cell => 
+                    cell.row === row && cell.col === col
+                );
+                
+                if (isHighlighted) {
+                    // 移动角色
+                    if (gameState.currentTeam === 'police') {
+                        gameState.policePosition = { row, col };
+                    } else {
+                        gameState.thiefPosition = { row, col };
+                    }
+                    
+                    // 减少剩余步数
+                    gameState.remainingSteps--;
+                    
+                    // 清除高亮
+                    clearHighlights();
+                    gameState.highlightedCells = [];
+                    
+                    // 更新UI
+                    updateUI();
+                    
+                    // 检查是否还有剩余步数
+                    if (gameState.remainingSteps > 0) {
+                        // 显示下一个单词
+                        showCurrentWord();
+                        gameState.canMove = false;
+                        correctBtn.disabled = false;
+                        incorrectBtn.disabled = false;
+                    } else {
+                        // 结束移动
+                        endMovement();
+                    }
+                }
+            }
+            
+            // 高亮可移动的格子
+            function highlightMovableCells() {
+                clearHighlights();
+                
+                const currentPos = gameState.currentTeam === 'police' ? 
+                    gameState.policePosition : gameState.thiefPosition;
+                
+                // 获取相邻格子
+                const neighbors = [
+                    { row: currentPos.row - 1, col: currentPos.col }, // 上
+                    { row: currentPos.row + 1, col: currentPos.col }, // 下
+                    { row: currentPos.row, col: currentPos.col - 1 }, // 左
+                    { row: currentPos.row, col: currentPos.col + 1 }  // 右
+                ];
+                
+                // 过滤有效格子
+                const validCells = neighbors.filter(cell => 
+                    cell.row >= 0 && cell.row < BOARD_SIZE && 
+                    cell.col >= 0 && cell.col < BOARD_SIZE
+                );
+                
+                // 高亮格子
+                validCells.forEach(cell => {
+                    const cellElement = document.querySelector(
+                        `.cell[data-row="${cell.row}"][data-col="${cell.col}"]`
+                    );
+                    if (cellElement) {
+                        cellElement.classList.add('highlight');
+                    }
+                });
+                
+                gameState.highlightedCells = validCells;
+                gameState.canMove = true;
+            }
+            
+            // 清除高亮
+            function clearHighlights() {
+                const highlighted = document.querySelectorAll('.cell.highlight');
+                highlighted.forEach(cell => {
+                    cell.classList.remove('highlight');
+                });
+            }
+            
+            // 更新位置
+            function updatePositions() {
+                // 清除所有位置标记
+                const cells = document.querySelectorAll('.cell');
+                cells.forEach(cell => {
+                    cell.classList.remove('police', 'thief', 'both');
+                });
+                
+                // 获取警察和小偷位置
+                const policeCell = document.querySelector(`.cell[data-row="${gameState.policePosition.row}"][data-col="${gameState.policePosition.col}"]`);
+                const thiefCell = document.querySelector(`.cell[data-row="${gameState.thiefPosition.row}"][data-col="${gameState.thiefPosition.col}"]`);
+                
+                // 检查是否在同一位置
+                if (gameState.policePosition.row === gameState.thiefPosition.row && 
+                    gameState.policePosition.col === gameState.thiefPosition.col) {
+                    policeCell.classList.add('both');
+                    endGame('警察抓住了小偷！警察获胜！');
+                } else {
+                    if (policeCell) policeCell.classList.add('police');
+                    if (thiefCell) thiefCell.classList.add('thief');
+                }
+            }
+            
+            // 更新UI
+            function updateUI() {
+                // 更新队伍显示
+                currentTeamElement.textContent = gameState.currentTeam === 'police' ? '警察' : '小偷';
+                
+                // 更新回合信息
+                policeTurnsElement.textContent = gameState.policeTurns;
+                thiefTurnsElement.textContent = gameState.thiefTurns;
+                
+                // 更新得分
+                policeScoreElement.textContent = gameState.policeScore;
+                thiefScoreElement.textContent = gameState.thiefScore;
+                
+                // 更新骰子显示
+                diceElement.textContent = gameState.diceValue === 0 ? '?' : gameState.diceValue;
+                
+                // 更新位置
+                updatePositions();
+            }
+            
+            // 掷骰子
+            function rollDice() {
+                if (gameState.gameOver) return;
+                
+                gameState.diceValue = Math.floor(Math.random() * 6) + 1;
+                gameState.remainingSteps = gameState.diceValue;
+                
+                diceElement.textContent = gameState.diceValue;
+                rollDiceBtn.disabled = true;
+                
+                // 显示当前单词
+                showCurrentWord();
+                
+                // 启用答案按钮
+                correctBtn.disabled = false;
+                incorrectBtn.disabled = false;
+                
+                updateUI();
+            }
+            
+            // 显示当前单词
+            function showCurrentWord() {
+                const pos = gameState.currentTeam === 'police' ? 
+                    gameState.policePosition : gameState.thiefPosition;
+                const word = words[pos.row][pos.col];
+                
+                currentWordElement.textContent = word.word;
+                currentMeaningElement.textContent = word.meaning;
+            }
+            
+            // 回答正确
+            function answerCorrect() {
+                correctBtn.disabled = true;
+                incorrectBtn.disabled = true;
+                
+                // 增加得分
+                if (gameState.currentTeam === 'police') {
+                    gameState.policeScore++;
+                } else {
+                    gameState.thiefScore++;
+                }
+                
+                // 高亮可移动的格子
+                highlightMovableCells();
+                
+                updateUI();
+            }
+            
+            // 回答错误
+            function answerIncorrect() {
+                correctBtn.disabled = true;
+                incorrectBtn.disabled = true;
+                
+                // 减少剩余步数
+                gameState.remainingSteps--;
+                
+                // 更新UI
+                updateUI();
+                
+                // 检查是否还有剩余步数
+                if (gameState.remainingSteps > 0) {
+                    // 显示下一个单词
+                    showCurrentWord();
+                    correctBtn.disabled = false;
+                    incorrectBtn.disabled = false;
+                } else {
+                    // 结束移动
+                    endMovement();
+                }
+            }
+            
+            // 结束移动
+            function endMovement() {
+                // 减少回合数
+                if (gameState.currentTeam === 'police') {
+                    gameState.policeTurns--;
+                } else {
+                    gameState.thiefTurns--;
+                }
+                
+                // 切换到下一个队伍
+                gameState.currentTeam = gameState.currentTeam === 'police' ? 'thief' : 'police';
+                gameState.currentTurn++;
+                
+                // 启用掷骰子按钮
+                rollDiceBtn.disabled = false;
+                
+                // 重置单词显示
+                currentWordElement.textContent = "等待掷骰子...";
+                currentMeaningElement.textContent = "单词意思将在这里显示";
+                
+                // 检查游戏结束条件
+                if (gameState.policeTurns === 0 && gameState.thiefTurns === 0) {
+                    endGame('回合结束，小偷未被抓住！小偷获胜！');
+                } else if (gameState.policeTurns === 0 && gameState.currentTeam === 'police') {
+                    endGame('警察回合结束，小偷获胜！');
+                } else if (gameState.thiefTurns === 0 && gameState.currentTeam === 'thief') {
+                    endGame('小偷回合结束，警察获胜！');
+                }
+                
+                updateUI();
+            }
+            
+            // 结束游戏
+            function endGame(message) {
+                gameState.gameOver = true;
+                resultTitle.textContent = "游戏结束!";
+                resultMessage.textContent = message;
+                resultModal.classList.add('active');
+                
+                // 禁用所有按钮
+                rollDiceBtn.disabled = true;
+                correctBtn.disabled = true;
+                incorrectBtn.disabled = true;
+            }
+            
+            // 添加单词到生字库（支持批量添加）
+            function addWordsToBank() {
+                const input = newWordInput.value.trim();
+                
+                if (!input) {
+                    showNotification('请输入单词');
+                    return;
+                }
+                
+                // 按换行和逗号分割单词
+                const rawWords = input.split(/[\n,]+/);
+                const wordBank = initWordBank();
+                
+                // 处理每个单词
+                let addedCount = 0;
+                const addedWords = [];
+                
+                rawWords.forEach(rawWord => {
+                    const word = rawWord.trim();
+                    
+                    if (!word) return;
+                    
+                    // 首字母大写，其余小写
+                    const formattedWord = word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+                    
+                    // 检查单词是否已存在
+                    if (wordBank.includes(formattedWord)) {
+                        return;
+                    }
+                    
+                    // 添加到生字库
+                    wordBank.push(formattedWord);
+                    addedCount++;
+                    addedWords.push(formattedWord);
+                });
+                
+                if (addedCount === 0) {
+                    showNotification('没有添加新单词（可能已存在）');
+                    return;
+                }
+                
+                // 保存更新后的生字库
+                saveWordBank(wordBank);
+                
+                // 更新显示
+                updateWordBankDisplay();
+                
+                // 清空输入框
+                newWordInput.value = '';
+                
+                // 显示成功通知
+                showNotification(`成功添加了 ${addedCount} 个单词到生字库！`);
+                
+                // 重新初始化游戏以更新单词板
+                initGame();
+            }
+            
+            // 清空生字库
+            function clearWordBank() {
+                if (confirm('确定要清空生字库吗？')) {
+                    localStorage.removeItem(wordBankKey);
+                    updateWordBankDisplay();
+                    showNotification('生字库已清空');
+                    initGame(); // 重新初始化游戏以更新单词板
+                }
+            }
+            
+            // 事件监听器
+            rollDiceBtn.addEventListener('click', rollDice);
+            correctBtn.addEventListener('click', answerCorrect);
+            incorrectBtn.addEventListener('click', answerIncorrect);
+            resetBtn.addEventListener('click', initGame);
+            playAgainBtn.addEventListener('click', initGame);
+            addWordBtn.addEventListener('click', addWordsToBank);
+            clearWordsBtn.addEventListener('click', clearWordBank);
+            
+            // 初始化游戏
+            initGame();
+        });
+    </script>
+<!-- ================= 新增：返回游戏大厅悬浮按钮 ================= -->
+<button id="backToLobbyBtn" onclick="exitToLobby()" style="
+    position: fixed;
+    top: 15px;
+    left: 15px;
+    z-index: 999999;
+    padding: 8px 16px;
+    font-size: 14px;
+    font-weight: bold;
+    color: #3C281E;
+    background-color: #F5B041;
+    border: 3px solid #5A3E2D;
+    border-radius: 16px;
+    box-shadow: 0 4px 0 #5A3E2D;
+    cursor: pointer;
+    font-family: sans-serif;
+    user-select: none;
+">🏠 返回游戏大厅</button>
+
+<script>
+function exitToLobby() {
+    // 1. 如果处于全屏状态，自动退出全屏
+    try {
+        if (document.fullscreenElement || document.webkitFullscreenElement || (window.parent && window.parent.document.fullscreenElement)) {
+            if (document.exitFullscreen) {
+                document.exitFullscreen().catch(function(){});
+            } else if (document.webkitExitFullscreen) {
+                document.webkitExitFullscreen();
+            } else if (window.parent && window.parent.document.exitFullscreen) {
+                window.parent.document.exitFullscreen().catch(function(){});
+            }
+        }
+    } catch(e) {}
+
+    // 2. 保留 branch 分行参数并跳转回 page_game.html
+    var urlParams = new URLSearchParams(window.location.search);
+    var branch = urlParams.get('branch');
+    window.location.href = 'page_game.html' + (branch ? '?branch=' + branch : '');
+}
+</script>
+<!-- ============================================================ -->
+</body>
+</html>

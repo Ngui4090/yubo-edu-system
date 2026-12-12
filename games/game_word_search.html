@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>趣味找单词</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #f0f8ff;
+            --primary-color: #ff6384;
+            --secondary-color: #36a2eb;
+            --accent-color: #ffce56;
+            --hint-color: #ff5722;
+            --text-color: #333;
+            --light-gray: #e9ecef;
+            --white: #ffffff;
+            --grid-size: 10;
+            --font-main: 'Inter', sans-serif;
+            --font-display: 'ZCOOL KuaiLe', cursive;
+        }
+
+        /* 基本重置和页面设置 */
+        *, *::before, *::after {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            font-family: var(--font-main);
+            background: linear-gradient(135deg, #f0f8ff, #e6e6fa);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* 背景气泡动画 */
+        .bubbles {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            z-index: 0;
+        }
+
+        .bubble {
+            position: absolute;
+            bottom: -100px;
+            width: 40px;
+            height: 40px;
+            background: rgba(255, 255, 255, 0.5);
+            border-radius: 50%;
+            opacity: 0.5;
+            animation: rise 10s infinite ease-in;
+        }
+        .bubble:nth-child(1) { left: 10%; animation-duration: 8s; }
+        .bubble:nth-child(2) { left: 20%; animation-duration: 5s; animation-delay: 1s; }
+        .bubble:nth-child(3) { left: 35%; animation-duration: 12s; }
+        .bubble:nth-child(4) { left: 50%; animation-duration: 6s; animation-delay: 2s; }
+        .bubble:nth-child(5) { left: 65%; animation-duration: 9s; }
+        .bubble:nth-child(6) { left: 80%; animation-duration: 7s; animation-delay: 1s; }
+
+        @keyframes rise {
+            0% { bottom: -100px; transform: translateX(0); }
+            50% { transform: translateX(100px); }
+            100% { bottom: 1080px; transform: translateX(-100px); }
+        }
+
+        /* 游戏主容器 */
+        #game-container {
+            width: 100%;
+            height: 100%;
+            max-width: 500px;
+            display: flex;
+            flex-direction: column;
+            background: var(--white);
+            box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+            position: relative;
+            z-index: 1;
+            transition: max-width 0.3s ease;
+        }
+        
+        @media (min-width: 500px) and (min-height: 700px) {
+            #game-container {
+                max-height: 95vh;
+                border-radius: 30px;
+            }
+        }
+        
+        /* 宽屏布局优化 */
+        @media (min-width: 800px) {
+            #game-container { max-width: 750px; }
+            #grid-container { max-width: 550px; gap: 5px; }
+            #word-list { gap: 12px; }
+            .word-item { padding: 8px 16px; font-size: 1.1rem; }
+        }
+
+
+        /* 屏幕通用样式 */
+        .screen {
+            width: 100%;
+            flex-grow: 1;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            transition: opacity 0.5s ease, transform 0.5s ease;
+            overflow-y: auto;
+        }
+
+        .screen.hidden {
+            opacity: 0;
+            pointer-events: none;
+            position: absolute;
+            top: 0; left: 0;
+            transform: scale(0.95);
+        }
+        
+        h1, h2 {
+            font-family: var(--font-display);
+            color: var(--primary-color);
+            text-shadow: 2px 2px 0px rgba(0,0,0,0.05);
+        }
+
+        h1 { font-size: 2.8rem; margin: 0; }
+        h2 { font-size: 2rem; margin-bottom: 20px; }
+        
+        .subtitle {
+            font-size: 1.1rem;
+            color: #555;
+            margin-top: 5px;
+            margin-bottom: 30px;
+        }
+
+        p { max-width: 320px; line-height: 1.6; color: #666; }
+
+        /* 开始屏幕 */
+        #welcome-screen, #start-screen { justify-content: center; }
+        #start-screen p { font-size: 0.9rem; margin-bottom: 20px; }
+
+        #word-input {
+            width: 100%;
+            max-width: 320px;
+            padding: 12px 15px;
+            border: 2px solid var(--light-gray);
+            border-radius: 12px;
+            font-size: 1rem;
+            margin-bottom: 15px;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+        #word-input:focus {
+            outline: none;
+            border-color: var(--secondary-color);
+            box-shadow: 0 0 0 4px rgba(54, 162, 235, 0.2);
+        }
+        
+        #error-message {
+            color: #e74c3c;
+            min-height: 20px;
+            font-size: 0.9rem;
+            margin-bottom: 10px;
+        }
+
+        /* 按钮通用样式 */
+        .btn {
+            padding: 15px 30px;
+            font-size: 1.2rem;
+            font-weight: 700;
+            font-family: var(--font-display);
+            border: none;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+            color: var(--white);
+            border-bottom: 4px solid rgba(0,0,0,0.2);
+            text-shadow: 1px 1px 0px rgba(0,0,0,0.1);
+        }
+        .btn:hover { transform: translateY(-2px); }
+        .btn:active { transform: translateY(2px); border-bottom-width: 2px; box-shadow: none; }
+        .btn:disabled { background-color: #ccc; border-bottom-color: #999; cursor: not-allowed; }
+
+        #enter-btn { background-color: var(--secondary-color); }
+        #start-btn { background-color: var(--primary-color); }
+        #restart-game-btn { background-color: var(--secondary-color); }
+        #restart-btn { background-color: var(--accent-color); color: #fff;}
+
+        /* 游戏屏幕 */
+        #game-screen { justify-content: flex-start; padding: 15px; }
+        #game-screen h1 { font-size: 2.2rem; margin-bottom: 10px; }
+        
+        .game-main-content {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            flex-shrink: 0;
+        }
+
+        .game-header {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 5px;
+            margin-bottom: 15px;
+        }
+
+        #timer, #progress-counter {
+            font-size: 1.1rem;
+            font-weight: 600;
+            background: var(--light-gray);
+            padding: 8px 15px;
+            border-radius: 20px;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.05);
+        }
+        #timer { color: var(--primary-color); }
+        #progress-counter { color: var(--secondary-color); }
+
+        #word-list {
+            width: 100%;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 15px;
+            min-height: 30px;
+        }
+
+        .word-item {
+            padding: 6px 14px;
+            background-color: var(--light-gray);
+            border-radius: 15px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            color: #555;
+            box-shadow: 0 2px 3px rgba(0,0,0,0.08);
+        }
+
+        .word-item.found { color: var(--text-color); font-weight: 700; transform: scale(1.1); }
+
+        /* 字母矩阵 */
+        #grid-container {
+            width: 100%;
+            max-width: 450px;
+            aspect-ratio: 1 / 1;
+            display: grid;
+            grid-template-columns: repeat(var(--grid-size), 1fr);
+            grid-template-rows: repeat(var(--grid-size), 1fr);
+            gap: 4px;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+            margin-bottom: 15px;
+            transition: max-width 0.3s ease;
+        }
+
+        .grid-cell {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: clamp(1.2rem, 4.5vw, 1.7rem);
+            font-weight: 700;
+            background-color: #eef5ff;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .grid-cell:hover { transform: scale(1.1); }
+        
+        .grid-cell.selecting {
+            background-color: var(--accent-color) !important;
+            color: var(--white) !important;
+            transform: scale(1.15);
+            box-shadow: 0 0 15px var(--accent-color);
+        }
+        
+        .grid-cell.hint { animation: hint-flash 1.2s ease-in-out; }
+        @keyframes hint-flash {
+            0%, 100% { background-color: #eef5ff; transform: scale(1); }
+            50% { background-color: var(--hint-color); color: white; transform: scale(1.2); box-shadow: 0 0 15px var(--hint-color); }
+        }
+
+        /* 游戏底部控制 */
+        .game-footer {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            margin-top: auto;
+            padding: 15px 20px 10px 20px;
+        }
+        
+        .footer-left { display: flex; gap: 10px; }
+        
+        #toggle-sfx, #hint-btn {
+            background-color: #a4b0be;
+            font-size: 0.9rem;
+            padding: 10px 15px;
+            font-family: var(--font-main);
+            border-bottom-width: 2px;
+        }
+        #toggle-sfx.off { background-color: #ced6e0; color: #576574; }
+        #hint-btn { background-color: var(--hint-color); }
+
+        /* 游戏结束模态框 */
+        #game-over-modal {
+            position: absolute; top: 0; left: 0;
+            width: 100%; height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            backdrop-filter: blur(5px);
+            z-index: 100;
+            justify-content: center;
+        }
+        
+        .modal-content {
+            background: var(--white);
+            padding: 30px 40px;
+            border-radius: 20px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+            animation: modal-pop 0.5s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+        }
+        
+        @keyframes modal-pop {
+            0% { transform: scale(0.5); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        #final-score, #final-time { font-size: 1.2rem; font-weight: 600; }
+        #final-score span, #final-time span { color: var(--primary-color); font-size: 1.5rem; }
+
+    </style>
+</head>
+<body>
+    <div class="bubbles">
+        <div class="bubble"></div><div class="bubble"></div><div class="bubble"></div>
+        <div class="bubble"></div><div class="bubble"></div><div class="bubble"></div>
+    </div>
+    <div id="game-container">
+        <!-- 欢迎屏幕，用于解锁音频 -->
+        <div id="welcome-screen" class="screen">
+            <h1>趣味找单词</h1>
+            <div class="subtitle">准备好开始了吗？</div>
+            <button id="enter-btn" class="btn">进入游戏</button>
+        </div>
+
+        <!-- 开始屏幕 -->
+        <div id="start-screen" class="screen hidden">
+            <h1>趣味找单词</h1>
+            <div class="subtitle">找出所有隐藏的单词!</div>
+            <p>输入最多10个英文单词（用空格分开），或留空以使用随机单词开始游戏。</p>
+            <input type="text" id="word-input" placeholder="例如: apple ball cat">
+            <div id="error-message"></div>
+            <button id="start-btn" class="btn">开始游戏</button>
+        </div>
+
+        <!-- 游戏主屏幕 -->
+        <div id="game-screen" class="screen hidden">
+             <h1>趣味找单词</h1>
+             <div class="game-main-content">
+                <div class="game-header">
+                    <div id="timer">时间: 0s</div>
+                    <div id="progress-counter">0/0</div>
+                </div>
+                <div id="word-list"></div>
+                <div id="grid-container"></div>
+            </div>
+            <div class="game-footer">
+                <div class="footer-left">
+                    <button id="toggle-sfx" class="btn">音效: 开</button>
+                    <button id="hint-btn" class="btn">💡 提示</button>
+                </div>
+                <button id="restart-game-btn" class="btn">重新开始</button>
+            </div>
+        </div>
+
+        <!-- 游戏结束模态框 -->
+        <div id="game-over-modal" class="screen hidden">
+            <div class="modal-content">
+                <h2>游戏结束!</h2>
+                <div id="final-time">总用时: <span>0s</span></div>
+                <div id="final-score">得分: <span>100</span></div>
+                <button id="restart-btn" class="btn">再玩一次</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- DOM 元素 ---
+            const welcomeScreen = document.getElementById('welcome-screen');
+            const startScreen = document.getElementById('start-screen');
+            const gameScreen = document.getElementById('game-screen');
+            const gameOverModal = document.getElementById('game-over-modal');
+            const enterBtn = document.getElementById('enter-btn');
+            const wordInput = document.getElementById('word-input');
+            const startBtn = document.getElementById('start-btn');
+            const errorMessageEl = document.getElementById('error-message');
+            const timerEl = document.getElementById('timer');
+            const progressCounterEl = document.getElementById('progress-counter');
+            const wordListEl = document.getElementById('word-list');
+            const gridContainer = document.getElementById('grid-container');
+            const toggleSfxBtn = document.getElementById('toggle-sfx');
+            const hintBtn = document.getElementById('hint-btn');
+            const restartGameBtn = document.getElementById('restart-game-btn');
+            const finalTimeEl = document.getElementById('final-time').querySelector('span');
+            const finalScoreEl = document.getElementById('final-score').querySelector('span');
+            const restartBtn = document.getElementById('restart-btn');
+
+            // --- 游戏状态变量 ---
+            const GRID_SIZE = 10;
+            let words = [];
+            let wordLocations = {};
+            let foundWords = [];
+            let grid = [];
+            let timerInterval;
+            let elapsedTime = 0;
+            let isSelecting = false;
+            let selection = [];
+            let hintsUsed = 0;
+            const foundColors = ['#ffadad', '#ffd6a5', '#fdffb6', '#caffbf', '#9bf6ff', '#a0c4ff', '#bdb2ff', '#ffc6ff', '#f1c0e8', '#e4c1f9'];
+
+            // --- 预设单词列表 ---
+            const defaultWordPool = [
+                'apple', 'ball', 'cat', 'dog', 'egg', 'fish', 'goat', 'hat', 'ice', 'jam', 'key', 'lion', 'moon', 'nest', 'owl',
+                'pig', 'queen', 'rose', 'sun', 'tree', 'van', 'wolf', 'box', 'yak', 'zebra', 'ant', 'bear', 'cake', 'duck',
+                'ear', 'frog', 'girl', 'hand', 'ink', 'juice', 'kite', 'leaf', 'milk', 'nose', 'orange', 'pen', 'quiz', 'rain',
+                'star', 'train', 'up', 'vest', 'water', 'xray', 'yoyo', 'zoo', 'baby', 'bird', 'car', 'doll', 'eye', 'face',
+                'grape', 'house', 'island', 'jelly', 'king', 'leg', 'map', 'nut', 'ocean', 'park', 'quiet', 'ring', 'ship',
+                'table', 'uncle', 'vase', 'watch', 'yarn', 'zero', 'book', 'cloud', 'dream', 'earth', 'fire', 'grass', 'heart',
+                'idea', 'love', 'music', 'night', 'paper', 'river', 'smile', 'time', 'world'
+            ];
+
+            // --- 音频引擎 ---
+            class AudioEngine {
+                constructor() {
+                    this.audioContext = null;
+                    this.sfxOn = true;
+                }
+
+                init() {
+                    if (!this.audioContext) {
+                        try {
+                            this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                        } catch (e) {
+                            console.error("Web Audio API is not supported in this browser");
+                            this.sfxOn = false;
+                        }
+                    }
+                }
+                
+                unlockAudio() {
+                    this.init();
+                    if (this.audioContext && this.audioContext.state === 'suspended') {
+                        this.audioContext.resume();
+                    }
+                    if ('speechSynthesis' in window) {
+                        const utterance = new SpeechSynthesisUtterance(" ");
+                        utterance.volume = 0;
+                        window.speechSynthesis.speak(utterance);
+                    }
+                }
+
+                playTone(freq, duration, type = 'sine', delay = 0) {
+                    if (!this.audioContext || !this.sfxOn) return;
+                    const oscillator = this.audioContext.createOscillator();
+                    const gainNode = this.audioContext.createGain();
+                    oscillator.connect(gainNode);
+                    gainNode.connect(this.audioContext.destination);
+
+                    oscillator.type = type;
+                    oscillator.frequency.setValueAtTime(freq, this.audioContext.currentTime + delay);
+                    gainNode.gain.setValueAtTime(0.2, this.audioContext.currentTime + delay);
+                    gainNode.gain.exponentialRampToValueAtTime(0.0001, this.audioContext.currentTime + delay + duration);
+
+                    oscillator.start(this.audioContext.currentTime + delay);
+                    oscillator.stop(this.audioContext.currentTime + delay + duration);
+                }
+
+                speak(text) {
+                    if (!this.sfxOn || !('speechSynthesis' in window)) return;
+                    window.speechSynthesis.cancel(); 
+                    const utterance = new SpeechSynthesisUtterance(text);
+                    utterance.lang = 'en-US';
+                    utterance.rate = 0.9;
+                    window.speechSynthesis.speak(utterance);
+                }
+
+                playClick() { this.playTone(880, 0.08, 'triangle'); }
+                playSuccess() {
+                    this.playTone(523.25, 0.1, 'sine');
+                    this.playTone(659.25, 0.1, 'sine', 0.1);
+                    this.playTone(783.99, 0.15, 'sine', 0.2);
+                }
+                playGameOver() {
+                    this.playTone(523.25, 0.2, 'square');
+                    this.playTone(440.00, 0.2, 'square', 0.2);
+                    this.playTone(349.23, 0.3, 'square', 0.4);
+                }
+
+                toggleSfx() {
+                    this.sfxOn = !this.sfxOn;
+                    this.init();
+                    toggleSfxBtn.textContent = `音效: ${this.sfxOn ? '开' : '关'}`;
+                    toggleSfxBtn.classList.toggle('off', !this.sfxOn);
+                }
+            }
+            const audio = new AudioEngine();
+
+            // --- 游戏逻辑 ---
+            function init() {
+                enterBtn.addEventListener('click', () => {
+                    audio.unlockAudio();
+                    welcomeScreen.classList.add('hidden');
+                    startScreen.classList.remove('hidden');
+                });
+
+                startBtn.addEventListener('click', setupAndStartGame);
+                
+                restartBtn.addEventListener('click', resetGame);
+                restartGameBtn.addEventListener('click', resetGame);
+                toggleSfxBtn.addEventListener('click', () => audio.toggleSfx());
+                hintBtn.addEventListener('click', showHint);
+
+                gridContainer.addEventListener('mousedown', handleSelectionStart);
+                gridContainer.addEventListener('mousemove', handleSelectionMove);
+                document.addEventListener('mouseup', handleSelectionEnd);
+
+                gridContainer.addEventListener('touchstart', (e) => { e.preventDefault(); handleSelectionStart(e); }, { passive: false });
+                gridContainer.addEventListener('touchmove', (e) => { e.preventDefault(); handleSelectionMove(e); }, { passive: false });
+                gridContainer.addEventListener('touchend', (e) => { e.preventDefault(); handleSelectionEnd(e); }, { passive: false });
+            }
+
+            function setupAndStartGame() {
+                errorMessageEl.textContent = '';
+                hintsUsed = 0;
+                
+                const rawWords = wordInput.value.trim().toLowerCase().split(' ').filter(w => w.length > 1 && w.length <= GRID_SIZE);
+                if (rawWords.length > 0 && rawWords.length <= 10) {
+                    words = [...new Set(rawWords)];
+                } else {
+                    words = [];
+                    const shuffled = defaultWordPool.sort(() => 0.5 - Math.random());
+                    const wordCount = 10; // Always 10 words
+                    for (const word of shuffled) {
+                        if (word.length <= GRID_SIZE && words.length < wordCount) {
+                            words.push(word);
+                        }
+                    }
+                }
+
+                if (generateGrid()) {
+                    renderGameUI();
+                    startScreen.classList.add('hidden');
+                    gameScreen.classList.remove('hidden');
+                    startTimer();
+                } else {
+                    errorMessageEl.textContent = "无法生成游戏板，请尝试更短或更少的单词。";
+                }
+            }
+
+            function generateGrid() {
+                grid = Array(GRID_SIZE).fill(null).map(() => Array(GRID_SIZE).fill(''));
+                wordLocations = {};
+                const sortedWords = [...words].sort((a, b) => b.length - a.length);
+
+                for (const word of sortedWords) {
+                    let placed = false;
+                    for (let i = 0; i < 100; i++) { // Attempt 100 times
+                        const orientation = Math.random() < 0.5 ? 'horizontal' : 'vertical';
+                        const r = Math.floor(Math.random() * GRID_SIZE);
+                        const c = Math.floor(Math.random() * GRID_SIZE);
+
+                        if (canPlaceWord(word, r, c, orientation)) {
+                            placeWord(word, r, c, orientation);
+                            placed = true;
+                            break;
+                        }
+                    }
+                    if (!placed) return false; // Failed to place a word
+                }
+                
+                for (let r = 0; r < GRID_SIZE; r++) {
+                    for (let c = 0; c < GRID_SIZE; c++) {
+                        if (grid[r][c] === '') {
+                            grid[r][c] = 'abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 26)];
+                        }
+                    }
+                }
+                return true;
+            }
+
+            function canPlaceWord(word, r, c, orientation) {
+                if (orientation === 'horizontal') {
+                    if (c + word.length > GRID_SIZE) return false;
+                    for (let i = 0; i < word.length; i++) {
+                        if (grid[r][c + i] !== '' && grid[r][c + i] !== word[i]) return false;
+                    }
+                } else {
+                    if (r + word.length > GRID_SIZE) return false;
+                    for (let i = 0; i < word.length; i++) {
+                        if (grid[r + i][c] !== '' && grid[r + i][c] !== word[i]) return false;
+                    }
+                }
+                return true;
+            }
+
+            function placeWord(word, r, c, orientation) {
+                const locations = [];
+                for (let i = 0; i < word.length; i++) {
+                    let curR, curC;
+                    if (orientation === 'horizontal') {
+                        curR = r; curC = c + i;
+                    } else {
+                        curR = r + i; curC = c;
+                    }
+                    grid[curR][curC] = word[i];
+                    locations.push({ r: curR, c: curC });
+                }
+                wordLocations[word] = locations;
+            }
+
+            function renderGameUI() {
+                gridContainer.innerHTML = '';
+                gridContainer.style.setProperty('--grid-size', GRID_SIZE);
+                for (let r = 0; r < GRID_SIZE; r++) {
+                    for (let c = 0; c < GRID_SIZE; c++) {
+                        const cell = document.createElement('div');
+                        cell.classList.add('grid-cell');
+                        cell.textContent = grid[r][c];
+                        cell.dataset.r = r;
+                        cell.dataset.c = c;
+                        gridContainer.appendChild(cell);
+                    }
+                }
+                wordListEl.innerHTML = '';
+                words.forEach(word => {
+                    const wordItem = document.createElement('div');
+                    wordItem.classList.add('word-item');
+                    wordItem.id = `word-${word}`;
+                    wordItem.textContent = word;
+                    wordListEl.appendChild(wordItem);
+                });
+                updateProgress();
+            }
+
+            function updateProgress() {
+                progressCounterEl.textContent = `${foundWords.length}/${words.length}`;
+            }
+
+            function getCellFromCoords(x, y) {
+                const element = document.elementFromPoint(x, y);
+                return element && element.classList.contains('grid-cell') ? element : null;
+            }
+
+            function handleSelectionStart(e) {
+                isSelecting = true;
+                clearSelectionStyle();
+                const touch = e.touches ? e.touches[0] : e;
+                const cell = getCellFromCoords(touch.clientX, touch.clientY);
+                if (cell) {
+                    audio.playClick();
+                    selection.push(cell);
+                    cell.classList.add('selecting');
+                }
+            }
+
+            function handleSelectionMove(e) {
+                if (!isSelecting || selection.length === 0) return;
+                const touch = e.touches ? e.touches[0] : e;
+                const cell = getCellFromCoords(touch.clientX, touch.clientY);
+                if (cell && !selection.includes(cell)) {
+                    const lastCell = selection[selection.length - 1];
+                    const interpolatedCells = getInterpolatedCells(lastCell, cell);
+                    interpolatedCells.forEach(iCell => {
+                        if (!selection.includes(iCell)) {
+                            audio.playClick();
+                            selection.push(iCell);
+                            iCell.classList.add('selecting');
+                        }
+                    });
+                }
+            }
+            
+            function getInterpolatedCells(startCell, endCell) {
+                const cells = [endCell];
+                let r1 = parseInt(startCell.dataset.r), c1 = parseInt(startCell.dataset.c);
+                let r2 = parseInt(endCell.dataset.r), c2 = parseInt(endCell.dataset.c);
+                
+                if (r1 !== r2 && c1 !== c2) return cells;
+
+                while(r1 !== r2 || c1 !== c2) {
+                    if (r1 < r2) r1++; else if (r1 > r2) r1--;
+                    if (c1 < c2) c1++; else if (c1 > c2) c1--;
+                    const midCell = gridContainer.querySelector(`[data-r="${r1}"][data-c="${c1}"]`);
+                    if (midCell && midCell !== endCell) cells.unshift(midCell);
+                }
+                return cells;
+            }
+
+            function handleSelectionEnd() {
+                if (!isSelecting) return;
+                isSelecting = false;
+                if (selection.length > 1) checkSelectedWord();
+                clearSelectionStyle();
+            }
+            
+            function clearSelectionStyle() {
+                selection.forEach(cell => cell.classList.remove('selecting'));
+                selection = [];
+            }
+
+            function checkSelectedWord() {
+                const selectedString = selection.map(cell => cell.textContent).join('');
+                const reversedString = selectedString.split('').reverse().join('');
+                
+                const wordToTest = words.find(w => (w === selectedString || w === reversedString) && !foundWords.includes(w));
+
+                if (wordToTest) {
+                    const wordIndex = words.indexOf(wordToTest);
+                    foundWords.push(wordToTest);
+                    
+                    audio.playSuccess();
+                    setTimeout(() => audio.speak(wordToTest), 300);
+                    
+                    const wordColor = foundColors[wordIndex % foundColors.length];
+                    selection.forEach(cell => {
+                        cell.style.backgroundColor = wordColor;
+                        cell.style.color = '#333';
+                    });
+                    
+                    const wordItem = document.getElementById(`word-${wordToTest}`);
+                    wordItem.classList.add('found');
+                    wordItem.style.backgroundColor = wordColor;
+                    
+                    updateProgress();
+                    checkGameOver();
+                }
+            }
+
+            function showHint() {
+                const unFoundWords = words.filter(w => !foundWords.includes(w));
+                if (unFoundWords.length === 0) return;
+
+                const wordToHint = unFoundWords[0];
+                const firstLetterLoc = wordLocations[wordToHint][0];
+                const cell = gridContainer.querySelector(`[data-r="${firstLetterLoc.r}"][data-c="${firstLetterLoc.c}"]`);
+
+                if (cell) {
+                    hintsUsed++;
+                    audio.playClick();
+                    cell.classList.add('hint');
+                    setTimeout(() => cell.classList.remove('hint'), 1200);
+                    
+                    hintBtn.disabled = true;
+                    setTimeout(() => { hintBtn.disabled = false; }, 2000);
+                }
+            }
+
+            function checkGameOver() {
+                if (foundWords.length === words.length) {
+                    stopTimer();
+                    audio.playGameOver();
+
+                    const score = calculateScore();
+                    finalTimeEl.textContent = `${elapsedTime}s`;
+                    finalScoreEl.textContent = score;
+                    
+                    gameScreen.classList.add('hidden');
+                    gameOverModal.classList.remove('hidden');
+                }
+            }
+            
+            function calculateScore() {
+                if (hintsUsed === 0) {
+                    return 100; // 没有使用提示，获得满分
+                }
+                const penalty = hintsUsed * 15; // 每个提示扣15分
+                const score = 100 - penalty;
+                return Math.max(0, score); // 最低分为0
+            }
+
+            function startTimer() {
+                elapsedTime = 0;
+                timerEl.textContent = `时间: ${elapsedTime}s`;
+                const startTime = Date.now();
+                timerInterval = setInterval(() => {
+                    elapsedTime = Math.floor((Date.now() - startTime) / 1000);
+                    timerEl.textContent = `时间: ${elapsedTime}s`;
+                }, 1000);
+            }
+
+            function stopTimer() {
+                clearInterval(timerInterval);
+            }
+
+            function resetGame() {
+                stopTimer();
+                words = [];
+                foundWords = [];
+                elapsedTime = 0;
+                wordInput.value = '';
+                errorMessageEl.textContent = '';
+                
+                gameOverModal.classList.add('hidden');
+                gameScreen.classList.add('hidden');
+                startScreen.classList.add('hidden');
+                welcomeScreen.classList.remove('hidden');
+            }
+
+            init();
+        });
+    </script>
+<!-- ================= 新增：返回游戏大厅悬浮按钮 ================= -->
+<button id="backToLobbyBtn" onclick="exitToLobby()" style="
+    position: fixed;
+    top: 15px;
+    left: 15px;
+    z-index: 999999;
+    padding: 8px 16px;
+    font-size: 14px;
+    font-weight: bold;
+    color: #3C281E;
+    background-color: #F5B041;
+    border: 3px solid #5A3E2D;
+    border-radius: 16px;
+    box-shadow: 0 4px 0 #5A3E2D;
+    cursor: pointer;
+    font-family: sans-serif;
+    user-select: none;
+">🏠 返回游戏大厅</button>
+
+<script>
+function exitToLobby() {
+    // 1. 如果处于全屏状态，自动退出全屏
+    try {
+        if (document.fullscreenElement || document.webkitFullscreenElement || (window.parent && window.parent.document.fullscreenElement)) {
+            if (document.exitFullscreen) {
+                document.exitFullscreen().catch(function(){});
+            } else if (document.webkitExitFullscreen) {
+                document.webkitExitFullscreen();
+            } else if (window.parent && window.parent.document.exitFullscreen) {
+                window.parent.document.exitFullscreen().catch(function(){});
+            }
+        }
+    } catch(e) {}
+
+    // 2. 保留 branch 分行参数并跳转回 page_game.html
+    var urlParams = new URLSearchParams(window.location.search);
+    var branch = urlParams.get('branch');
+    window.location.href = 'page_game.html' + (branch ? '?branch=' + branch : '');
+}
+</script>
+<!-- ============================================================ -->
+</body>
+</html>
