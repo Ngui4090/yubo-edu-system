@@ -2,7 +2,7 @@
 // - 学生端：取消顶部导航行（左上放大头像姓名 / 居中育博教育系统 / 右上 Mutiara Rini 育博教育补习中心 Logo）
 //           + 放大左侧 5 大按键（主页 / 游戏 / 复习 / 图鉴 / 排行，图鉴和排行直接在右侧展示）
 // - 老师端：恢复原 P4 卡通美术风 + 顶部横向 7 大页面（班级与积分 / 商店 / 活跃度看板 / 课堂工具包 / 游戏 / 笔记 / 账号管理）
-import { PLATFORM_CONFIG, GRADES, getGradeShort, formatDuration } from './config.js';
+import { PLATFORM_CONFIG, GRADES, TOOLBOX_CATEGORIES, inferToolboxCategory, getGradeShort, formatDuration } from './config.js';
 import {
   initStorage,
   getState,
@@ -17,27 +17,30 @@ import {
   resolveMediaUrl,
   checkAndRunAutoDailySettle,
   subscribeState,
-  pullLatestStateFromServer
+  pullLatestStateFromServer,
+  ensureTodayRankBaseline,
+  getDailyTaskStatuses
 } from './storage-adapter.js';
 import { launchGameOrTool } from './game-player.js';
 import { renderStudentLibrary, renderTeacherMaterialsPanel } from './materials-module.js';
 import { renderActivityDashboard, renderGameManager, renderAdminAccountsPanel } from './teacher-admin-modules.js';
-import { renderTeacherClassroomPanel, renderStudentHome, renderStudentCodexPage, renderStudentRankPage } from './classroom-module.js';
+import { renderTeacherClassroomPanel, renderStudentHome, renderStudentTasksPage, renderStudentCodexPage, renderStudentRankPage } from './classroom-module.js';
 
 const PORTAL_MODE = getPortalMode();
 let currentUser = null;
 let currentTab = '';
 let studentGameGradeFilter = 'ALL';
+let teacherToolboxCategoryFilter = 'ALL';
 let pendingCollisionGrades = null;
 
 const POSTER_THEMES = ['g-coral', 'g-indigo', 'g-cyan', 'g-violet', 'g-amber', 'g-teal'];
 
 // 归入老师「课堂工具包」的原 P4 互动工具
 const BUILTIN_CLASSROOM_TOOLS = [
-  { id: 'p4_duel', title: '⚔️ 宠物对决', icon: '⚔️', url: 'page_duel.html', desc: '学生宝可梦 1v1 课堂互动对决，激发团队荣誉感。', audience: 'teacher' },
-  { id: 'p4_task', title: '📋 任务打卡', icon: '📋', url: 'page_task.html', desc: '课堂听写/默写/练习任务快速打卡加分。', audience: 'teacher' },
-  { id: 'p4_draw', title: '🎰 幸运抽奖', icon: '🎰', url: 'page_draw.html', desc: '积分幸运转盘与宝箱抽奖互动。', audience: 'teacher' },
-  { id: 'p4_quiet', title: '🤫 课堂安静监测', icon: '🤫', url: 'page_quiet.html', desc: '实时分贝静音自习监测，保持专注课堂氛围。', audience: 'teacher' }
+  { id: 'p4_duel', title: '⚔️ 宠物对决', icon: '⚔️', url: 'page_duel.html', desc: '学生宝可梦 1v1 课堂互动对决，激发团队荣誉感。', audience: 'teacher', toolboxCategory: 'classroom_tool' },
+  { id: 'p4_task', title: '📋 任务打卡', icon: '📋', url: 'page_task.html', desc: '课堂听写/默写/练习任务快速打卡加分。', audience: 'teacher', toolboxCategory: 'classroom_tool' },
+  { id: 'p4_draw', title: '🎰 幸运抽奖', icon: '🎰', url: 'page_draw.html', desc: '积分幸运转盘与宝箱抽奖互动。', audience: 'teacher', toolboxCategory: 'classroom_tool' },
+  { id: 'p4_quiet', title: '🤫 课堂安静监测', icon: '🤫', url: 'page_quiet.html', desc: '实时分贝静音自习监测，保持专注课堂氛围。', audience: 'teacher', toolboxCategory: 'classroom_tool' }
 ];
 
 function showToast(msg) {
@@ -74,7 +77,7 @@ function renderLoginScreen(prefillName = '') {
         <form id="loginForm">
           <div class="field-group">
             <label class="field-label">学生姓名</label>
-            <input class="input" id="loginStuName" placeholder="请输入你的真实姓名（如：钟乐芯）" value="${prefillName}" autocomplete="username" required />
+            <input class="input" id="loginStuName" placeholder="请输入你的真实姓名（如：许小明）" value="${prefillName}" autocomplete="username" required />
           </div>
 
           ${Array.isArray(pendingCollisionGrades) && pendingCollisionGrades.length > 0 ? `
@@ -158,10 +161,13 @@ function renderStudentShell() {
   const avatarUrl = showPetObj ? showPetObj.stages[showStg] : '';
 
   const isPetDead = !!(me && me.petTypeId && (me.hp ?? 100) <= 0);
+  ensureTodayRankBaseline(currentUser.uid);
+  const claimableTaskCount = getDailyTaskStatuses(currentUser.uid).filter(t => t.canClaim).length;
 
-  // 左手边放大版 5 大按键（宠物死亡时全部封锁）
+  // 左手边放大版 6 大按键（宠物死亡时全部封锁）
   const railItems = [
     { id: 'stu_home', icon: '🏠', label: '主页' },
+    { id: 'stu_tasks', icon: '📋', label: '打卡', badge: claimableTaskCount },
     { id: 'stu_games', icon: '🎮', label: '游戏' },
     { id: 'stu_library', icon: '📖', label: '复习' },
     { id: 'stu_codex', icon: '🐾', label: '图鉴' },
@@ -195,7 +201,7 @@ function renderStudentShell() {
               <div class="yubo-logo-text-en">Mutiara Rini · EduPro</div>
             </div>
           </div>
-          <button class="gp-icon-btn" id="btnStudentChangePwd" title="修改我的密码">🔑</button>
+          <button class="gp-icon-btn gp-text-btn" id="btnStudentChangePwd" title="修改我的密码"><span>🔑</span><span>修改密码</span></button>
           <button class="gp-icon-btn danger" id="btnLogout" title="退出登录">↪</button>
         </div>
       </header>
@@ -204,6 +210,7 @@ function renderStudentShell() {
         <aside class="gp-rail" id="gpRail">
           ${railItems.map(r => `
             <button class="gp-rail-item ${currentTab === r.id ? 'active' : ''} ${isPetDead ? 'locked-rail' : ''}" data-rail="${r.id}" ${isPetDead ? 'disabled' : ''}>
+              ${r.badge > 0 ? `<span class="rail-badge-dot">${r.badge}</span>` : ''}
               <span class="rail-ic">${r.icon}</span>
               <span>${r.label}</span>
             </button>
@@ -296,6 +303,12 @@ async function renderCurrentTabContent() {
     case 'stu_home':
       renderStudentHome(main, currentUser, {
         onNavigate: (tabId) => { currentTab = tabId; renderAppShell(); },
+        onRefreshShell: () => renderAppShell(),
+        showToast
+      });
+      break;
+    case 'stu_tasks':
+      renderStudentTasksPage(main, currentUser, {
         onRefreshShell: () => renderAppShell(),
         showToast
       });
@@ -413,41 +426,87 @@ async function renderStudentGameHall(container) {
   }
 }
 
-// ==================== 老师端：课堂工具包（整合宠物对决/任务打卡/幸运抽奖/课堂安静 + 5款点名互动工具） ====================
+// ==================== 老师端：课堂工具包（支持「课堂工具 / 点名工具 / 课堂游戏」三分区） ====================
 function renderTeacherToolbox(container) {
   const s = getState();
   const customTools = s.gamesAndTools.filter(g => g.enabled && (g.audience === 'teacher' || g.audience === 'both'));
-  const allTools = [...BUILTIN_CLASSROOM_TOOLS, ...customTools];
+  const allTools = [...BUILTIN_CLASSROOM_TOOLS, ...customTools].map(item => ({
+    ...item,
+    resolvedCategory: inferToolboxCategory(item)
+  }));
+
+  const countByCat = {};
+  TOOLBOX_CATEGORIES.forEach(c => {
+    countByCat[c.id] = allTools.filter(item => item.resolvedCategory === c.id).length;
+  });
+
+  const visibleCategories = teacherToolboxCategoryFilter === 'ALL'
+    ? TOOLBOX_CATEGORIES
+    : TOOLBOX_CATEGORIES.filter(c => c.id === teacherToolboxCategoryFilter);
 
   container.innerHTML = `
     <div class="panel-card">
       <div class="panel-header">
-        <div class="panel-badge-title">🧰 课堂工具包（宠物对决 / 任务打卡 / 幸运抽奖 / 课堂安静 / 点名神器）</div>
-        <button class="btn btn-sm btn-yellow" id="btnGoMgr">⚙️ 管理游戏与工具归属</button>
+        <div class="panel-badge-title">🧰 课堂工具包</div>
+        <button class="btn btn-sm btn-yellow" id="btnGoMgr">⚙️ 前往「游戏」页分配分区与归属</button>
       </div>
-      <div class="cards-grid" id="toolboxGrid"></div>
+
+      <div class="filter-bar" id="toolboxCatFilter" style="margin-bottom:18px;">
+        <button class="chip ${teacherToolboxCategoryFilter === 'ALL' ? 'active' : ''}" data-cat="ALL">🌟 全部分区 (${allTools.length})</button>
+        ${TOOLBOX_CATEGORIES.map(c => `
+          <button class="chip ${teacherToolboxCategoryFilter === c.id ? 'active' : ''}" data-cat="${c.id}">${c.label} (${countByCat[c.id] || 0})</button>
+        `).join('')}
+      </div>
+
+      <div id="toolboxZonesWrap"></div>
     </div>
   `;
 
   container.querySelector('#btnGoMgr').addEventListener('click', () => { currentTab = 't_gamemgr'; renderAppShell(); });
+  container.querySelectorAll('#toolboxCatFilter .chip').forEach(btn => {
+    btn.addEventListener('click', () => {
+      teacherToolboxCategoryFilter = btn.dataset.cat;
+      renderTeacherToolbox(container);
+    });
+  });
 
-  const grid = container.querySelector('#toolboxGrid');
-  allTools.forEach(item => {
-    const card = document.createElement('div');
-    card.className = 'item-card';
-    card.innerHTML = `
-      <div class="item-card-top">
-        <div class="item-icon">${item.icon || '🧰'}</div>
-        <div class="item-title">${item.title}</div>
+  const zonesWrap = container.querySelector('#toolboxZonesWrap');
+  visibleCategories.forEach(cat => {
+    const items = allTools.filter(item => item.resolvedCategory === cat.id);
+    const block = document.createElement('div');
+    block.className = 'toolbox-zone-block';
+    block.innerHTML = `
+      <div class="toolbox-zone-title">
+        <span>${cat.label}</span>
+        <span class="mini-tag teacher">${items.length} 项</span>
       </div>
-      <div class="item-desc">${item.desc || ''}</div>
-      <div class="tag-row">
-        <span class="mini-tag ${item.audience === 'both' ? 'both' : 'teacher'}">${item.audience === 'both' ? '🌟 师生双端' : '🧰 课堂专用'}</span>
-      </div>
-      <button class="btn btn-purple" style="width:100%;margin-top:auto;">🖥️ 全屏打开使用</button>
+      ${items.length === 0
+        ? `<div style="padding:18px;text-align:center;color:var(--text-muted);font-weight:700;background:rgba(0,0,0,0.02);border-radius:12px;">该分区暂无项目，可在「🎮 游戏」页面分配到此分区</div>`
+        : `<div class="cards-grid"></div>`}
     `;
-    card.querySelector('button').addEventListener('click', () => launchGameOrTool(item, currentUser));
-    grid.appendChild(card);
+
+    const grid = block.querySelector('.cards-grid');
+    if (grid) {
+      items.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'item-card';
+        card.innerHTML = `
+          <div class="item-card-top">
+            <div class="item-icon">${item.icon || '🧰'}</div>
+            <div class="item-title">${item.title}</div>
+          </div>
+          <div class="item-desc">${item.desc || ''}</div>
+          <div class="tag-row">
+            <span class="mini-tag ${item.audience === 'both' ? 'both' : 'teacher'}">${item.audience === 'both' ? '🌟 师生双端' : '🧰 课堂专用'}</span>
+            <span class="mini-tag">${cat.label}</span>
+          </div>
+          <button class="btn btn-purple" style="width:100%;margin-top:auto;">🖥️ 全屏打开使用</button>
+        `;
+        card.querySelector('button').addEventListener('click', () => launchGameOrTool(item, currentUser));
+        grid.appendChild(card);
+      });
+    }
+    zonesWrap.appendChild(block);
   });
 }
 
@@ -503,9 +562,20 @@ async function bootstrap() {
       if (latestState.users?.[currentUser.uid]) {
         currentUser = latestState.users[currentUser.uid];
       }
+      // 有弹窗打开时不强行重绘，避免打断正在编辑的表单；iframe 页面已由 notifyAll 自动同步
+      if (document.querySelector('.modal-backdrop')) return;
       const main = document.getElementById('mainContent');
-      if (currentTab === 't_dashboard' && main) {
+      if (!main) return;
+      if (currentTab === 't_dashboard') {
         renderActivityDashboard(main);
+      } else if (currentTab === 't_toolbox') {
+        renderTeacherToolbox(main);
+      } else if (currentTab === 't_gamemgr') {
+        renderGameManager(main, showToast);
+      } else if (currentTab === 't_materials') {
+        void renderTeacherMaterialsPanel(main, currentUser, showToast);
+      } else if (currentTab === 'a_accounts') {
+        renderAdminAccountsPanel(main, showToast);
       }
     }
   });

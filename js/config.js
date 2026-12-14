@@ -57,6 +57,27 @@ export const AUDIENCE_OPTIONS = [
   { id: 'both', label: '🌟 师生双端可见' }
 ];
 
+export const TOOLBOX_CATEGORIES = [
+  { id: 'classroom_tool', label: '🧰 课堂工具' },
+  { id: 'rollcall_tool', label: '🎯 点名工具' },
+  { id: 'classroom_game', label: '🎮 课堂游戏' }
+];
+
+export function inferToolboxCategory(item) {
+  if (!item) return 'classroom_game';
+  if (TOOLBOX_CATEGORIES.some(c => c.id === item.toolboxCategory)) {
+    return item.toolboxCategory;
+  }
+  const id = String(item.id || '');
+  const url = String(item.url || '').toLowerCase();
+  const title = String(item.title || '');
+  if (id.startsWith('p4_') || url.startsWith('page_')) return 'classroom_tool';
+  if (url.includes('picker') || title.includes('点名') || title.includes('探照灯') || title.includes('抽答')) {
+    return 'rollcall_tool';
+  }
+  return 'classroom_game';
+}
+
 export function getGradeLabel(gradeId) {
   return GRADES.find(g => g.id === gradeId)?.label || gradeId || '未分配';
 }

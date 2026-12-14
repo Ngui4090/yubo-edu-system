@@ -2,7 +2,7 @@
 // - 老师端「班级与积分」：只展示班级、分数、宝可梦（含批量修改学生信息）
 // - 学生端「主页」：纯宠物养成主页（展示宠物/HP/饥饿值/积分/经验/喂食/买食物/换展示/背包）
 // - 学生端「图鉴」&「排行」：直接在右侧主区域展示（不再弹窗）
-import { GRADES, getPetStageIndex, getPetStageText, getGradeShort, getTodayStr } from './config.js';
+import { GRADES, getPetStageIndex, getPetStageText, getGradeShort, getTodayStr, formatDuration } from './config.js';
 import {
   getState,
   persistAll,
@@ -13,7 +13,10 @@ import {
   STUDENT_DAILY_TASKS,
   studentFeedPet,
   studentBuyFood,
-  recordStudentTaskComplete
+  ensureTodayRankBaseline,
+  getDailyTaskStatuses,
+  claimDailyTask,
+  getLeaderboardEntries
 } from './storage-adapter.js';
 
 // ==================== 老师端：100% 原版 P4 班级与积分页面（挂载 page_score.html） ====================
@@ -371,18 +374,6 @@ export function renderStudentHome(container, user, { onNavigate, onRefreshShell,
   const fullVal = Math.max(0, Math.min(100, me.fullness ?? 100));
   const inv = me.inventory || {};
 
-  const todayStr = getTodayStr();
-  const stuStats = s.gameStats?.[user.uid] || {};
-  const completedTasksMap = stuStats.completedTasks || {};
-  const dailyTaskStates = STUDENT_DAILY_TASKS.map(t => {
-    const key = `${todayStr}:${t.id}`;
-    const done = t.id === 'daily_login'
-      ? Boolean(stuStats.dailyActiveDates?.[todayStr] || completedTasksMap[key])
-      : Boolean(completedTasksMap[key]);
-    return { ...t, done };
-  });
-  const doneTaskCount = dailyTaskStates.filter(t => t.done).length;
-
   container.innerHTML = `
     <div class="pet-home-grid">
       <!-- 左侧：宠物展示舞台 -->
@@ -403,7 +394,6 @@ export function renderStudentHome(container, user, { onNavigate, onRefreshShell,
           <div style="font-size:26px;font-weight:900;color:#EEF2FF;">${petNameText}</div>
           <div style="font-size:13px;color:#8E9AC2;font-weight:700;margin-top:2px;">${showcasePetObj ? showcasePetObj.displayName : '等待领养'}</div>
           <div style="display:flex;gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap;">
-            <button class="btn btn-green" id="btnHomeFeed">🍖 喂食宠物</button>
             <button class="btn btn-yellow" id="btnHomeBuyFood">🛒 购买食物</button>
           </div>
         </div>
@@ -445,53 +435,22 @@ export function renderStudentHome(container, user, { onNavigate, onRefreshShell,
         <div class="panel-card" style="margin-bottom:0;flex:1;">
           <div class="panel-header" style="margin-bottom:12px;">
             <div class="panel-badge-title">🎒 我的背包</div>
-            <span style="font-size:12px;color:var(--text-muted);font-weight:700;">点击食物可直接喂食宠物</span>
+            <span style="font-size:12px;color:var(--text-muted);font-weight:700;">直接点击任意食物卡片即可立即喂食宠物</span>
           </div>
 
           <div class="bag-items-grid" id="homeBagGrid">
-            ${FOOD_ITEMS.map(f => `
-              <div class="bag-item-card">
-                <div style="font-size:30px;">${f.icon}</div>
-                <div style="font-size:13px;font-weight:900;">${f.name}</div>
-                <div style="font-size:11.5px;color:#8E9AC2;">${f.desc}</div>
-                <div style="font-size:14px;font-weight:900;color:#F5B841;margin:2px 0;">× ${inv[f.key] || 0}</div>
-                <button class="btn btn-sm ${(inv[f.key] || 0) > 0 ? 'btn-green' : ''}" style="width:100%;" data-feed="${f.key}" ${(inv[f.key] || 0) > 0 ? '' : 'disabled'}>喂食</button>
-              </div>
-            `).join('')}
-            <div class="bag-item-card">
-              <div style="font-size:30px;">🎟️</div>
-              <div style="font-size:13px;font-weight:900;">零食兑换券</div>
-              <div style="font-size:11.5px;color:#8E9AC2;">线下兑换奖励</div>
-              <div style="font-size:14px;font-weight:900;color:#2CC8F2;margin:2px 0;">× ${inv.snackVoucher || 0}</div>
-            </div>
-            <div class="bag-item-card">
-              <div style="font-size:30px;">🎮</div>
-              <div style="font-size:13px;font-weight:900;">游戏加时卡</div>
-              <div style="font-size:11.5px;color:#8E9AC2;">课堂特权道具</div>
-              <div style="font-size:14px;font-weight:900;color:#A259FF;margin:2px 0;">× ${inv.gameCard || 0}</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="panel-card" style="margin-bottom:0;">
-          <div class="panel-header" style="margin-bottom:10px;">
-            <div class="panel-badge-title">📋 今日学习任务（${doneTaskCount} / ${dailyTaskStates.length}）</div>
-            <span style="font-size:12px;color:var(--text-muted);font-weight:700;">完成自动同步老师看板</span>
-          </div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;">
-            ${dailyTaskStates.map(t => `
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,0.04);border:1.5px solid ${t.done ? 'rgba(94,224,168,0.45)' : 'rgba(255,255,255,0.1)'};">
-                <div style="min-width:0;">
-                  <div style="font-size:13px;font-weight:900;color:${t.done ? '#5EE0A8' : '#EEF2FF'};">${t.icon} ${t.title}</div>
-                  <div style="font-size:11px;color:#8E9AC2;margin-top:2px;">${t.desc}</div>
+            ${FOOD_ITEMS.map(f => {
+              const cnt = inv[f.key] || 0;
+              return `
+                <div class="bag-item-card ${cnt > 0 ? 'feedable' : 'empty'}" data-feed-card="${f.key}" title="${cnt > 0 ? `点击立即喂食【${f.name}】` : `暂无【${f.name}】，请先购买`}">
+                  <div style="font-size:34px;">${f.icon}</div>
+                  <div style="font-size:14px;font-weight:900;">${f.name}</div>
+                  <div style="font-size:11.5px;color:#8E9AC2;">${f.desc}</div>
+                  <div style="font-size:15px;font-weight:900;color:${cnt > 0 ? '#F5B841' : '#647094'};margin:4px 0;">× ${cnt}</div>
+                  <span class="bag-feed-pill ${cnt > 0 ? 'ready' : ''}">${cnt > 0 ? '🍖 点击喂食' : '暂无库存'}</span>
                 </div>
-                ${t.done
-                  ? `<span class="mini-tag both" style="white-space:nowrap;">✓ 已完成</span>`
-                  : (t.auto
-                    ? `<span class="mini-tag" style="white-space:nowrap;opacity:0.75;">进行中</span>`
-                    : `<button class="btn btn-sm btn-green" data-complete-task="${t.id}" data-task-title="${t.title}" style="white-space:nowrap;">打卡</button>`)}
-              </div>
-            `).join('')}
+              `;
+            }).join('')}
           </div>
         </div>
       </section>
@@ -500,36 +459,85 @@ export function renderStudentHome(container, user, { onNavigate, onRefreshShell,
 
   container.querySelector('#btnHomeSwitchPet').addEventListener('click', () => onNavigate('stu_codex'));
 
-  container.querySelector('#btnHomeFeed').addEventListener('click', () => {
-    const avail = FOOD_ITEMS.find(f => (inv[f.key] || 0) > 0);
-    if (!avail) {
-      showToast('🎒 背包里没有食物啦，请先点击「🛒 购买食物」！');
-      return openBuyFoodModal(me, user, () => { if (onRefreshShell) onRefreshShell(); }, showToast);
-    }
-    const res = studentFeedPet(user.uid, avail.key);
-    if (res.ok) {
-      showToast(`🍖 ${res.msg}`);
-      if (onRefreshShell) onRefreshShell();
-    } else showToast('⚠️ ' + res.error);
-  });
-
   container.querySelector('#btnHomeBuyFood').addEventListener('click', () => {
     openBuyFoodModal(me, user, () => { if (onRefreshShell) onRefreshShell(); }, showToast);
   });
 
-  container.querySelectorAll('[data-feed]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const res = studentFeedPet(user.uid, btn.dataset.feed);
+  container.querySelectorAll('[data-feed-card]').forEach(card => {
+    card.addEventListener('click', () => {
+      const key = card.dataset.feedCard;
+      const cnt = inv[key] || 0;
+      if (cnt <= 0) {
+        const def = FOOD_ITEMS.find(f => f.key === key);
+        showToast(`🎒 背包里没有【${def?.name || '该食物'}】，请先点击「🛒 购买食物」！`);
+        return;
+      }
+      const res = studentFeedPet(user.uid, key);
       if (res.ok) {
         showToast(`🍖 ${res.msg}`);
         if (onRefreshShell) onRefreshShell();
-      } else showToast('⚠️ ' + res.error);
+      } else {
+        showToast('⚠️ ' + res.error);
+      }
     });
   });
+}
 
-  container.querySelectorAll('[data-complete-task]').forEach(btn => {
+// ==================== 学生端「打卡任务」独立页面 ====================
+export function renderStudentTasksPage(container, user, { onRefreshShell, showToast }) {
+  ensureTodayRankBaseline(user.uid);
+  const s = getState();
+  const me = (s.classroomDatabase[user.classId] || []).find(st => st.uid === user.uid || st.name === user.name);
+  const statuses = getDailyTaskStatuses(user.uid);
+  const claimedCount = statuses.filter(t => t.claimed).length;
+  const totalReward = statuses.reduce((sum, t) => sum + t.points, 0);
+  const earnedReward = statuses.filter(t => t.claimed).reduce((sum, t) => sum + t.points, 0);
+
+  container.innerHTML = `
+    <div class="panel-card">
+      <div class="panel-header">
+        <div>
+          <div class="panel-badge-title">📋 每日打卡任务（${claimedCount} / ${statuses.length}）</div>
+          <div style="font-size:12.5px;color:#8E9AC2;font-weight:700;margin-top:4px;">完成对应学习行动后，点击下方「完成」按钮打勾并立即领取积分奖励！</div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+          <span class="mini-tag both" style="font-size:13px;padding:6px 12px;">💰 今日已领：${earnedReward} / ${totalReward} 分</span>
+          <span class="mini-tag student" style="font-size:13px;padding:6px 12px;">当前总积分：${(me?.score || 0).toLocaleString()} 分</span>
+        </div>
+      </div>
+
+      <div class="task-list-grid">
+        ${statuses.map(t => `
+          <div class="task-row-card ${t.claimed ? 'is-claimed' : (t.canClaim ? 'is-ready' : '')}">
+            <div class="task-row-left">
+              <div class="task-icon-box">${t.claimed ? '✅' : t.icon}</div>
+              <div style="min-width:0;">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <span style="font-size:16px;font-weight:900;color:${t.claimed ? '#5EE0A8' : '#EEF2FF'};">${t.title}</span>
+                  <span class="task-points-pill">+${t.points} 积分</span>
+                </div>
+                <div style="font-size:12.5px;color:#9AA6CC;margin-top:4px;">${t.desc}</div>
+                <div style="font-size:12px;color:${t.claimed ? '#5EE0A8' : (t.ready ? '#F5B841' : '#7C88B0')};font-weight:800;margin-top:4px;">
+                  ${t.claimed ? '✓ 今日奖励已领取' : `当前进度：${t.progressText}`}
+                </div>
+              </div>
+            </div>
+            <div class="task-row-right">
+              ${t.claimed
+                ? `<span class="task-done-badge">✔ 已完成</span>`
+                : (t.canClaim
+                  ? `<button class="btn btn-green task-claim-btn" data-claim-task="${t.id}">✓ 完成 (+${t.points}分)</button>`
+                  : `<button class="btn task-locked-btn" disabled>未达成</button>`)}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+
+  container.querySelectorAll('[data-claim-task]').forEach(btn => {
     btn.addEventListener('click', () => {
-      const res = recordStudentTaskComplete(user.uid, btn.dataset.completeTask, btn.dataset.taskTitle);
+      const res = claimDailyTask(user.uid, btn.dataset.claimTask);
       if (res.ok) {
         showToast(res.msg);
         if (onRefreshShell) onRefreshShell();
@@ -670,44 +678,105 @@ export function renderStudentCodexPage(container, user, { onShowcaseChanged, sho
   });
 }
 
-// ==================== 学生端「排行」：右侧主区域直接展示（不再弹窗） ====================
+// ==================== 学生端「排行」：三大榜单（积分/宝可梦数量/游戏时长）× 当年级/全年级 ====================
+let rankBoardType = 'score';   // 'score' | 'pets' | 'gametime'
+let rankScopeMode = 'grade';   // 'grade' | 'all'
+
 export function renderStudentRankPage(container, user) {
   const s = getState();
-  const clsStudents = s.classroomDatabase[user.classId] || [];
-  const clsInfo = s.classroomDatabase.classesList.find(c => c.id === user.classId);
-  const ranked = [...clsStudents].sort((a, b) => (b.score || 0) - (a.score || 0));
+  const ranked = getLeaderboardEntries(s, {
+    scope: rankScopeMode,
+    board: rankBoardType,
+    userGrade: user.grade,
+    userClassId: user.classId
+  });
   const petsDB = window.PET_IMAGE_DATABASE || [];
+  const myIndex = ranked.findIndex(st => st.uid === user.uid);
+  const myEntry = myIndex >= 0 ? ranked[myIndex] : null;
+
+  const boardMeta = {
+    score: { label: '💰 积分榜单', unit: '分' },
+    pets: { label: '🐾 宝可梦数量榜单', unit: '只' },
+    gametime: { label: '⏱️ 游戏时长榜单', unit: '' }
+  };
+
+  const formatMetric = (st) => {
+    if (rankBoardType === 'pets') return `${st.ownedPets} 只`;
+    if (rankBoardType === 'gametime') return formatDuration(st.totalGameSeconds || 0);
+    return `${(st.score || 0).toLocaleString()} 分`;
+  };
 
   container.innerHTML = `
     <div class="panel-card">
-      <div class="panel-header">
-        <div class="panel-badge-title">🏆 ${clsInfo?.name || '本班'}荣誉排行榜</div>
-        <span class="mini-tag both">共 ${ranked.length} 位同学</span>
+      <div class="panel-header" style="align-items:flex-start;">
+        <div>
+          <div class="panel-badge-title">🏆 ${rankScopeMode === 'grade' ? `${getGradeShort(user.grade)} 荣誉排行榜` : '全年级总荣誉排行榜'} · ${boardMeta[rankBoardType].label}</div>
+          <div style="font-size:12.5px;color:#8E9AC2;font-weight:700;margin-top:4px;">
+            共 ${ranked.length} 位同学上榜${myEntry ? ` ｜ 你的当前排名：<b style="color:#F5B841;">第 ${myIndex + 1} 名</b>（${formatMetric(myEntry)}）` : ''}
+          </div>
+        </div>
+        <div class="rank-scope-switch">
+          <button class="chip ${rankScopeMode === 'grade' ? 'active' : ''}" data-rank-scope="grade">🏫 当年级（${getGradeShort(user.grade)}）</button>
+          <button class="chip ${rankScopeMode === 'all' ? 'active' : ''}" data-rank-scope="all">🌍 全年级总榜</button>
+        </div>
       </div>
-      <div class="table-wrap">
-        <table class="gp-feed-table">
-          <thead>
-            <tr><th>排名</th><th>同学</th><th>年级</th><th>展示伙伴</th><th>图鉴数</th><th>总积分</th></tr>
-          </thead>
-          <tbody>
-            ${ranked.map((st, idx) => {
+
+      <div class="filter-bar" style="margin-bottom:16px;">
+        <button class="chip ${rankBoardType === 'score' ? 'active' : ''}" data-rank-board="score">💰 积分榜单</button>
+        <button class="chip ${rankBoardType === 'pets' ? 'active' : ''}" data-rank-board="pets">🐾 宝可梦数量榜单</button>
+        <button class="chip ${rankBoardType === 'gametime' ? 'active' : ''}" data-rank-board="gametime">⏱️ 游戏时长榜单</button>
+      </div>
+
+      <div class="rank-list">
+        ${ranked.length === 0
+          ? `<div style="text-align:center;padding:40px;color:#8E9AC2;font-weight:800;">暂无排行榜数据</div>`
+          : ranked.map((st, idx) => {
               const pObj = petsDB.find(p => p.id === (st.showcasePetId || st.petTypeId));
               const stg = st.showcaseStage ?? getPetStageIndex(st.exp || 0);
-              const ownedN = Object.keys(st.codex || {}).filter(k => Array.isArray(st.codex[k]) && st.codex[k].length > 0).length;
+              const isMe = st.uid === user.uid;
+              const topClass = idx === 0 ? 'rank-1' : idx === 1 ? 'rank-2' : idx === 2 ? 'rank-3' : '';
+              const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`;
               return `
-                <tr class="${st.uid === user.uid ? 'highlight' : ''}">
-                  <td>${idx === 0 ? '🥇 #1' : idx === 1 ? '🥈 #2' : idx === 2 ? '🥉 #3' : '#' + (idx + 1)}</td>
-                  <td><b>${st.name}</b> ${st.uid === user.uid ? '<span class="mini-tag both" style="margin-left:6px;">我</span>' : ''}</td>
-                  <td>${getGradeShort(st.grade || user.grade)}</td>
-                  <td>${pObj ? `${stg === 3 ? pObj.finalName : pObj.name} (${getPetStageText(stg)})` : '未领养'}</td>
-                  <td>${ownedN} 只</td>
-                  <td class="gp-stat-cyan">${(st.score || 0).toLocaleString()} 分</td>
-                </tr>
+                <div class="rank-row ${topClass} ${isMe ? 'is-me' : ''}">
+                  <div class="rank-row-inner">
+                    <div class="rank-pos ${topClass}">${medal}</div>
+                    <div class="rank-main">
+                      <div class="rank-name-line">
+                        <span class="rank-name ${topClass}">${st.name}</span>
+                        ${isMe ? '<span class="mini-tag both" style="margin-left:6px;">我</span>' : ''}
+                      </div>
+                      <div class="rank-sub-meta">
+                        <span>${getGradeShort(st.grade)}</span>
+                        <span>·</span>
+                        <span>${pObj ? `${stg === 3 ? pObj.finalName : pObj.name}` : '未领养'}</span>
+                        <span>·</span>
+                        <span>🐾 ${st.ownedPets} 只</span>
+                        <span>·</span>
+                        <span>💰 ${(st.score || 0).toLocaleString()} 分</span>
+                        <span>·</span>
+                        <span>⏱️ ${formatDuration(st.totalGameSeconds || 0)}</span>
+                      </div>
+                    </div>
+                    <div class="rank-metric ${topClass}">${formatMetric(st)}</div>
+                  </div>
+                </div>
               `;
             }).join('')}
-          </tbody>
-        </table>
       </div>
     </div>
   `;
+
+  container.querySelectorAll('[data-rank-board]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      rankBoardType = btn.dataset.rankBoard;
+      renderStudentRankPage(container, user);
+    });
+  });
+
+  container.querySelectorAll('[data-rank-scope]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      rankScopeMode = btn.dataset.rankScope;
+      renderStudentRankPage(container, user);
+    });
+  });
 }

@@ -1,62 +1,61 @@
 # 育博教育系统 · 项目交接与进度总结 (HANDOFF)
 
 > **项目路径**：`C:\Users\nguiz\.gemini\antigravity\scratch\pokemon-learning-platform`
-> **本地预览启动命令**：`node C:\Users\nguiz\.gemini\antigravity\scratch\pokemon-learning-platform\server.js`（访问 `http://localhost:8080`）
+> **GitHub 仓库**：`https://github.com/Ngui4090/yubo-edu-system`
+> **正式公网地址（Netlify）**：
+> - 🎓 **学生端**：`https://yubo-edu-system.netlify.app/student`（主域名 `/` 同样指向学生端）
+> - 👩‍🏫 **老师端（点击直达免登录）**：`https://yubo-edu-system.netlify.app/teacher`
+> - **Netlify Site ID**：`b28b5f02-3b51-4084-ab97-2ba0b8758f20`（Team: `ngui4090`）
+> **统一云端数据库（新加坡 Supabase）**：`https://miqqybmwkoojbqqdpzdv.supabase.co`（Project ID: `miqqybmwkoojbqqdpzdv`，**严禁连接或修改旧版 Firebase 生产库 `pokemon-classroom-2`**）
 
 ---
 
-## 一、已完成的核心功能
+## 一、今日已完成的核心升级（2026-12-12）
 
-### 1. 架构与真实数据导入 (`mutiara_rini`)
-- **安全约束**：当前运行在纯本地演示模式（`DATA_MODE: 'local'`，`localStorage` + `IndexedDB`），**严禁连接或修改旧版线上生产库 `pokemon-classroom-2`**。
-- **真实数据已导入**（`js/mutiara-rini-data.js`、`js/seed-data.js`、`js/storage-adapter.js`）：
-  - 完整提取了 `mutiara_rini` 分校的 **8 个班级**（自动映射年级：`P1`→`Y1` ~ `P6`→`Y6`、`FORM 2`→`F2`、`Demo`→`Y4`）。
-  - **116 名真实学生**（保留积分、EXP、HP、饱腹度、宠物、图鉴、背包，并自动生成默认密码 `123456` 的登录账号）。
-  - **30 个真实商店商品**（保留在 `page_shop.html` 商店中）。
-  - 在老师/管理员 **「👥 账号管理」** 中新增 **「📥 导入 Firebase JSON 备份」** 按钮，随时可一键导入新备份。
-- **快捷测试账号**（登录页底部）：
-  - `🎓 P2 钟乐芯`、`🎓 P4 罗祤菡`、`☠️ P2 陈歆儿 (HP=0 封锁测试)`、`👩‍🏫 林老师 (teacher1 / 123456)`、`👑 总管理员 (admin / admin123)`。
+### 1. 师生双端独立链接 & 会话完全隔离
+- **🎓 学生端**（`student.html` / `index.html` / `/student`）：
+  - 仅保留学生登录表单（输入 **学生姓名 + 密码**，全员初始密码 `123456`），无任何老师入口。
+  - 学生端顶部右上角提供 **「🔑 修改密码」** 功能，可自助改密并实时写入云端。
+  - 主页新增 **「📋 今日学习任务」** 打卡卡片（自动追踪登录/游玩/阅读 + 一键课后温习打卡）。
+  - 学生喂食宠物 / 购买食物仅同步更新饱腹度、生命值、背包和积分，不再向老师行为流水刷屏汇报。
+- **👩‍🏫 老师端**（`teacher.html` / `/teacher`）：
+  - **点击链接直接进入工作台**（无需输入账号密码），统一为单一老师身份（已移除“总管理员/林老师”区分）。
+  - 顶部栏清爽极简（已移除“共享数据实时同步 / 复制学生链接 / 同步 / 重置演示”多余按钮，同步完全由数据库 Realtime 自动完成）。
+  - **「⚖️ 班级与积分」**（`page_score.html`）：
+    - 移除手动「🌙 每日结算」按钮，统一仅由系统每天中午 **12:00** 自动结算。
+    - 学生弹窗新增 **「✏️ 修改名字」** 按钮，改名实时同步班级与学生登录账号。
+  - **「👥 账号管理」**（`js/teacher-admin-modules.js`）：
+    - 已移除“导入 Firebase JSON 备份”与“批量导入”，仅保留**学生账号管理**、**「➕ 新增学生账号」**、**「📝 批量修改学生」**、**弹窗改名/年级**、**密码重置**及**一键批量升年级**（升年级自动把学生迁移到新年级班级并补建 `FORM 1`/`FORM 3`）。
 
-### 2. 宝可梦素材精细化处理与命名
-- `assets/pets/pet1..pet50/{egg,stage1,stage2,stage3}.png`（共 200 张，4 阶段完整保留）：
-  - 完成全 50 只宝可梦去背景与第二次精修（清除 `pet37`–`pet50` 残留的深蓝灰精灵球圆底、卡片底框、细边条，以及 `pet31/33/34/36/41` 残留白底/手机状态栏），并在 `js/config.js` 加上 `?v=2` 缓存刷新。
-  - **双端名称分离**：
-    - **学生端**：显示识别后的官方简体中文名（`POKEMON_NAMES`）。
-    - **老师端**（`page_score.html` 领养弹窗与提示）：保持使用编号（`1号`–`50号`）。
+### 2. 三端统一至同一个新加坡 Supabase 高并发数据库
+已将**育博教育系统 + Delta Scholar Ops + Shopkeeper Math 2026** 全部统一到 `miqqybmwkoojbqqdpzdv.supabase.co`：
+- **并发安全按行分表**（稳撑 100+ 学生与多位老师同时在线，零互相覆盖）：
+  - `yubo_students`：1 名学生 = 1 行（差量更新，只写变动行）
+  - `yubo_game_stats` + 原子 RPC `yubo_record_game_stat`：1 学生 × 1 游戏 = 1 行（服务端原子累加时长与次数，防挂机每 30 秒及退出时上报）
+  - `yubo_activity_logs`：纯追加写入学生行为流水表
+  - `yubo_platform_sections`：存放低频配置（`classroomMeta` / `gamesAndTools` / `materials` / `platformRules` / `lastDailySettleDate`）
+  - `shopkeeper_students`：Shopkeeper Math 2026 已从 Firebase Firestore 彻底迁至此表（114 名学生已入库并重新部署至 `https://shopkeeper-math-2026.web.app`）
+  - Delta Scholar Ops 原生同库（`profiles`、`raid_history`、`user_question_progress` 等），全员 114 名学生已开通进授权名单。
+- **三端全部开启 Supabase Realtime 毫秒级推送**。
 
-### 3. 学生端 UI（暗夜靛蓝游戏平台风，`body.theme-student`）
-- **护眼暗色系**：全程无刺眼纯白 `#FFFFFF`。
-- **视口锁定与滚动优化**（`css/theme.css?v=3`）：
-  - 顶部栏（左：放大版头像+姓名/LV；中：`育博教育系统`；右：Mutiara Rini 育博教育补习中心 Logo `assets/yubo_logo.jpg` + 退出登录，已移除改密码按钮）与左侧放大版 5 键导航栏（`主页 / 游戏 / 复习 / 图鉴 / 排行`，已移除背包按钮）**始终固定不动**，仅右侧 `.gp-stage` 独立滚动。
-- **核心页面**：
-  - **我的主页**：纯宠物养成界面（展示宠物、HP/饱腹度条、积分、EXP、喂食宠物、购买食物、更换展示宠物、背包物品），无推荐游戏干扰。
-  - **游戏大厅**：已整合 12 款学生游戏（含外链 `Delta Scholar Ops`、`Shopkeeper Math 2026` 与 Excel 词库版《马了个马》等），包含 `Form 3 (F3)` 筛选，支持展示老师上传的游戏封面图。
-  - **复习大厅**：按年级锁定解锁的 5 科漫画/笔记阅读库。
-  - **图鉴 & 排行**：直接在右侧主舞台展示（非弹窗）。图鉴采用**一行 4 格（对应 1 只宝可梦的 4 个形态）**，已解锁显示真身，未拥有显示剪影。
-- **每日 12:00 真实时间自动结算 & 死亡封锁**：
-  - 每天 12:00 准时扣除 50 点饱腹度；饱腹度不足则扣 10 点生命值；当 `hp <= 0` 时，宠物死亡并**全面封锁学生端所有功能**，直至老师在后台点击复活。
+### 3. 两款核心游戏免登录直连（SSO）与老师端学情聚合
+- **免登录直进游戏**：学生在育博游戏大厅点开 **Delta Scholar Ops** 或 **Shopkeeper Math 2026** 时，`js/game-player.js` 自动透传 `?yubo_student=姓名&yubo_grade=年级`，两款游戏均已修改源码并上线，自动跳过登录页直接进入游玩并记录数据到同一 Supabase。
+- **老师端「📊 活跃度看板」三合一**：
+  1. **📊 育博平台总览**：全 12 款游戏游玩次数/有效时长、复习已读、任务打卡与实时行为流水。
+  2. **🚀 Delta Scholar Ops**：通过 Netlify Function (`netlify/functions/delta-proxy.js`) 实时拉取答题正确率、进退步诊断、**分年级高频易错题汇总**与授权名单管理。
+  3. **🏪 Shopkeeper Math 2026**：直连 Supabase `shopkeeper_students` 查看通关数、星级、限时最佳成绩与各店铺进度。
 
-### 4. 老师/教务管理端 UI（原版 P4 卡通画框风，`body.theme-staff`）
-- **统一视觉风格**：所有 7 个顶部横向标签页（`班级与积分`、`商店`、`活跃度看板`、`课堂工具包`、`游戏`、`笔记`、`账号管理`）统一采用原版 P4 暖米色画框、4px 深棕描边、32px 圆角与 3D 立体阴影，已去除刺眼纯白。
-- **精简与重组**：
-  - 删除学生端与老师端的「规则设置」，彻底删除「副本题库 (`page_dungeon.html`)」与「周打卡计划 (`page_weekly.html`)」。
-  - 将「宠物对决、任务打卡、幸运抽奖、课堂安静」连同 5 款点名工具（外星飞船、盲盒、聚光灯、黄金矿工、数字炸弹）全部整合进 **「课堂工具包」**。
-  - **班级与积分 (`page_score.html`)**：完整保留原版 P4 班级卡片与加减积分/EXP/饱腹度/复活弹窗、新增 **「📝 批量修改学生」** 功能，并已修复底部留白问题（全屏自适应撑满）。
-  - **游戏管理**：支持为每个游戏上传/更换 WebP 封面图。
-
----
-
-## 二、待继续事项（下次开发方向）
-1. **细节走查与微调**：继续验收本地 `http://localhost:8080` 的学生端与老师端体验（如仍有视觉或交互微调需求随时修改）。
-2. **内容填充**：在老师端上传各款游戏的专属封面图、补充正式复习漫画/笔记。
-3. **接入全新云端后端并上线**：
-   - 新建独立的 Firebase 项目（Firestore + Authentication）+ Cloudflare R2 图床（绝不碰旧版 `pokemon-classroom-2`）。
-   - 将 `DATA_MODE` 从 `'local'` 切换为云端同步模式，实现老师课堂电脑改分 → 学生在家手机/平板实时同步。
-   - 使用已准备好的 `netlify.toml`、`netlify/functions/admin-users.js`、`netlify/functions/r2-presign.js` 和 `DEPLOY_GUIDE.md` 部署到 Netlify。
+### 4. 图片性能优化 & Netlify 正式发布
+- 将 200 张宝可梦图鉴原图批量压缩为高清 320px 透明 PNG（**97 MB → 15.95 MB，缩小 6 倍**），并开启 `loading="lazy" decoding="async"` + Netlify 1 年 CDN `immutable` 缓存。
+- 已将 3 张游戏封面图（《英文三角洲》《算账大师》《舒尔特专注力训练大师》）从本地迁入 Supabase 云端；新上传封面/笔记自动以压缩 WebP 存云端，跨设备立即可见。
+- 已通过 Netlify 插件正式发布至 `https://yubo-edu-system.netlify.app`，实测 `/student`、`/teacher`、`/api/integrations/delta/overview` 均返回 `HTTP 200`。
 
 ---
 
-## 三、开发注意点（给下一个 AI 会话）
-- 本机 Windows 上的 `python` 是无效商店占位符，请使用 `node` 或 PowerShell C# 脚本。
-- 修改 `css/theme.css` 或图片资源后，记得递增 `index.html` / `js/config.js` 中的 `?v=N` 防止浏览器缓存。
-- `server.js` 若未运行，可通过 `node C:\Users\nguiz\.gemini\antigravity\scratch\pokemon-learning-platform\server.js` 启动在 `8080` 端口。
+## 二、后续待办与开发注意点
+1. **继续验收线上公网版**：在手机/平板/电脑实测 `https://yubo-edu-system.netlify.app/student` 与 `/teacher` 的真实课堂体验。
+2. **内容补充**：在老师端继续上传其余游戏封面图与正式复习漫画/笔记。
+3. **开发注意点**：
+   - 本机 Windows 上 `npx` 需使用 `npx.cmd`，`python` 不可用请使用 `node` 或 PowerShell 脚本。
+   - 后续修改代码后，推送 GitHub (`Ngui4090/yubo-edu-system`) 并通过 Netlify MCP 部署到站点 ID `b28b5f02-3b51-4084-ab97-2ba0b8758f20` 即可更新公网。
+   - 修改 `js/*.js` 或 `css/theme.css` 后记得递增 HTML 中的 `?v=N` 缓存版本号。

@@ -302,6 +302,15 @@ body.theme-student #appRoot {
 }
 .gp-icon-btn:hover { color: #EEF2FF; border-color: #4E7BFF; }
 .gp-icon-btn.danger:hover { color: #F05E6E; border-color: #F05E6E; }
+.gp-icon-btn.gp-text-btn {
+  width: auto;
+  padding: 0 13px;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #D8E0F6;
+  white-space: nowrap;
+}
 
 /* 主体布局：放大的左侧竖向按键栏固定不动 + 右侧大舞台独立上下滚动 */
 .gp-body {
@@ -442,14 +451,41 @@ body.theme-student #appRoot {
 }
 .bag-item-card {
   background: #171D36;
-  border: 1px solid #2D3866;
+  border: 1.5px solid #2D3866;
   border-radius: 14px;
-  padding: 10px;
+  padding: 12px 10px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
   text-align: center;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.bag-item-card.feedable {
+  cursor: pointer;
+  border-color: rgba(94, 224, 168, 0.42);
+}
+.bag-item-card.feedable:hover {
+  transform: translateY(-3px);
+  border-color: #5EE0A8;
+  box-shadow: 0 8px 20px rgba(56, 211, 159, 0.2);
+}
+.bag-item-card.feedable:active { transform: scale(0.97); }
+.bag-item-card.empty {
+  cursor: pointer;
+  opacity: 0.7;
+}
+.bag-feed-pill {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #7C88B0;
+}
+.bag-feed-pill.ready {
+  background: rgba(56, 211, 159, 0.18);
+  color: #5EE0A8;
 }
 
 /* ==================== 游戏大厅：渐变海报卡 & 支持老师上传游戏封面图 ==================== */
@@ -523,6 +559,217 @@ body.theme-student #appRoot {
 .gp-feed-table tr td:last-child { border-radius: 0 12px 12px 0; }
 .gp-feed-table tr.highlight td { background: #232E62; color: #EEF3FF; }
 .gp-stat-cyan { color: #38D39F; font-weight: 900; }
+
+/* ==================== 排行榜卡片与前三名流光边框（简约线条感） ==================== */
+.rank-scope-switch { display: flex; gap: 8px; flex-wrap: wrap; }
+.rank-list { display: flex; flex-direction: column; gap: 10px; }
+
+.rank-row {
+  position: relative;
+  border-radius: 16px;
+  padding: 1.5px;
+  background: #28335E;
+  overflow: hidden;
+  transition: transform 0.18s ease;
+}
+.rank-row:hover { transform: translateY(-1px); }
+.rank-row-inner {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 13px 18px;
+  border-radius: 14.5px;
+  background: #181E38;
+}
+.rank-row.is-me .rank-row-inner {
+  background: #202B58;
+}
+
+/* 流光细线动画 */
+@keyframes metallicShimmer {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 220% 50%; }
+}
+
+.rank-row.rank-1 {
+  padding: 2px;
+  background: linear-gradient(110deg, #9A721C 0%, #F5D061 25%, #FFF6C8 42%, #D4AF37 60%, #9A721C 85%, #F5D061 100%);
+  background-size: 220% 220%;
+  animation: metallicShimmer 3.6s linear infinite;
+  box-shadow: 0 0 18px rgba(245, 208, 97, 0.22);
+}
+.rank-row.rank-1 .rank-row-inner {
+  padding: 18px 20px;
+  background: linear-gradient(135deg, #211F33 0%, #191E36 100%);
+}
+
+.rank-row.rank-2 {
+  padding: 2px;
+  background: linear-gradient(110deg, #6E7C94 0%, #CBD5E1 25%, #FFFFFF 42%, #94A3B8 60%, #6E7C94 85%, #CBD5E1 100%);
+  background-size: 220% 220%;
+  animation: metallicShimmer 4.2s linear infinite;
+  box-shadow: 0 0 16px rgba(203, 213, 225, 0.18);
+}
+.rank-row.rank-2 .rank-row-inner {
+  padding: 16px 20px;
+  background: linear-gradient(135deg, #1E243C 0%, #181E38 100%);
+}
+
+.rank-row.rank-3 {
+  padding: 2px;
+  background: linear-gradient(110deg, #7C441B 0%, #D9955B 25%, #FFE0C2 42%, #B87333 60%, #7C441B 85%, #D9955B 100%);
+  background-size: 220% 220%;
+  animation: metallicShimmer 4.8s linear infinite;
+  box-shadow: 0 0 14px rgba(217, 149, 91, 0.18);
+}
+.rank-row.rank-3 .rank-row-inner {
+  padding: 16px 20px;
+  background: linear-gradient(135deg, #221D32 0%, #181E38 100%);
+}
+
+.rank-pos {
+  width: 52px;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 900;
+  color: #8E9AC2;
+  flex-shrink: 0;
+}
+.rank-pos.rank-1, .rank-pos.rank-2, .rank-pos.rank-3 { font-size: 28px; }
+
+.rank-main { flex: 1; min-width: 0; }
+.rank-name-line { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.rank-name {
+  font-size: 14px;
+  font-weight: 900;
+  color: #E6ECFF;
+  line-height: 1.2;
+}
+/* 第一名、第二名、第三名名字放大为两倍 (14px -> 28px) */
+.rank-name.rank-1 { font-size: 28px; color: #FFE382; letter-spacing: 0.5px; }
+.rank-name.rank-2 { font-size: 28px; color: #F1F5F9; letter-spacing: 0.5px; }
+.rank-name.rank-3 { font-size: 28px; color: #F4B982; letter-spacing: 0.5px; }
+
+.rank-sub-meta {
+  margin-top: 5px;
+  font-size: 12px;
+  color: #8490B8;
+  font-weight: 700;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rank-metric {
+  font-size: 16px;
+  font-weight: 900;
+  color: #38D39F;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.rank-metric.rank-1 { font-size: 22px; color: #FFD766; }
+.rank-metric.rank-2 { font-size: 21px; color: #E2E8F0; }
+.rank-metric.rank-3 { font-size: 20px; color: #E8A66D; }
+
+/* ==================== 独立打卡任务页样式 ==================== */
+.task-list-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.task-row-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: #171D36;
+  border: 1.5px solid #2A3562;
+  transition: border-color 0.2s ease, transform 0.16s ease;
+}
+.task-row-card.is-ready {
+  border-color: rgba(245, 184, 65, 0.65);
+  background: linear-gradient(135deg, rgba(245, 184, 65, 0.08), #171D36 60%);
+}
+.task-row-card.is-claimed {
+  border-color: rgba(94, 224, 168, 0.45);
+  background: linear-gradient(135deg, rgba(56, 211, 159, 0.08), #171D36 60%);
+}
+.task-row-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.task-icon-box {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  flex-shrink: 0;
+}
+.task-points-pill {
+  font-size: 12px;
+  font-weight: 900;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(245, 184, 65, 0.18);
+  color: #F5B841;
+  border: 1px solid rgba(245, 184, 65, 0.35);
+}
+.task-row-right { flex-shrink: 0; }
+.task-done-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 16px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #5EE0A8;
+  background: rgba(56, 211, 159, 0.16);
+  border: 1px solid rgba(56, 211, 159, 0.4);
+}
+.task-locked-btn {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.rail-badge-dot {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #F05E6E;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ==================== 老师端课堂工具包分区头 ==================== */
+.toolbox-zone-block {
+  margin-bottom: 20px;
+}
+.toolbox-zone-block:last-child { margin-bottom: 0; }
+.toolbox-zone-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 16px;
+  font-weight: 900;
+  color: #5A3E2D;
+  padding: 8px 14px;
+  margin-bottom: 12px;
+  background: #FDF8EC;
+  border: 2px solid #E5D4B3;
+  border-radius: 14px;
+}
 
 /* ==========================================================================
    老师端：原 P4 压缩包卡通教务美术风 + 顶部横向 7 大导航栏

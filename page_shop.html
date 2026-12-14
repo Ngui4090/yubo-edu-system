@@ -174,9 +174,10 @@
         }
 
         const DEFAULT_PRESET_ITEMS = [
-            { id: 'preset_1', icon: '🍞', title: '香甜小面包', desc: '投喂给宠物恢复 20 饱腹', cost: 10, isPreset: true },
-            { id: 'preset_2', icon: '🍕', title: '美味大披萨', desc: '投喂给宠物恢复 50 饱腹', cost: 25, isPreset: true },
-            { id: 'preset_3', icon: '💖', title: '治愈药水', desc: '给宠物恢复 20 生命值(HP)', cost: 30, isPreset: true }
+            { id: 'preset_1', icon: '🍞', title: '香甜面包', desc: '投喂给宠物恢复 20 饱腹', cost: 15, isPreset: true },
+            { id: 'preset_biscuit', icon: '🍪', title: '能量饼干', desc: '投喂给宠物恢复 10 生命值(HP)', cost: 20, isPreset: true },
+            { id: 'preset_2', icon: '🍕', title: '豪华披萨', desc: '投喂给宠物恢复 50 饱腹', cost: 25, isPreset: true },
+            { id: 'preset_3', icon: '🧪', title: '活力药水', desc: '给宠物恢复 30 生命值(HP)', cost: 50, isPreset: true }
         ];
 
         window.onParentDatabaseUpdate = function() {
@@ -301,9 +302,10 @@
             if (student.score < cost) return alert(`积分不足！购买需要 ${cost} 积分！`);
 
             student.score -= cost;
-            student.inventory = student.inventory || { bread: 0, pizza: 0, potion: 0 };
+            student.inventory = student.inventory || { bread: 0, biscuit: 0, pizza: 0, potion: 0 };
 
             if (itemId === 'preset_1') student.inventory.bread = (student.inventory.bread || 0) + 1;
+            if (itemId === 'preset_biscuit') student.inventory.biscuit = (student.inventory.biscuit || 0) + 1;
             if (itemId === 'preset_2') student.inventory.pizza = (student.inventory.pizza || 0) + 1;
             if (itemId === 'preset_3') student.inventory.potion = (student.inventory.potion || 0) + 1;
 

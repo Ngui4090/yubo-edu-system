@@ -4,6 +4,8 @@ import {
   GRADES,
   SUBJECTS,
   AUDIENCE_OPTIONS,
+  TOOLBOX_CATEGORIES,
+  inferToolboxCategory,
   getGradeShort,
   formatDuration,
   formatTimeAgo,
@@ -66,12 +68,37 @@ function findLocalStudentBadge(name, s) {
   return `<span class="mini-tag student" style="margin-left:6px;">${getGradeShort(stu.grade)}${cls ? ' · ' + cls.name : ''}</span>`;
 }
 
+function getLiveGameMeta(gameId, fallbackIcon, fallbackTitle) {
+  const s = getState();
+  const g = (s.gamesAndTools || []).find(item => item.id === gameId);
+  return {
+    icon: g?.icon || fallbackIcon,
+    title: g?.title || fallbackTitle
+  };
+}
+
+function resolveLogDisplay(log, s, gameLookup, materialLookup) {
+  const liveStuName = (log.uid && s.users?.[log.uid]?.name) || log.studentName || log.uid;
+  let liveTitle = log.title || log.type;
+  if (log.gameId && gameLookup[log.gameId]) {
+    const g = gameLookup[log.gameId];
+    if (log.type === 'game_enter') liveTitle = `${g.icon || '🎮'} 开始游玩《${g.title}》`;
+    else if (log.type === 'game_finish') liveTitle = `${g.icon || '🎮'} 完成游玩《${g.title}》`;
+  } else if (log.materialId && materialLookup[log.materialId]) {
+    const m = materialLookup[log.materialId];
+    if (log.type === 'material_read') liveTitle = `📖 阅读复习笔记《${m.title}》`;
+  }
+  return { studentName: liveStuName, title: liveTitle };
+}
+
 function renderDashSubNav(container) {
+  const deltaMeta = getLiveGameMeta('g_delta', '🚀', 'Delta Scholar Ops');
+  const shopMeta = getLiveGameMeta('g_shopkeeper', '🏪', 'Shopkeeper Math 2026');
   return `
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
       <button class="btn ${dashSubTab === 'platform' ? 'btn-primary' : ''}" data-dash-sub="platform">📊 育博平台总览（游玩时长与任务）</button>
-      <button class="btn ${dashSubTab === 'delta' ? 'btn-purple' : ''}" data-dash-sub="delta">🚀 Delta Scholar Ops（进退步与错词）</button>
-      <button class="btn ${dashSubTab === 'shopkeeper' ? 'btn-green' : ''}" data-dash-sub="shopkeeper">🏪 Shopkeeper Math 2026（闯关与进退步）</button>
+      <button class="btn ${dashSubTab === 'delta' ? 'btn-purple' : ''}" data-dash-sub="delta">${deltaMeta.icon} ${deltaMeta.title}（进退步与错词）</button>
+      <button class="btn ${dashSubTab === 'shopkeeper' ? 'btn-green' : ''}" data-dash-sub="shopkeeper">${shopMeta.icon} ${shopMeta.title}（闯关与进退步）</button>
     </div>
   `;
 }
@@ -108,7 +135,7 @@ export function renderActivityDashboard(container) {
     const totalSec = gamesEntries.reduce((sum, [, g]) => sum + (g.totalSeconds || 0), 0);
     const active7d = countActiveDaysLast7(st.dailyActiveDates || {});
     const readCount = Object.keys(st.readMaterialIds || {}).length;
-    const tasksCount = Object.keys(st.completedTasks || {}).length;
+    const tasksCount = Object.keys(st.completedTasks || {}).filter(k => !k.startsWith('_')).length;
     return {
       ...stu,
       className: classMap[stu.classId] || '未分班',
@@ -135,6 +162,10 @@ export function renderActivityDashboard(container) {
 
   const filteredUids = new Set(filtered.map(r => r.uid));
   const recentLogs = (s.activityLogs || []).filter(log => !log.uid || filteredUids.has(log.uid)).slice(0, 25);
+  const gameLookup = {};
+  (s.gamesAndTools || []).forEach(g => { gameLookup[g.id] = g; });
+  const materialLookup = {};
+  (s.materials || []).forEach(m => { materialLookup[m.id] = m; });
 
   container.innerHTML = `
     ${renderDashSubNav(container)}
@@ -188,14 +219,17 @@ export function renderActivityDashboard(container) {
             <table class="data-table">
               <thead><tr><th>时间</th><th>学生</th><th>行为 / 任务内容</th><th>详情</th></tr></thead>
               <tbody>
-                ${recentLogs.map(log => `
-                  <tr>
-                    <td style="white-space:nowrap;">${formatTimeAgo(log.at)}</td>
-                    <td><b>${log.studentName || log.uid}</b></td>
-                    <td>${log.title || log.type}</td>
-                    <td style="color:var(--text-muted);">${log.detail || '-'}</td>
-                  </tr>
-                `).join('')}
+                ${recentLogs.map(log => {
+                  const disp = resolveLogDisplay(log, s, gameLookup, materialLookup);
+                  return `
+                    <tr>
+                      <td style="white-space:nowrap;">${formatTimeAgo(log.at)}</td>
+                      <td><b>${disp.studentName}</b></td>
+                      <td>${disp.title}</td>
+                      <td style="color:var(--text-muted);">${log.detail || '-'}</td>
+                    </tr>
+                  `;
+                }).join('')}
               </tbody>
             </table>
           </div>`}
@@ -224,10 +258,13 @@ export function renderActivityDashboard(container) {
 }
 
 function openStudentGameDetailModal(studentRow, gamesList, allLogs = []) {
+  const s = getState();
   const modal = document.createElement('div');
   modal.className = 'modal-backdrop';
   const gameLookup = {};
   gamesList.forEach(g => { gameLookup[g.id] = g; });
+  const materialLookup = {};
+  (s.materials || []).forEach(m => { materialLookup[m.id] = m; });
   const entries = Object.entries(studentRow.gamesMap || {});
   const myLogs = allLogs.filter(l => l.uid === studentRow.uid).slice(0, 20);
 
@@ -264,13 +301,16 @@ function openStudentGameDetailModal(studentRow, gamesList, allLogs = []) {
         : `<table class="data-table">
             <thead><tr><th>时间</th><th>行动 / 任务</th><th>详情</th></tr></thead>
             <tbody>
-              ${myLogs.map(l => `
-                <tr>
-                  <td style="white-space:nowrap;">${formatTimeAgo(l.at)}</td>
-                  <td><b>${l.title || l.type}</b></td>
-                  <td style="color:var(--text-muted);">${l.detail || '-'}</td>
-                </tr>
-              `).join('')}
+              ${myLogs.map(l => {
+                const disp = resolveLogDisplay(l, s, gameLookup, materialLookup);
+                return `
+                  <tr>
+                    <td style="white-space:nowrap;">${formatTimeAgo(l.at)}</td>
+                    <td><b>${disp.title}</b></td>
+                    <td style="color:var(--text-muted);">${l.detail || '-'}</td>
+                  </tr>
+                `;
+              }).join('')}
             </tbody>
           </table>`}
     </div>
@@ -348,7 +388,7 @@ async function renderDeltaCloudAnalytics(container, forceRefresh = false) {
     <div class="panel-card">
       <div class="panel-header">
         <div>
-          <div class="panel-badge-title">🚀 Delta Scholar Ops · 分年级学情与错题分析</div>
+          <div class="panel-badge-title">${getLiveGameMeta('g_delta', '🚀', 'Delta Scholar Ops').icon} ${getLiveGameMeta('g_delta', '🚀', 'Delta Scholar Ops').title} · 分年级学情与错题分析</div>
           <div style="font-size:12px;color:var(--text-muted);font-weight:700;margin-top:4px;">
             已自动合并教师端权限 · 数据源：<a href="${deltaCache.source}" target="_blank" rel="noopener">${deltaCache.source}</a>（${deltaCache.database}）
           </div>
@@ -676,7 +716,7 @@ async function renderShopkeeperCloudAnalytics(container, forceRefresh = false) {
     <div class="panel-card">
       <div class="panel-header">
         <div>
-          <div class="panel-badge-title">🏪 Shopkeeper Math 2026 · 云端数学闯关与进退步看板</div>
+          <div class="panel-badge-title">${getLiveGameMeta('g_shopkeeper', '🏪', 'Shopkeeper Math 2026').icon} ${getLiveGameMeta('g_shopkeeper', '🏪', 'Shopkeeper Math 2026').title} · 云端数学闯关与进退步看板</div>
           <div style="font-size:12px;color:var(--text-muted);font-weight:700;margin-top:4px;">
             已直连云端学生表 · 数据源：<a href="${shopkeeperCache.source}" target="_blank" rel="noopener">${shopkeeperCache.source}</a>（${shopkeeperCache.database}）
           </div>
@@ -788,6 +828,7 @@ export function renderGameManager(container, showToast) {
               <th>链接 / 路径</th>
               <th>适用年级</th>
               <th>可见对象（核心分类）</th>
+              <th>课堂工具包分区</th>
               <th>上架状态</th>
               <th>操作</th>
             </tr>
@@ -805,6 +846,7 @@ export function renderGameManager(container, showToast) {
 
   const tbody = container.querySelector('#gameMgrBody');
   s.gamesAndTools.forEach(item => {
+    const currentCat = inferToolboxCategory(item);
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td>
@@ -816,6 +858,11 @@ export function renderGameManager(container, showToast) {
       <td>
         <select class="select aud-select" style="padding:5px 8px;font-size:12.5px;min-width:155px;">
           ${AUDIENCE_OPTIONS.map(opt => `<option value="${opt.id}" ${item.audience === opt.id ? 'selected' : ''}>${opt.label}</option>`).join('')}
+        </select>
+      </td>
+      <td>
+        <select class="select cat-select" style="padding:5px 8px;font-size:12.5px;min-width:128px;">
+          ${TOOLBOX_CATEGORIES.map(opt => `<option value="${opt.id}" ${currentCat === opt.id ? 'selected' : ''}>${opt.label}</option>`).join('')}
         </select>
       </td>
       <td>
@@ -831,6 +878,10 @@ export function renderGameManager(container, showToast) {
     tr.querySelector('.aud-select').addEventListener('change', (e) => {
       saveGameOrTool({ ...item, audience: e.target.value });
       showToast(`已将《${item.title}》切换为：${AUDIENCE_OPTIONS.find(o => o.id === e.target.value)?.label}`);
+    });
+    tr.querySelector('.cat-select').addEventListener('change', (e) => {
+      saveGameOrTool({ ...item, toolboxCategory: e.target.value });
+      showToast(`已将《${item.title}》分配至：${TOOLBOX_CATEGORIES.find(o => o.id === e.target.value)?.label}`);
     });
     tr.querySelector('.btn-toggle').addEventListener('click', () => {
       saveGameOrTool({ ...item, enabled: !item.enabled });
@@ -866,10 +917,13 @@ async function openEditGameModal(existing, onSaved) {
         <button class="btn btn-sm" id="btnCloseGm">✕</button>
       </div>
       <div class="field-group"><label class="field-label">名称</label><input class="input" id="gmTitle" value="${existing?.title || ''}" placeholder="例如：单词消消乐" /></div>
-      <div style="display:grid;grid-template-columns:100px 1fr;gap:10px;">
+      <div style="display:grid;grid-template-columns:90px 1fr 1fr;gap:10px;">
         <div class="field-group"><label class="field-label">图标</label><input class="input" id="gmIcon" value="${existing?.icon || '🎮'}" /></div>
         <div class="field-group"><label class="field-label">可见对象</label>
           <select class="select" id="gmAudience">${AUDIENCE_OPTIONS.map(o => `<option value="${o.id}" ${(existing?.audience || 'student') === o.id ? 'selected' : ''}>${o.label}</option>`).join('')}</select>
+        </div>
+        <div class="field-group"><label class="field-label">课堂工具包分区</label>
+          <select class="select" id="gmToolboxCategory">${TOOLBOX_CATEGORIES.map(o => `<option value="${o.id}" ${inferToolboxCategory(existing) === o.id ? 'selected' : ''}>${o.label}</option>`).join('')}</select>
         </div>
       </div>
       <div class="field-group">
@@ -937,6 +991,7 @@ async function openEditGameModal(existing, onSaved) {
       url,
       desc: modal.querySelector('#gmDesc').value.trim(),
       audience: modal.querySelector('#gmAudience').value,
+      toolboxCategory: modal.querySelector('#gmToolboxCategory').value,
       grades: Array.from(selectedGrades),
       subject: existing?.subject || '综合',
       enabled: existing ? existing.enabled : true

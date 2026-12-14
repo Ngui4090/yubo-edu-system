@@ -1149,10 +1149,13 @@ export function loginStaff(username, password) {
 function recordStudentLogin(user) {
   const s = getState();
   const now = Date.now();
+  const today = getTodayStr(new Date(now));
   user.lastLoginAt = now;
   const st = ensureLocalStudentStats(s, user.uid, now);
   st.lastLoginAt = now;
-  st.dailyActiveDates[getTodayStr(new Date(now))] = true;
+  st.dailyActiveDates[today] = true;
+  const prog = getOrInitDailyProgress(s, user.uid, today);
+  prog.login = true;
   const logEntry = {
     id: `act_${now}_${Math.random().toString(36).slice(2, 6)}`,
     at: now,
@@ -1198,13 +1201,260 @@ export function changeOwnPassword(uid, oldPwd, newPwd) {
   return { ok: true };
 }
 
-// ==================== 学生行为、游戏时长与每日任务统计 ====================
+// ==================== 学生行为、游戏时长、排行榜计算与每日打卡任务 ====================
 export const STUDENT_DAILY_TASKS = [
-  { id: 'daily_login', icon: '☀️', title: '每日登录学习系统', desc: '进入学生端自动完成', auto: true },
-  { id: 'daily_game', icon: '🎮', title: '完成 1 场学习游戏', desc: '进入任意益智游戏游玩', auto: true },
-  { id: 'daily_read', icon: '📖', title: '阅读 1 篇复习笔记', desc: '在复习大厅阅读任意笔记', auto: true },
-  { id: 'daily_homework', icon: '✅', title: '今日课后温习打卡', desc: '温习完今日功课后点击打卡', auto: false }
+  { id: 'daily_login', icon: '☀️', title: '登录系统', desc: '今日登录育博学习系统即可领取', points: 10 },
+  { id: 'daily_game', icon: '🎮', title: '游玩一次游戏', desc: '进入任意学习游戏游玩 1 次', points: 10 },
+  { id: 'daily_game_1min', icon: '⏱️', title: '游玩时长 1 分钟', desc: '今日累计有效游戏时长满 60 秒', points: 20 },
+  { id: 'daily_read', icon: '📖', title: '查看复习笔记', desc: '在复习大厅打开任意漫画或笔记', points: 20 },
+  { id: 'daily_feed', icon: '🍖', title: '喂食宠物', desc: '在主页背包点击食物喂食一次宠物', points: 5 },
+  { id: 'daily_rank_up_5', icon: '🏆', title: '排行榜上升 5 个排名', desc: '今日三大榜单任意一个上升满 5 名（系统后台自动检测）', points: 100 }
 ];
+
+export function countStudentOwnedPets(stu) {
+  if (!stu) return 0;
+  const set = new Set();
+  if (stu.codex && typeof stu.codex === 'object') {
+    for (const [petId, stages] of Object.entries(stu.codex)) {
+      if (Array.isArray(stages) && stages.length > 0) set.add(petId);
+    }
+  }
+  if (stu.petTypeId) set.add(stu.petTypeId);
+  return set.size;
+}
+
+export function getStudentTotalGameSeconds(s, uid) {
+  const games = s?.gameStats?.[uid]?.games || {};
+  return Object.values(games).reduce((sum, g) => sum + (Number(g?.totalSeconds) || 0), 0);
+}
+
+export function getStudentTotalGamePlays(s, uid) {
+  const games = s?.gameStats?.[uid]?.games || {};
+  return Object.values(games).reduce((sum, g) => sum + (Number(g?.plays) || 0), 0);
+}
+
+export function getLeaderboardEntries(s, { scope = 'grade', board = 'score', userGrade = '', userClassId = '' } = {}) {
+  const db = s?.classroomDatabase || {};
+  const classesList = Array.isArray(db.classesList) ? db.classesList : [];
+  const seen = new Set();
+  const allStudents = [];
+
+  for (const cls of classesList) {
+    if (isDemoClassObj(cls)) continue;
+    for (const stu of (db[cls.id] || [])) {
+      const key = stu.uid || `${cls.id}_${stu.id}_${stu.name}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const u = stu.uid ? s.users?.[stu.uid] : null;
+      const grade = stu.grade || u?.grade || inferGradeFromClassNameLocal(cls.name);
+      allStudents.push({
+        ...stu,
+        classId: cls.id,
+        className: cls.name,
+        grade,
+        ownedPets: countStudentOwnedPets(stu),
+        totalGameSeconds: stu.uid ? getStudentTotalGameSeconds(s, stu.uid) : 0,
+        totalGamePlays: stu.uid ? getStudentTotalGamePlays(s, stu.uid) : 0
+      });
+    }
+  }
+
+  let list = allStudents;
+  if (scope === 'grade') {
+    const byGrade = userGrade ? allStudents.filter(st => st.grade === userGrade) : [];
+    list = byGrade.length > 0 ? byGrade : allStudents.filter(st => st.classId === userClassId);
+  }
+
+  list.sort((a, b) => {
+    if (board === 'pets') {
+      return (b.ownedPets - a.ownedPets) || ((b.score || 0) - (a.score || 0));
+    }
+    if (board === 'gametime') {
+      return (b.totalGameSeconds - a.totalGameSeconds) || (b.totalGamePlays - a.totalGamePlays) || ((b.score || 0) - (a.score || 0));
+    }
+    return ((b.score || 0) - (a.score || 0)) || (b.ownedPets - a.ownedPets);
+  });
+
+  return list;
+}
+
+export function computeStudentRanks(s, uid) {
+  const u = s?.users?.[uid];
+  const grade = u?.grade || '';
+  const classId = u?.classId || '';
+  const boards = ['score', 'pets', 'gametime'];
+  const result = { grade: {}, all: {} };
+  for (const scope of ['grade', 'all']) {
+    for (const board of boards) {
+      const list = getLeaderboardEntries(s, { scope, board, userGrade: grade, userClassId: classId });
+      const idx = list.findIndex(st => st.uid === uid);
+      result[scope][board] = idx >= 0 ? idx + 1 : null;
+    }
+  }
+  return result;
+}
+
+function getOrInitDailyProgress(s, uid, today = getTodayStr()) {
+  const st = ensureLocalStudentStats(s, uid, Date.now());
+  const pKey = `_progress_${today}`;
+  if (!st.completedTasks[pKey] || typeof st.completedTasks[pKey] !== 'object') {
+    st.completedTasks[pKey] = {
+      login: true,
+      gamePlays: 0,
+      gameSeconds: 0,
+      readCount: 0,
+      feedCount: 0,
+      rankBaseline: computeStudentRanks(s, uid)
+    };
+  } else if (!st.completedTasks[pKey].rankBaseline) {
+    st.completedTasks[pKey].rankBaseline = computeStudentRanks(s, uid);
+  }
+  return st.completedTasks[pKey];
+}
+
+export function ensureTodayRankBaseline(uid) {
+  const s = getState();
+  const today = getTodayStr();
+  const st = ensureLocalStudentStats(s, uid, Date.now());
+  const pKey = `_progress_${today}`;
+  const existed = Boolean(st.completedTasks[pKey] && st.completedTasks[pKey].rankBaseline);
+  const prog = getOrInitDailyProgress(s, uid, today);
+  prog.login = true;
+  if (!existed) {
+    saveLocalCacheOnly();
+    if (supabaseConnected) void sbUpsertSingleStudent(uid);
+  }
+  return prog;
+}
+
+export function getDailyTaskStatuses(uid) {
+  const s = getState();
+  const today = getTodayStr();
+  const st = ensureLocalStudentStats(s, uid, Date.now());
+  const prog = getOrInitDailyProgress(s, uid, today);
+  const currentRanks = computeStudentRanks(s, uid);
+  const baseRanks = prog.rankBaseline || currentRanks;
+
+  const boardNames = { score: '积分榜', pets: '宝可梦数量榜', gametime: '游戏时长榜' };
+  let bestRankGain = 0;
+  let bestRankBoardText = '';
+  for (const scope of ['grade', 'all']) {
+    const scopeLabel = scope === 'grade' ? '本年级' : '全年级';
+    for (const board of ['score', 'pets', 'gametime']) {
+      const bRank = baseRanks?.[scope]?.[board];
+      const cRank = currentRanks?.[scope]?.[board];
+      if (typeof bRank === 'number' && typeof cRank === 'number') {
+        const gain = bRank - cRank;
+        if (gain > bestRankGain) {
+          bestRankGain = gain;
+          bestRankBoardText = `${scopeLabel}${boardNames[board]}上升 ${gain} 名（#${bRank} → #${cRank}）`;
+        }
+      }
+    }
+  }
+
+  return STUDENT_DAILY_TASKS.map(task => {
+    const claimed = Boolean(st.completedTasks?.[`${today}:${task.id}`]);
+    let ready = false;
+    let progressText = '';
+
+    if (task.id === 'daily_login') {
+      ready = Boolean(prog.login || st.dailyActiveDates?.[today]);
+      progressText = ready ? '今日已登录' : '未登录';
+    } else if (task.id === 'daily_game') {
+      const plays = Number(prog.gamePlays) || 0;
+      ready = plays >= 1;
+      progressText = `今日已游玩 ${plays} / 1 次`;
+    } else if (task.id === 'daily_game_1min') {
+      const sec = Number(prog.gameSeconds) || 0;
+      ready = sec >= 60;
+      progressText = `今日有效时长 ${Math.min(sec, 60)} / 60 秒`;
+    } else if (task.id === 'daily_read') {
+      const reads = Number(prog.readCount) || 0;
+      ready = reads >= 1;
+      progressText = `今日已阅读 ${reads} / 1 篇`;
+    } else if (task.id === 'daily_feed') {
+      const feeds = Number(prog.feedCount) || 0;
+      ready = feeds >= 1;
+      progressText = `今日已喂食 ${feeds} / 1 次`;
+    } else if (task.id === 'daily_rank_up_5') {
+      ready = bestRankGain >= 5;
+      progressText = bestRankGain > 0
+        ? `最高进步：${bestRankBoardText}`
+        : '今日三大榜单暂未上升 5 个排名';
+    }
+
+    return {
+      ...task,
+      claimed,
+      ready,
+      canClaim: !claimed && ready,
+      progressText
+    };
+  });
+}
+
+export function claimDailyTask(uid, taskId) {
+  const s = getState();
+  const now = Date.now();
+  const today = getTodayStr(new Date(now));
+  const statuses = getDailyTaskStatuses(uid);
+  const target = statuses.find(t => t.id === taskId);
+  if (!target) return { ok: false, msg: '无效的打卡任务' };
+  if (target.claimed) return { ok: false, alreadyDone: true, msg: '今日已领取该任务奖励！' };
+  if (!target.ready) return { ok: false, msg: `尚未达成任务条件（${target.progressText}）` };
+
+  const user = s.users?.[uid];
+  const st = ensureLocalStudentStats(s, uid, now);
+  st.completedTasks[`${today}:${taskId}`] = {
+    taskId,
+    title: target.title,
+    points: target.points,
+    date: today,
+    completedAt: now
+  };
+  st.dailyActiveDates[today] = true;
+
+  // 给学生增加对应积分
+  let updatedStu = null;
+  for (const cls of (s.classroomDatabase?.classesList || [])) {
+    const found = (s.classroomDatabase[cls.id] || []).find(x => x.uid === uid);
+    if (found) {
+      found.score = (Number(found.score) || 0) + target.points;
+      updatedStu = found;
+      break;
+    }
+  }
+
+  const logEntry = {
+    id: `act_${now}_${Math.random().toString(36).slice(2, 6)}`,
+    at: now,
+    uid,
+    studentName: user?.name || uid,
+    type: 'task_complete',
+    taskId,
+    title: `完成打卡任务《${target.title}》`,
+    detail: `领取奖励 +${target.points} 积分`
+  };
+  s.activityLogs = Array.isArray(s.activityLogs) ? s.activityLogs : [];
+  s.activityLogs.unshift(logEntry);
+  if (s.activityLogs.length > 250) s.activityLogs.length = 250;
+
+  saveLocalCacheOnly();
+  notifyAll({ fromRemote: false, changedSections: ['classroomDatabase', 'gameStats', 'activityLogs'] });
+  if (supabaseConnected) {
+    void sbUpsertSingleStudent(uid);
+    void sbInsertActivityLog(logEntry);
+  } else {
+    postJson('/api/activity', { uid, type: 'task_complete', taskId, taskTitle: target.title, detail: `+${target.points} 积分` });
+  }
+  return {
+    ok: true,
+    points: target.points,
+    newScore: updatedStu?.score ?? 0,
+    msg: `🎉 完成【${target.title}】！已获得 +${target.points} 积分！`
+  };
+}
 
 export function recordGameEnter(uid, gameId, gameTitle = '') {
   const s = getState();
@@ -1217,11 +1467,9 @@ export function recordGameEnter(uid, gameId, gameTitle = '') {
   st.games[gameId].plays += 1;
   st.games[gameId].lastPlayedAt = now;
 
-  // 自动记录今日游戏任务
-  const taskKey = `${today}:daily_game`;
-  if (!st.completedTasks[taskKey]) {
-    st.completedTasks[taskKey] = { taskId: 'daily_game', title: '完成 1 场学习游戏', date: today, completedAt: now };
-  }
+  // 记录今日游戏次数进度（由学生到「打卡」页手动点击完成领分）
+  const prog = getOrInitDailyProgress(s, uid, today);
+  prog.gamePlays = (Number(prog.gamePlays) || 0) + 1;
 
   const resolvedTitle = gameTitle || s.gamesAndTools.find(g => g.id === gameId)?.title || gameId;
   const logEntry = {
@@ -1261,6 +1509,10 @@ export function recordGameSeconds(uid, gameId, deltaSeconds, { gameTitle = '', i
   st.games[gameId].lastPlayedAt = now;
   st.dailyActiveDates[today] = true;
 
+  // 累加今日有效游玩秒数（供「游玩时长 1 分钟」任务检测）
+  const prog = getOrInitDailyProgress(s, uid, today);
+  prog.gameSeconds = (Number(prog.gameSeconds) || 0) + addSec;
+
   const resolvedTitle = gameTitle || s.gamesAndTools.find(g => g.id === gameId)?.title || gameId;
   let finishLog = null;
   if (isFinalFlush && sessionSeconds > 0) {
@@ -1284,6 +1536,7 @@ export function recordGameSeconds(uid, gameId, deltaSeconds, { gameTitle = '', i
   notifyAll({ fromRemote: false, changedSections: ['gameStats', 'activityLogs'] });
   if (supabaseConnected) {
     void sbRecordGameStatAtomic(uid, gameId, 0, addSec, now, { keepalive: isFinalFlush });
+    void sbUpsertSingleStudent(uid);
     if (finishLog) void sbInsertActivityLog(finishLog, { keepalive: true });
   } else {
     postJson('/api/activity', {
@@ -1307,10 +1560,8 @@ export function recordMaterialRead(uid, materialId, materialTitle = '') {
   st.readMaterialIds[materialId] = now;
   st.dailyActiveDates[today] = true;
 
-  const taskKey = `${today}:daily_read`;
-  if (!st.completedTasks[taskKey]) {
-    st.completedTasks[taskKey] = { taskId: 'daily_read', title: '阅读 1 篇复习笔记', date: today, completedAt: now };
-  }
+  const prog = getOrInitDailyProgress(s, uid, today);
+  prog.readCount = (Number(prog.readCount) || 0) + 1;
 
   const resolvedTitle = materialTitle || s.materials.find(m => m.id === materialId)?.title || materialId;
   const logEntry = {
@@ -1750,9 +2001,9 @@ export function setStudentShowcasePet(uid, petTypeId, stageIndex) {
 
 export const FOOD_ITEMS = [
   { key: 'bread', icon: '🍞', name: '香甜面包', price: 15, fullness: 20, hp: 0, desc: '饱腹 +20' },
-  { key: 'biscuit', icon: '🍪', name: '能量饼干', price: 25, fullness: 30, hp: 15, desc: '饱腹 +30 · 生命 +15' },
-  { key: 'pizza', icon: '🍕', name: '豪华披萨', price: 35, fullness: 55, hp: 10, desc: '饱腹 +55 · 生命 +10' },
-  { key: 'potion', icon: '🧪', name: '活力药水', price: 40, fullness: 10, hp: 50, desc: '生命 +50 · 饱腹 +10' }
+  { key: 'biscuit', icon: '🍪', name: '能量饼干', price: 20, fullness: 0, hp: 10, desc: '生命 +10' },
+  { key: 'pizza', icon: '🍕', name: '豪华披萨', price: 25, fullness: 50, hp: 0, desc: '饱腹 +50' },
+  { key: 'potion', icon: '🧪', name: '活力药水', price: 50, fullness: 0, hp: 30, desc: '生命 +30' }
 ];
 
 export function studentFeedPet(uid, itemKey) {
@@ -1767,8 +2018,11 @@ export function studentFeedPet(uid, itemKey) {
       stu.inventory[itemKey] -= 1;
       stu.fullness = Math.min(100, (stu.fullness ?? 100) + def.fullness);
       stu.hp = Math.min(100, (stu.hp ?? 100) + def.hp);
+      // 记录今日喂食进度（供「喂食宠物」打卡任务检测，不刷屏老师流水）
+      const prog = getOrInitDailyProgress(s, uid, getTodayStr());
+      prog.feedCount = (Number(prog.feedCount) || 0) + 1;
       saveLocalCacheOnly();
-      notifyAll({ fromRemote: false, changedSections: ['classroomDatabase'] });
+      notifyAll({ fromRemote: false, changedSections: ['classroomDatabase', 'gameStats'] });
       if (supabaseConnected) {
         void sbUpsertSingleStudent(uid);
       } else {

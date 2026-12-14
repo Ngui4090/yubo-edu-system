@@ -164,25 +164,18 @@ export function createInitialSeedData() {
 
   const gamesAndTools = [
     // 学生游戏（外链 + 本地 HTML）
-    { id: 'g_delta', title: 'Delta Scholar Ops', icon: '🚀', url: 'https://delta-scholar-ops.netlify.app', desc: '星际学者行动：跨学科闯关挑战，锻炼逻辑与反应。', grades: ['Y4', 'Y5', 'Y6', 'F1', 'F2'], subject: '科学', audience: 'student', enabled: true },
-    { id: 'g_shopkeeper', title: 'Shopkeeper Math 2026', icon: '🏪', url: 'https://shopkeeper-math-2026.web.app', desc: '小小店主数学挑战：在模拟开店中练习加减乘除与找零。', grades: ['Y2', 'Y3', 'Y4', 'Y5', 'Y6'], subject: '数学', audience: 'student', enabled: true },
-    { id: 'g_words', title: '马了个马（Excel 多题库版）', icon: '🐑', url: 'games/game_words.html', desc: '马来文与华文词汇配对消消乐，支持多题库切换与 Excel 极速导入。', grades: ['Y1', 'Y2', 'Y3'], subject: '马来文', audience: 'student', enabled: true },
-    { id: 'g_schulte', title: '舒尔特专注力训练大师', icon: '🎯', url: 'games/game_schulte.html', desc: '5×5 / 6×6 / 7×7 舒尔特方格，支持普通/困难/地狱动态洗牌挑战。', grades: ['Y1', 'Y2', 'Y3', 'Y4', 'Y5', 'Y6', 'F1', 'F2'], subject: '数学', audience: 'student', enabled: true },
-    { id: 'g_candy', title: '糖果泡泡大整理', icon: '🍬', url: 'games/game_candy_word.html', desc: 'Q弹果冻堆叠整理，回答单词解锁卡牌，通关后自动生成错词复盘。', grades: ['Y1', 'Y2', 'Y3', 'Y4'], subject: '英文', audience: 'both', enabled: true },
-    { id: 'g_gomoku', title: '生字五子棋', icon: '♟️', url: 'games/game_gomoku.html', desc: '经典五子棋结合英文单词朗读拼写，边下棋边记生词。', grades: ['Y1', 'Y2', 'Y3'], subject: '英文', audience: 'student', enabled: true },
-    { id: 'g_word_match', title: '英语单词消消乐', icon: '🔤', url: 'games/game_word_match.html', desc: '气泡消除英文单词与中文释义，支持双人对战与语音朗读。', grades: ['Y2', 'Y3', 'Y4'], subject: '英文', audience: 'student', enabled: true },
-    { id: 'g_polyphonic', title: '多音多义字大冒险', icon: '🐲', url: 'games/game_polyphonic.html', desc: '双词组喂食怪兽，精准掌握华文多音多义字读音。', grades: ['Y2', 'Y3', 'Y4'], subject: '华文', audience: 'student', enabled: true },
-    { id: 'g_police', title: '警察与小偷大追捕', icon: '👮', url: 'games/game_police_thief.html', desc: '棋盘骰子竞技，答对单词推进步数抓捕小偷。', grades: ['Y3', 'Y4', 'Y5'], subject: '英文', audience: 'student', enabled: true },
-    { id: 'g_witch', title: '女巫的毒药', icon: '🧪', url: 'games/game_witch_potion.html', desc: '魔法卡牌对决，设置暗黑陷阱与解毒朗读挑战。', grades: ['Y4', 'Y5', 'Y6'], subject: '英文', audience: 'student', enabled: true },
-    { id: 'g_word_search', title: '趣味找单词', icon: '🔍', url: 'games/game_word_search.html', desc: '矩阵字母划线查找目标单词，考验眼力与拼写熟练度。', grades: ['Y1', 'Y2', 'Y3', 'Y4'], subject: '英文', audience: 'student', enabled: true },
-    { id: 'g_char_match', title: '识字消消乐', icon: '🎈', url: 'games/game_character_match.html', desc: '汉字与拼音配对消除，按单元精准复习课堂生字。', grades: ['Y1', 'Y2', 'Y3'], subject: '华文', audience: 'student', enabled: true },
+    { id: 'g_delta', title: 'Delta Scholar Ops', icon: '🚀', url: 'https://delta-scholar-ops.netlify.app', desc: '星际学者行动：跨学科闯关挑战，锻炼逻辑与反应。', grades: ['Y4', 'Y5', 'Y6', 'F1', 'F2'], subject: '科学', audience: 'student', toolboxCategory: 'classroom_game', enabled: true },
+    { id: 'g_shopkeeper', title: 'Shopkeeper Math 2026', icon: '🏪', url: 'https://shopkeeper-math-2026.web.app', desc: '小小店主数学挑战：在模拟开店中练习加减乘除与找零。', grades: ['Y2', 'Y3', 'Y4', 'Y5', 'Y6'], subject: '数学', audience: 'student', toolboxCategory: 'classroom_game', enabled: true },
+    { id: 'g_words', title: '马了个马（Excel 多题库版）', icon: '🐑', url: 'games/game_words.html', desc: '马来文与华文词汇配对消消乐，支持多题库切换与 Excel 极速导入。', grades: ['Y1', 'Y2', 'Y3'], subject: '马来文', audience: 'student', toolboxCategory: 'classroom_game', enabled: true },
+    { id: 'g_schulte', title: '舒尔特专注力训练大师', icon: '🎯', url: 'games/game_schulte.html', desc: '5×5 / 6×6 / 7×7 舒尔特方格，支持普通/困难/地狱动态洗牌挑战。', grades: ['Y1', 'Y2', 'Y3', 'Y4', 'Y5', 'Y6', 'F1', 'F2'], subject: '数学', audience: 'student', toolboxCategory: 'classroom_game', enabled: true },
+    { id: 'g_witch', title: '女巫的毒药', icon: '🧪', url: 'games/game_witch_potion.html', desc: '魔法卡牌对决，设置暗黑陷阱与解毒朗读挑战。', grades: ['Y4', 'Y5', 'Y6'], subject: '英文', audience: 'student', toolboxCategory: 'classroom_game', enabled: true },
+    { id: 'g_word_search', title: '趣味找单词', icon: '🔍', url: 'games/game_word_search.html', desc: '矩阵字母划线查找目标单词，考验眼力与拼写熟练度。', grades: ['Y1', 'Y2', 'Y3', 'Y4'], subject: '英文', audience: 'student', toolboxCategory: 'classroom_game', enabled: true },
 
-    // 老师课堂工具（默认仅老师工具箱可见，后台随时可改为师生双端）
-    { id: 't_ufo', title: '星际飞船点名', icon: '🛸', url: 'tools/tool_ufo_picker.html', desc: 'UFO 光束捕获学生并悬浮展示，支持多班级存档。', grades: ['Y1', 'Y2', 'Y3', 'Y4', 'Y5', 'Y6', 'F1', 'F2'], subject: '课堂工具', audience: 'teacher', enabled: true },
-    { id: 't_blindbox', title: '黑金盲盒点名系统', icon: '👑', url: 'tools/tool_blindbox_picker.html', desc: '酷炫爆炸粒子盲盒抽签点名，支持多教师账号与一键重置。', grades: ['Y1', 'Y2', 'Y3', 'Y4', 'Y5', 'Y6', 'F1', 'F2'], subject: '课堂工具', audience: 'teacher', enabled: true },
-    { id: 't_spotlight', title: '小怪兽课堂探照灯', icon: '👾', url: 'tools/tool_spotlight_picker.html', desc: '全屏暗场探照灯随机扫描怪兽卡片锁定回答同学，空格一键触发。', grades: ['Y1', 'Y2', 'Y3', 'Y4', 'Y5', 'Y6', 'F1', 'F2'], subject: '课堂工具', audience: 'teacher', enabled: true },
-    { id: 't_goldminer', title: '黄金矿工动态抽答', icon: '⛏️', url: 'tools/tool_goldminer_picker.html', desc: '矿工出钩抓取移动的学生矿石，趣味十足的课堂互动抽答。', grades: ['Y1', 'Y2', 'Y3', 'Y4', 'Y5', 'Y6', 'F1', 'F2'], subject: '课堂工具', audience: 'teacher', enabled: true },
-    { id: 't_bomb', title: '终极数字炸弹 1-50', icon: '💣', url: 'tools/tool_number_bomb.html', desc: '1-50 范围收缩猜数字炸弹，热场破冰与惩罚互动神器。', grades: ['Y1', 'Y2', 'Y3', 'Y4', 'Y5', 'Y6', 'F1', 'F2'], subject: '课堂工具', audience: 'teacher', enabled: true }
+    // 老师课堂工具（默认仅老师工具箱可见，后台随时可改为师生双端或调整分区）
+    { id: 't_ufo', title: '星际飞船点名', icon: '🛸', url: 'tools/tool_ufo_picker.html', desc: 'UFO 光束捕获学生并悬浮展示，支持多班级存档。', grades: ['Y1', 'Y2', 'Y3', 'Y4', 'Y5', 'Y6', 'F1', 'F2'], subject: '课堂工具', audience: 'teacher', toolboxCategory: 'rollcall_tool', enabled: true },
+    { id: 't_blindbox', title: '黑金盲盒点名系统', icon: '👑', url: 'tools/tool_blindbox_picker.html', desc: '酷炫爆炸粒子盲盒抽签点名，支持多教师账号与一键重置。', grades: ['Y1', 'Y2', 'Y3', 'Y4', 'Y5', 'Y6', 'F1', 'F2'], subject: '课堂工具', audience: 'teacher', toolboxCategory: 'rollcall_tool', enabled: true },
+    { id: 't_spotlight', title: '小怪兽课堂探照灯', icon: '👾', url: 'tools/tool_spotlight_picker.html', desc: '全屏暗场探照灯随机扫描怪兽卡片锁定回答同学，空格一键触发。', grades: ['Y1', 'Y2', 'Y3', 'Y4', 'Y5', 'Y6', 'F1', 'F2'], subject: '课堂工具', audience: 'teacher', toolboxCategory: 'rollcall_tool', enabled: true },
+    { id: 't_bomb', title: '终极数字炸弹 1-50', icon: '💣', url: 'tools/tool_number_bomb.html', desc: '1-50 范围收缩猜数字炸弹，热场破冰与惩罚互动神器。', grades: ['Y1', 'Y2', 'Y3', 'Y4', 'Y5', 'Y6', 'F1', 'F2'], subject: '课堂工具', audience: 'teacher', toolboxCategory: 'classroom_game', enabled: true }
   ];
 
   const materials = [
