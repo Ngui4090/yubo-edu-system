@@ -18,6 +18,8 @@ import {
   checkAndRunAutoDailySettle,
   subscribeState,
   pullLatestStateFromServer,
+  refreshSupabaseRealtime,
+  refreshLeaderboardData,
   ensureTodayRankBaseline,
   getDailyTaskStatuses
 } from './storage-adapter.js';
@@ -136,6 +138,7 @@ function renderLoginScreen(prefillName = '') {
 function onLoggedIn(user) {
   currentUser = user;
   currentTab = user.role === 'student' ? 'stu_home' : 't_classroom';
+  refreshSupabaseRealtime();
   renderAppShell();
 }
 
@@ -312,6 +315,12 @@ async function renderCurrentTabContent() {
         onRefreshShell: () => renderAppShell(),
         showToast
       });
+      refreshLeaderboardData().then(updated => {
+        if (updated && currentTab === 'stu_tasks') {
+          const m = document.getElementById('mainContent');
+          if (m) renderStudentTasksPage(m, currentUser, { onRefreshShell: () => renderAppShell(), showToast });
+        }
+      });
       break;
     case 'stu_games':
       await renderStudentGameHall(main);
@@ -327,6 +336,12 @@ async function renderCurrentTabContent() {
       break;
     case 'stu_rank':
       renderStudentRankPage(main, currentUser);
+      refreshLeaderboardData().then(updated => {
+        if (updated && currentTab === 'stu_rank') {
+          const m = document.getElementById('mainContent');
+          if (m) renderStudentRankPage(m, currentUser);
+        }
+      });
       break;
     case 't_classroom':
       renderTeacherClassroomPanel(main, showToast);
@@ -543,9 +558,11 @@ async function bootstrap() {
 
   await initStorage();
 
-  // 监听来自共享后端的实时推送（老师改分 -> 自动刷新学生端；学生游玩/任务 -> 自动刷新老师活跃度看板）
+  // 监听来自共享后端的实时推送（学生端仅响应自身与平台配置变更；老师端 1.2 秒防抖合并重绘，防 50 人并发闪屏）
+  let teacherRemoteRenderTimer = null;
   subscribeState((latestState, meta) => {
     if (!meta || !meta.fromRemote || !currentUser) return;
+    const sections = Array.isArray(meta.changedSections) ? meta.changedSections : [];
     if (PORTAL_MODE === 'student') {
       if (!latestState.users?.[currentUser.uid]) {
         logoutUser('student');
@@ -555,8 +572,11 @@ async function bootstrap() {
         return;
       }
       currentUser = latestState.users[currentUser.uid];
-      // 学生正在全屏玩游戏时不打断游戏画面，退出游戏后自动读取最新分数
-      if (document.getElementById('globalPlayerOverlay')) return;
+      // 学生正在全屏玩游戏或打开鉴赏/购买弹窗时不打断画面
+      if (document.getElementById('globalPlayerOverlay') || document.querySelector('.modal-backdrop')) return;
+      const isMyStudentChange = !meta.changedUid || meta.changedUid === currentUser.uid;
+      const isGlobalContentChange = sections.includes('all') || sections.includes('gamesAndTools') || sections.includes('materials') || sections.includes('platformRules');
+      if (!isMyStudentChange && !isGlobalContentChange) return;
       renderAppShell();
     } else if (PORTAL_MODE === 'teacher') {
       if (latestState.users?.[currentUser.uid]) {
@@ -564,19 +584,23 @@ async function bootstrap() {
       }
       // 有弹窗打开时不强行重绘，避免打断正在编辑的表单；iframe 页面已由 notifyAll 自动同步
       if (document.querySelector('.modal-backdrop')) return;
-      const main = document.getElementById('mainContent');
-      if (!main) return;
-      if (currentTab === 't_dashboard') {
-        renderActivityDashboard(main);
-      } else if (currentTab === 't_toolbox') {
-        renderTeacherToolbox(main);
-      } else if (currentTab === 't_gamemgr') {
-        renderGameManager(main, showToast);
-      } else if (currentTab === 't_materials') {
-        void renderTeacherMaterialsPanel(main, currentUser, showToast);
-      } else if (currentTab === 'a_accounts') {
-        renderAdminAccountsPanel(main, showToast);
-      }
+      clearTimeout(teacherRemoteRenderTimer);
+      teacherRemoteRenderTimer = setTimeout(() => {
+        if (document.querySelector('.modal-backdrop')) return;
+        const main = document.getElementById('mainContent');
+        if (!main) return;
+        if (currentTab === 't_dashboard') {
+          renderActivityDashboard(main);
+        } else if (currentTab === 't_toolbox') {
+          renderTeacherToolbox(main);
+        } else if (currentTab === 't_gamemgr') {
+          renderGameManager(main, showToast);
+        } else if (currentTab === 't_materials') {
+          void renderTeacherMaterialsPanel(main, currentUser, showToast);
+        } else if (currentTab === 'a_accounts') {
+          renderAdminAccountsPanel(main, showToast);
+        }
+      }, 1200);
     }
   });
 

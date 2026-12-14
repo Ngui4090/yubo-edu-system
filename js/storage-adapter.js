@@ -449,12 +449,19 @@ async function sbLoadFullStateFromTables() {
   return assembled;
 }
 
+let sbRealtimeChannel = null;
+let sbVisibilityBound = false;
+let lastFullPullAt = 0;
+let lastRankPullAt = 0;
+
 async function sbPullSections() {
   if (!supabaseConnected || pullInFlight) return false;
   pullInFlight = true;
   try {
     const fresh = await sbLoadFullStateFromTables();
     if (fresh) {
+      lastFullPullAt = Date.now();
+      lastRankPullAt = lastFullPullAt;
       state = fresh;
       saveLocalCacheOnly();
       notifyAll({ fromRemote: true, changedSections: ['all'] });
@@ -469,6 +476,152 @@ async function sbPullSections() {
   }
 }
 
+export async function refreshLeaderboardData(force = false) {
+  const cfg = getSbConfig();
+  if (!cfg || !supabaseConnected || !state) return false;
+  const now = Date.now();
+  if (!force && now - lastRankPullAt < 15000) return false;
+  lastRankPullAt = now;
+  try {
+    const h = sbHeaders();
+    const [stuRes, gsRes] = await Promise.all([
+      fetch(`${cfg.url}/rest/v1/yubo_students?select=*&limit=1000`, { headers: h, cache: 'no-store' }),
+      fetch(`${cfg.url}/rest/v1/yubo_game_stats?select=*&limit=5000`, { headers: h, cache: 'no-store' })
+    ]);
+    if (!stuRes.ok) return false;
+    const [stuRows, gsRows] = await Promise.all([
+      stuRes.json(),
+      gsRes.ok ? gsRes.json() : []
+    ]);
+    if (Array.isArray(stuRows)) {
+      for (const sRow of stuRows) applyStudentRowToState(state, sRow);
+    }
+    if (Array.isArray(gsRows)) {
+      for (const gRow of gsRows) {
+        if (!gRow?.uid || !gRow?.game_id) continue;
+        const st = ensureLocalStudentStats(state, gRow.uid, Number(gRow.last_played_at) || 0);
+        st.games[gRow.game_id] = {
+          plays: Number(gRow.plays) || 0,
+          totalSeconds: Number(gRow.total_seconds) || 0,
+          lastPlayedAt: Number(gRow.last_played_at) || 0
+        };
+      }
+    }
+    saveLocalCacheOnly();
+    return true;
+  } catch (err) {
+    console.warn('[Supabase] refreshLeaderboardData failed:', err?.message);
+    return false;
+  }
+}
+
+function bindSupabaseRealtimeChannel() {
+  if (!sbRealtimeClient || !supabaseConnected) return;
+  if (sbRealtimeChannel) {
+    try { sbRealtimeClient.removeChannel(sbRealtimeChannel); } catch {}
+    sbRealtimeChannel = null;
+  }
+
+  const portal = getPortalMode();
+  const studentUid = portal === 'student'
+    ? (sessionStorage.getItem(SESSION_KEY_STUDENT) || localStorage.getItem(SESSION_KEY_STUDENT) || '')
+    : '';
+
+  let ch = sbRealtimeClient.channel(`yubo-sync-${portal}-${studentUid || 'all'}`);
+
+  const handleStudentPayload = (payload) => {
+    if (payload.eventType === 'DELETE') {
+      const oldUid = payload.old?.uid;
+      if (oldUid) {
+        removeStudentFromState(state, oldUid);
+        saveLocalCacheOnly();
+        notifyAll({ fromRemote: true, changedSections: ['classroomDatabase', 'users'], changedUid: oldUid });
+      }
+      return;
+    }
+    const row = payload.new;
+    if (!row || !row.uid || row.updated_by === CLIENT_ID) return;
+    applyStudentRowToState(state, row);
+    saveLocalCacheOnly();
+    notifyAll({ fromRemote: true, changedSections: ['classroomDatabase', 'users'], changedUid: row.uid });
+  };
+
+  if (portal === 'student') {
+    // 学生端仅订阅自己的学生行 + 平台配置（游戏/笔记/规则），彻底杜绝 50 人广播风暴
+    if (studentUid) {
+      ch = ch.on('postgres_changes', {
+        event: '*',
+        schema: 'public',
+        table: 'yubo_students',
+        filter: `uid=eq.${studentUid}`
+      }, handleStudentPayload);
+    }
+  } else {
+    // 老师端订阅全校实时变更（学生、游戏时长、行为流水）
+    ch = ch
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'yubo_students' }, handleStudentPayload)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'yubo_game_stats' }, (payload) => {
+        const row = payload.new;
+        if (!row || !row.uid || !row.game_id) return;
+        const st = ensureLocalStudentStats(state, row.uid, Number(row.last_played_at) || 0);
+        st.games[row.game_id] = {
+          plays: Number(row.plays) || 0,
+          totalSeconds: Number(row.total_seconds) || 0,
+          lastPlayedAt: Number(row.last_played_at) || 0
+        };
+        saveLocalCacheOnly();
+        notifyAll({ fromRemote: true, changedSections: ['gameStats'], changedUid: row.uid });
+      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'yubo_activity_logs' }, (payload) => {
+        const l = payload.new;
+        if (!l || !l.id) return;
+        state.activityLogs = Array.isArray(state.activityLogs) ? state.activityLogs : [];
+        if (!state.activityLogs.some(x => x.id === l.id)) {
+          state.activityLogs.unshift({
+            id: l.id,
+            uid: l.uid,
+            studentName: l.student_name,
+            type: l.log_type,
+            gameId: l.game_id || undefined,
+            materialId: l.material_id || undefined,
+            taskId: l.task_id || undefined,
+            title: l.title,
+            detail: l.detail,
+            at: Number(l.created_at_ms) || Date.now()
+          });
+          if (state.activityLogs.length > 250) state.activityLogs.length = 250;
+          saveLocalCacheOnly();
+          notifyAll({ fromRemote: true, changedSections: ['activityLogs'], changedUid: l.uid });
+        }
+      });
+  }
+
+  // 师生双端均订阅平台低频配置（游戏改名/换图标/分区、笔记、规则）
+  ch = ch.on('postgres_changes', { event: '*', schema: 'public', table: 'yubo_platform_sections' }, (payload) => {
+    const row = payload.new;
+    if (!row || !row.section_key || row.updated_by === CLIENT_ID) return;
+    if (!META_SECTION_KEYS.includes(row.section_key)) return;
+    sbSectionVersions[row.section_key] = Number(row.version) || 1;
+    if (row.section_key === 'classroomMeta' && row.payload) {
+      state.classroomDatabase.currentClass = row.payload.currentClass || state.classroomDatabase.currentClass;
+      state.classroomDatabase.classesList = row.payload.classesList || state.classroomDatabase.classesList;
+      state.classroomDatabase.customShopItems = row.payload.customShopItems || state.classroomDatabase.customShopItems;
+      lastMetaHash = JSON.stringify(getClassroomMetaPayload(state));
+    } else {
+      state[row.section_key] = row.payload;
+    }
+    saveLocalCacheOnly();
+    notifyAll({ fromRemote: true, changedSections: [row.section_key] });
+  });
+
+  sbRealtimeChannel = ch.subscribe();
+}
+
+export function refreshSupabaseRealtime() {
+  if (!supabaseConnected || !sbRealtimeClient) return;
+  bindSupabaseRealtimeChannel();
+}
+
 async function connectSupabaseRealtime() {
   const cfg = getSbConfig();
   if (!cfg || !supabaseConnected) return;
@@ -479,84 +632,21 @@ async function connectSupabaseRealtime() {
       sbRealtimeClient = mod.createClient(cfg.url, cfg.publishableKey, {
         auth: { persistSession: false, autoRefreshToken: false }
       });
-      sbRealtimeClient
-        .channel('yubo-concurrent-sync')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'yubo_students' }, (payload) => {
-          if (payload.eventType === 'DELETE') {
-            const oldUid = payload.old?.uid;
-            if (oldUid) {
-              removeStudentFromState(state, oldUid);
-              saveLocalCacheOnly();
-              notifyAll({ fromRemote: true, changedSections: ['classroomDatabase', 'users'] });
-            }
-            return;
-          }
-          const row = payload.new;
-          if (!row || !row.uid || row.updated_by === CLIENT_ID) return;
-          applyStudentRowToState(state, row);
-          saveLocalCacheOnly();
-          notifyAll({ fromRemote: true, changedSections: ['classroomDatabase', 'users'] });
-        })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'yubo_game_stats' }, (payload) => {
-          const row = payload.new;
-          if (!row || !row.uid || !row.game_id) return;
-          const st = ensureLocalStudentStats(state, row.uid, Number(row.last_played_at) || 0);
-          st.games[row.game_id] = {
-            plays: Number(row.plays) || 0,
-            totalSeconds: Number(row.total_seconds) || 0,
-            lastPlayedAt: Number(row.last_played_at) || 0
-          };
-          saveLocalCacheOnly();
-          notifyAll({ fromRemote: true, changedSections: ['gameStats'] });
-        })
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'yubo_activity_logs' }, (payload) => {
-          const l = payload.new;
-          if (!l || !l.id) return;
-          state.activityLogs = Array.isArray(state.activityLogs) ? state.activityLogs : [];
-          if (!state.activityLogs.some(x => x.id === l.id)) {
-            state.activityLogs.unshift({
-              id: l.id,
-              uid: l.uid,
-              studentName: l.student_name,
-              type: l.log_type,
-              gameId: l.game_id || undefined,
-              materialId: l.material_id || undefined,
-              taskId: l.task_id || undefined,
-              title: l.title,
-              detail: l.detail,
-              at: Number(l.created_at_ms) || Date.now()
-            });
-            if (state.activityLogs.length > 250) state.activityLogs.length = 250;
-            saveLocalCacheOnly();
-            notifyAll({ fromRemote: true, changedSections: ['activityLogs'] });
-          }
-        })
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'yubo_platform_sections' }, (payload) => {
-          const row = payload.new;
-          if (!row || !row.section_key || row.updated_by === CLIENT_ID) return;
-          if (!META_SECTION_KEYS.includes(row.section_key)) return;
-          sbSectionVersions[row.section_key] = Number(row.version) || 1;
-          if (row.section_key === 'classroomMeta' && row.payload) {
-            state.classroomDatabase.currentClass = row.payload.currentClass || state.classroomDatabase.currentClass;
-            state.classroomDatabase.classesList = row.payload.classesList || state.classroomDatabase.classesList;
-            state.classroomDatabase.customShopItems = row.payload.customShopItems || state.classroomDatabase.customShopItems;
-            lastMetaHash = JSON.stringify(getClassroomMetaPayload(state));
-          } else {
-            state[row.section_key] = row.payload;
-          }
-          saveLocalCacheOnly();
-          notifyAll({ fromRemote: true, changedSections: [row.section_key] });
-        })
-        .subscribe();
+      bindSupabaseRealtimeChannel();
     }
   } catch (err) {
     console.warn('[Supabase Realtime] init warning:', err?.message);
   }
 
-  // 切回页面时静默对齐一次，防止休眠断链
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') void sbPullSections();
-  });
+  // 切回页面时节流对齐（至少间隔 45 秒才全量重拉，避免频繁息屏浪费流量）
+  if (!sbVisibilityBound) {
+    sbVisibilityBound = true;
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastFullPullAt > 45000) {
+        void sbPullSections();
+      }
+    });
+  }
 }
 
 export function getPortalMode() {
@@ -979,9 +1069,8 @@ export function subscribeState(cb) {
   return () => listeners.delete(cb);
 }
 
-function notifyAll(meta = { fromRemote: false, changedSections: ['all'] }) {
-  syncLegacyBridge();
-  listeners.forEach(cb => { try { cb(state, meta); } catch (e) { console.error(e); } });
+let iframeRemoteSyncTimer = null;
+function pushToLegacyIframes() {
   document.querySelectorAll('iframe').forEach(iframe => {
     try {
       if (iframe.contentWindow && typeof iframe.contentWindow.onParentDatabaseUpdate === 'function') {
@@ -989,6 +1078,17 @@ function notifyAll(meta = { fromRemote: false, changedSections: ['all'] }) {
       }
     } catch {}
   });
+}
+
+function notifyAll(meta = { fromRemote: false, changedSections: ['all'] }) {
+  syncLegacyBridge();
+  listeners.forEach(cb => { try { cb(state, meta); } catch (e) { console.error(e); } });
+  if (meta && meta.fromRemote) {
+    clearTimeout(iframeRemoteSyncTimer);
+    iframeRemoteSyncTimer = setTimeout(pushToLegacyIframes, 800);
+  } else {
+    pushToLegacyIframes();
+  }
 }
 
 export function persistSections(sectionKeys = [], { replaceAll = false, keepalive = false } = {}) {
@@ -1294,8 +1394,21 @@ export function computeStudentRanks(s, uid) {
   return result;
 }
 
+function pruneOldDailyProgress(completedTasks) {
+  if (!completedTasks || typeof completedTasks !== 'object') return;
+  const cutoff = Date.now() - 14 * 86400000;
+  for (const key of Object.keys(completedTasks)) {
+    if (key.startsWith('_progress_')) {
+      const dateStr = key.slice(10);
+      const ts = Date.parse(dateStr);
+      if (!isNaN(ts) && ts < cutoff) delete completedTasks[key];
+    }
+  }
+}
+
 function getOrInitDailyProgress(s, uid, today = getTodayStr()) {
   const st = ensureLocalStudentStats(s, uid, Date.now());
+  pruneOldDailyProgress(st.completedTasks);
   const pKey = `_progress_${today}`;
   if (!st.completedTasks[pKey] || typeof st.completedTasks[pKey] !== 'object') {
     st.completedTasks[pKey] = {
@@ -1511,7 +1624,9 @@ export function recordGameSeconds(uid, gameId, deltaSeconds, { gameTitle = '', i
 
   // 累加今日有效游玩秒数（供「游玩时长 1 分钟」任务检测）
   const prog = getOrInitDailyProgress(s, uid, today);
-  prog.gameSeconds = (Number(prog.gameSeconds) || 0) + addSec;
+  const prevSec = Number(prog.gameSeconds) || 0;
+  prog.gameSeconds = prevSec + addSec;
+  const justCrossedOneMin = prevSec < 60 && prog.gameSeconds >= 60;
 
   const resolvedTitle = gameTitle || s.gamesAndTools.find(g => g.id === gameId)?.title || gameId;
   let finishLog = null;
@@ -1536,7 +1651,10 @@ export function recordGameSeconds(uid, gameId, deltaSeconds, { gameTitle = '', i
   notifyAll({ fromRemote: false, changedSections: ['gameStats', 'activityLogs'] });
   if (supabaseConnected) {
     void sbRecordGameStatAtomic(uid, gameId, 0, addSec, now, { keepalive: isFinalFlush });
-    void sbUpsertSingleStudent(uid);
+    // 30 秒心跳仅更新轻量游戏时长表；只在退出游戏或刚满 60 秒解锁任务时同步 yubo_students，减少 90% 写入
+    if (isFinalFlush || justCrossedOneMin) {
+      void sbUpsertSingleStudent(uid, { keepalive: isFinalFlush });
+    }
     if (finishLog) void sbInsertActivityLog(finishLog, { keepalive: true });
   } else {
     postJson('/api/activity', {
@@ -1656,9 +1774,32 @@ export async function uploadCompressedImage(compressedResult) {
   }
 
   const mediaId = 'img_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
-  if (supabaseConnected && compressedResult.dataUrl) {
-    // 优先直接存储压缩后的轻量 WebP DataURL，确保公网多设备立即可见（不依赖单机 IndexedDB）
-    return compressedResult.dataUrl;
+  if (supabaseConnected) {
+    const cfg = getSbConfig();
+    if (cfg && compressedResult.blob) {
+      try {
+        const objPath = `uploads/${mediaId}.webp`;
+        const upRes = await fetch(`${cfg.url}/storage/v1/object/yubo-media/${objPath}`, {
+          method: 'POST',
+          headers: {
+            apikey: cfg.publishableKey,
+            Authorization: `Bearer ${cfg.publishableKey}`,
+            'Content-Type': 'image/webp',
+            'x-upsert': 'true',
+            'cache-control': '31536000'
+          },
+          body: compressedResult.blob
+        });
+        if (upRes.ok) {
+          return `${cfg.url}/storage/v1/object/public/yubo-media/${objPath}`;
+        }
+      } catch (err) {
+        console.warn('[Supabase Storage] upload fallback to dataUrl:', err?.message);
+      }
+    }
+    if (compressedResult.dataUrl) {
+      return compressedResult.dataUrl;
+    }
   }
   if (backendConnected && compressedResult.dataUrl) {
     const up = await postJson('/api/media', { id: mediaId, dataUrl: compressedResult.dataUrl });
