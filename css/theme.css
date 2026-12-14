@@ -1017,6 +1017,506 @@ body.theme-staff .modal-dialog { border: 3.5px solid #5A3E2D; box-shadow: 0 10px
 .toast-container { position: fixed; bottom: 22px; right: 22px; z-index: 1200; display: flex; flex-direction: column; gap: 8px; }
 .toast { background: #232B52; color: #E8EEFF; padding: 11px 18px; border-radius: 12px; border-left: 4px solid #F5B841; font-size: 13.5px; font-weight: 800; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35); }
 
+/* ==========================================================================
+   宝可梦 5 层 3D 分层光闪卡（Pokémon TCG Holo Card）
+   ========================================================================== */
+.poke-tcg-card {
+  --pointer-x: 50%;
+  --pointer-y: 50%;
+  --bg-x: 50%;
+  --bg-y: 50%;
+  --rotate-x: 0deg;
+  --rotate-y: 0deg;
+  --shadow-x: 0px;
+  --shadow-y: 14px;
+  --pointer-from-center: 0;
+  --type-accent: #38BDF8;
+  --type-border: #60A5FA;
+  --type-bg-from: #0C2D57;
+  --type-bg-to: #164E63;
+  --type-glow: rgba(56, 189, 248, 0.45);
+
+  position: relative;
+  aspect-ratio: 63 / 88;
+  width: 100%;
+  perspective: 1100px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.poke-tcg-card.size-hero {
+  max-width: 306px;
+  margin: 10px auto;
+  cursor: pointer;
+}
+.poke-tcg-card.size-codex {
+  max-width: 210px;
+  margin: 0 auto;
+  cursor: pointer;
+}
+.poke-tcg-card.size-inspect {
+  width: min(355px, 82vw);
+  margin: 0 auto;
+  cursor: grab;
+}
+.poke-tcg-card.size-inspect:active { cursor: grabbing; }
+
+.poke-card-rotator {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 18px;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rotate-x)) rotateY(var(--rotate-y));
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease;
+  will-change: transform;
+  box-shadow:
+    0 18px 34px -10px rgba(4, 8, 22, 0.72),
+    0 0 22px -6px var(--type-glow);
+}
+.poke-tcg-card.is-tilting .poke-card-rotator {
+  transition: transform 0.06s linear;
+}
+.poke-tcg-card.is-interactive:hover .poke-card-rotator {
+  box-shadow:
+    0 24px 44px -10px rgba(4, 8, 22, 0.85),
+    0 0 34px -4px var(--type-glow);
+}
+
+/* Layer 0: 经典宝可梦实卡金属边框与卡面底板 */
+.poke-card-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 18px;
+  padding: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transform-style: preserve-3d;
+  background: linear-gradient(145deg, #F6E299 0%, #D9B14C 32%, #FFF2B8 52%, #C49635 78%, #F4DF8F 100%);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.45), inset 0 0 0 4px rgba(15, 20, 40, 0.25);
+}
+
+/* 不同稀有度边框定制 */
+.poke-tcg-card.tier-common .poke-card-frame {
+  background: linear-gradient(145deg, #D5DCE8 0%, #94A3B8 50%, #CBD5E1 100%);
+}
+.poke-tcg-card.tier-holo .poke-card-frame {
+  background: linear-gradient(135deg, #E2E8F0 0%, var(--type-border) 35%, #FFFFFF 52%, var(--type-border) 75%, #CBD5E1 100%);
+}
+.poke-tcg-card.tier-ex .poke-card-frame {
+  background: linear-gradient(130deg, #93C5FD 0%, #E879F9 28%, #FDE047 52%, #34D399 76%, #60A5FA 100%);
+  background-size: 200% 200%;
+  animation: metallicShimmer 5.5s linear infinite;
+}
+.poke-tcg-card.tier-secret-gold .poke-card-frame {
+  background: linear-gradient(115deg, #9A721C 0%, #F5D061 24%, #FFF9D6 44%, #D4AF37 64%, #8E6312 84%, #F5D061 100%);
+  background-size: 220% 220%;
+  animation: metallicShimmer 3.6s linear infinite;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 250, 210, 0.72),
+    0 0 26px rgba(245, 208, 97, 0.35);
+}
+.poke-tcg-card.tier-locked .poke-card-frame {
+  background: linear-gradient(145deg, #334155 0%, #1E293B 50%, #334155 100%);
+  box-shadow: inset 0 0 0 1.5px rgba(148, 163, 184, 0.25);
+}
+
+/* Layer 1: 属性栖息地背景图版 */
+.poke-layer-bg {
+  position: absolute;
+  inset: 6px;
+  border-radius: 13px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 34%, var(--type-accent) -40%, var(--type-bg-from) 48%, var(--type-bg-to) 100%);
+  transform: translateZ(2px);
+  pointer-events: none;
+}
+.poke-tcg-card.tier-locked .poke-layer-bg {
+  background: radial-gradient(circle at 50% 35%, #27314E 0%, #12172B 70%, #0C1020 100%);
+}
+.poke-bg-energy-ring {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  width: 120%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--type-glow) 0%, transparent 62%);
+  opacity: 0.72;
+}
+.poke-bg-grid {
+  position: absolute;
+  inset: 0;
+  opacity: 0.16;
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.55) 1px, transparent 0);
+  background-size: 16px 16px;
+}
+
+/* Layer 2: 全息彩虹光闪 + 星尘微粒 + 动态反光 Glare */
+.poke-layer-holo,
+.poke-layer-sparkle,
+.poke-layer-glare {
+  position: absolute;
+  inset: 6px;
+  border-radius: 13px;
+  pointer-events: none;
+  transform: translateZ(10px);
+}
+
+/* Common: 柔和丝滑微光 */
+.poke-tcg-card.tier-common .poke-layer-holo {
+  opacity: calc(0.12 + var(--pointer-from-center) * 0.2);
+  background: linear-gradient(120deg, transparent 25%, rgba(255, 255, 255, 0.35) 50%, transparent 75%);
+  background-size: 240% 240%;
+  background-position: var(--bg-x) var(--bg-y);
+  mix-blend-mode: overlay;
+}
+
+/* Holo Rare (初阶): 经典斜向彩虹全息折射 */
+.poke-tcg-card.tier-holo .poke-layer-holo {
+  opacity: calc(0.32 + var(--pointer-from-center) * 0.45);
+  background-image:
+    repeating-linear-gradient(
+      115deg,
+      rgba(255, 0, 128, 0.42) 0%,
+      rgba(255, 214, 0, 0.45) 14%,
+      rgba(0, 255, 198, 0.45) 28%,
+      rgba(56, 189, 248, 0.48) 42%,
+      rgba(168, 85, 247, 0.45) 56%,
+      rgba(255, 0, 128, 0.42) 70%
+    );
+  background-size: 260% 260%;
+  background-position: var(--bg-x) var(--bg-y);
+  mix-blend-mode: color-dodge;
+  filter: brightness(0.95) contrast(1.25) saturate(1.3);
+}
+
+/* EX (进阶): 交叉全息菱格折射 + 强烈彩虹光泽 */
+.poke-tcg-card.tier-ex .poke-layer-holo {
+  opacity: calc(0.42 + var(--pointer-from-center) * 0.48);
+  background-image:
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.14) 0px,
+      rgba(255, 255, 255, 0.14) 2px,
+      transparent 2px,
+      transparent 8px
+    ),
+    linear-gradient(
+      125deg,
+      rgba(255, 59, 141, 0.55) 0%,
+      rgba(255, 215, 64, 0.58) 22%,
+      rgba(52, 211, 153, 0.58) 44%,
+      rgba(56, 189, 248, 0.62) 66%,
+      rgba(192, 132, 252, 0.58) 86%,
+      rgba(255, 59, 141, 0.55) 100%
+    );
+  background-size: 160% 160%, 280% 280%;
+  background-position: var(--pointer-x) var(--pointer-y), var(--bg-x) var(--bg-y);
+  mix-blend-mode: color-dodge;
+  filter: brightness(1.02) contrast(1.35) saturate(1.45);
+}
+
+/* Secret Gold (终极进化): 金色彩虹全息 + 星尘微粒闪点 */
+.poke-tcg-card.tier-secret-gold .poke-layer-holo {
+  opacity: calc(0.5 + var(--pointer-from-center) * 0.45);
+  background-image:
+    repeating-linear-gradient(
+      118deg,
+      rgba(255, 230, 128, 0.65) 0%,
+      rgba(255, 92, 168, 0.52) 16%,
+      rgba(74, 243, 210, 0.55) 34%,
+      rgba(120, 175, 255, 0.58) 52%,
+      rgba(255, 217, 74, 0.68) 72%,
+      rgba(255, 250, 215, 0.62) 88%,
+      rgba(255, 230, 128, 0.65) 100%
+    );
+  background-size: 300% 300%;
+  background-position: var(--bg-x) var(--bg-y);
+  mix-blend-mode: color-dodge;
+  filter: brightness(1.08) contrast(1.38) saturate(1.5);
+}
+
+.poke-tcg-card.tier-secret-gold .poke-layer-sparkle,
+.poke-tcg-card.tier-ex .poke-layer-sparkle {
+  opacity: calc(0.28 + var(--pointer-from-center) * 0.52);
+  background-image:
+    radial-gradient(circle at 18% 24%, rgba(255, 255, 255, 0.95) 0 1.4px, transparent 2.5px),
+    radial-gradient(circle at 76% 18%, rgba(255, 245, 180, 0.95) 0 1.6px, transparent 3px),
+    radial-gradient(circle at 42% 62%, rgba(255, 255, 255, 0.9) 0 1.2px, transparent 2.4px),
+    radial-gradient(circle at 84% 72%, rgba(255, 240, 160, 0.95) 0 1.8px, transparent 3.2px),
+    radial-gradient(circle at 26% 80%, rgba(180, 245, 255, 0.92) 0 1.4px, transparent 2.6px),
+    radial-gradient(circle at 64% 38%, rgba(255, 210, 255, 0.9) 0 1.3px, transparent 2.6px);
+  background-size: 135% 135%;
+  background-position: var(--pointer-x) var(--pointer-y);
+  mix-blend-mode: screen;
+}
+
+.poke-layer-glare {
+  opacity: calc(0.22 + var(--pointer-from-center) * 0.48);
+  background: radial-gradient(
+    farthest-corner circle at var(--pointer-x) var(--pointer-y),
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(255, 255, 255, 0.24) 24%,
+    rgba(0, 0, 0, 0.18) 85%
+  );
+  mix-blend-mode: overlay;
+}
+
+/* Layer 4 顶部栏: 名称 / 阶段徽章 / HP / 属性球 */
+.poke-layer-header {
+  position: relative;
+  z-index: 4;
+  transform: translateZ(34px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 9px;
+  background: rgba(11, 15, 32, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(4px);
+}
+.poke-hdr-left {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.poke-stage-pill {
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #FFF4CC;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.poke-tcg-card.tier-secret-gold .poke-stage-pill {
+  background: linear-gradient(90deg, #F5D061, #FFF2B8);
+  color: #3D2604;
+}
+.poke-card-name {
+  font-size: 13.5px;
+  font-weight: 900;
+  color: #F8FAFC;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+}
+.poke-hdr-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.poke-hp-tag {
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #FFE484;
+  white-space: nowrap;
+}
+.poke-hp-tag small {
+  font-size: 9px;
+  margin-right: 1px;
+  opacity: 0.85;
+}
+.poke-type-orb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.15);
+  border: 1px solid var(--type-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+}
+
+/* 中央立体画框 + Layer 3 宝可梦悬浮出框主体 */
+.poke-art-window {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-radius: 11px;
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
+  background: rgba(10, 14, 30, 0.32);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform-style: preserve-3d;
+  overflow: visible;
+}
+.poke-art-backdrop {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.14) 0%, transparent 72%);
+  pointer-events: none;
+}
+.poke-layer-subject {
+  position: relative;
+  z-index: 3;
+  width: 92%;
+  height: 92%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translateZ(24px);
+  transition: transform 0.3s ease;
+  pointer-events: none;
+}
+.poke-tcg-card.tier-ex .poke-layer-subject { transform: translateZ(30px) scale(1.04); }
+.poke-tcg-card.tier-secret-gold .poke-layer-subject { transform: translateZ(38px) scale(1.08); }
+.poke-tcg-card.is-tilting.tier-secret-gold .poke-layer-subject { transform: translateZ(44px) scale(1.1); }
+
+.poke-subject-img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(var(--shadow-x) var(--shadow-y) 14px rgba(5, 8, 24, 0.72));
+}
+.poke-subject-img.is-silhouette {
+  filter: brightness(0) invert(0.18) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.5));
+  opacity: 0.72;
+}
+.poke-subject-empty { font-size: 64px; }
+.poke-lock-overlay {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%) translateZ(36px);
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #CBD5E1;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* Layer 4 底部信息栏 */
+.poke-layer-footer {
+  position: relative;
+  z-index: 4;
+  transform: translateZ(34px);
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: rgba(11, 15, 32, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.poke-info-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #CBD5E1;
+  white-space: nowrap;
+}
+.poke-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+  font-weight: 900;
+}
+.poke-card-num { color: #94A3B8; letter-spacing: 0.4px; }
+.poke-rarity-stars { color: #FACC15; letter-spacing: 1px; text-shadow: 0 0 8px rgba(250, 204, 21, 0.5); }
+
+/* 紧凑图鉴尺寸字号微调 */
+.poke-tcg-card.size-codex .poke-card-frame { padding: 6px; gap: 4px; border-radius: 14px; }
+.poke-tcg-card.size-codex .poke-card-rotator { border-radius: 14px; }
+.poke-tcg-card.size-codex .poke-layer-bg,
+.poke-tcg-card.size-codex .poke-layer-holo,
+.poke-tcg-card.size-codex .poke-layer-sparkle,
+.poke-tcg-card.size-codex .poke-layer-glare { inset: 4px; border-radius: 10px; }
+.poke-tcg-card.size-codex .poke-layer-header { padding: 4px 6px; }
+.poke-tcg-card.size-codex .poke-card-name { font-size: 11.5px; }
+.poke-tcg-card.size-codex .poke-stage-pill { font-size: 8px; padding: 1px 4px; }
+.poke-tcg-card.size-codex .poke-hp-tag { display: none; }
+.poke-tcg-card.size-codex .poke-type-orb { width: 18px; height: 18px; font-size: 10px; }
+.poke-tcg-card.size-codex .poke-layer-footer { padding: 4px 6px; }
+.poke-tcg-card.size-codex .poke-info-strip { font-size: 10px; }
+.poke-tcg-card.size-codex .poke-meta-row { font-size: 9.5px; }
+
+/* 3D 居中大图鉴赏弹窗 */
+.poke-inspect-backdrop {
+  background: radial-gradient(circle at 50% 42%, rgba(30, 41, 88, 0.88), rgba(7, 10, 22, 0.94));
+  backdrop-filter: blur(10px);
+}
+.poke-inspect-stage {
+  width: 100%;
+  max-width: 520px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+.poke-inspect-topbar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.poke-inspect-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  font-weight: 900;
+  color: #F8FAFC;
+  flex-wrap: wrap;
+}
+.poke-inspect-card-wrap {
+  padding: 12px 0;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+.poke-inspect-hint {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #94A3B8;
+  text-align: center;
+}
+.poke-inspect-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.codex-card-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.codex-card-cell.is-showcase {
+  border-color: rgba(245, 184, 65, 0.55);
+  background: rgba(245, 184, 65, 0.06);
+}
+
 @media (max-width: 960px) {
   .gp-topbar { grid-template-columns: 1fr auto; }
   .gp-center-title { display: none; }

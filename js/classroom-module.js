@@ -4,6 +4,11 @@
 // - 学生端「图鉴」&「排行」：直接在右侧主区域展示（不再弹窗）
 import { GRADES, getPetStageIndex, getPetStageText, getGradeShort, getTodayStr, formatDuration } from './config.js';
 import {
+  renderPokemonHoloCard,
+  bindHoloCardInteractions,
+  openPokemonCardInspectModal
+} from './pokemon-card.js';
+import {
   getState,
   persistAll,
   setStudentShowcasePet,
@@ -372,11 +377,12 @@ export function renderStudentHome(container, user, { onNavigate, onRefreshShell,
 
   const hpVal = Math.max(0, Math.min(100, me.hp ?? 100));
   const fullVal = Math.max(0, Math.min(100, me.fullness ?? 100));
+  const myLv = Math.floor((me.exp || 0) / 50) + 1;
   const inv = me.inventory || {};
 
   container.innerHTML = `
     <div class="pet-home-grid">
-      <!-- 左侧：宠物展示舞台 -->
+      <!-- 左侧：3D 宝可梦光闪卡展示舞台 -->
       <section class="pet-stage-panel">
         <div style="width:100%;display:flex;justify-content:space-between;align-items:center;z-index:3;">
           <span class="mini-tag both" style="font-size:12.5px;padding:4px 12px;">${getPetStageText(showcaseStage)}</span>
@@ -384,16 +390,22 @@ export function renderStudentHome(container, user, { onNavigate, onRefreshShell,
         </div>
 
         <div class="pet-stage-glow"></div>
-        <div style="flex:1;display:flex;align-items:center;justify-content:center;width:100%;">
-          ${heroImg
-            ? `<img class="pet-hero-figure" src="${heroImg}" alt="${petNameText}" />`
-            : `<div style="font-size:110px;position:relative;z-index:2;">🥚</div>`}
+        <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;z-index:3;">
+          ${renderPokemonHoloCard({
+            petObj: showcasePetObj,
+            stage: showcaseStage,
+            unlocked: Boolean(showcasePetObj),
+            hp: hpVal,
+            lv: myLv,
+            size: 'hero',
+            isShowcase: true,
+            interactive: true
+          })}
+          <div style="font-size:11.5px;color:#8E9AC2;font-weight:700;margin-top:4px;">✨ 移动鼠标倾斜赏卡 · 点击卡牌可 3D 大图鉴赏</div>
         </div>
 
         <div style="text-align:center;z-index:3;width:100%;">
-          <div style="font-size:26px;font-weight:900;color:#EEF2FF;">${petNameText}</div>
-          <div style="font-size:13px;color:#8E9AC2;font-weight:700;margin-top:2px;">${showcasePetObj ? showcasePetObj.displayName : '等待领养'}</div>
-          <div style="display:flex;gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap;">
+          <div style="display:flex;gap:10px;justify-content:center;margin-top:8px;flex-wrap:wrap;">
             <button class="btn btn-yellow" id="btnHomeBuyFood">🛒 购买食物</button>
           </div>
         </div>
@@ -458,6 +470,21 @@ export function renderStudentHome(container, user, { onNavigate, onRefreshShell,
   `;
 
   container.querySelector('#btnHomeSwitchPet').addEventListener('click', () => onNavigate('stu_codex'));
+
+  bindHoloCardInteractions(container);
+  const heroCard = container.querySelector('.poke-tcg-card.size-hero');
+  if (heroCard && showcasePetObj) {
+    heroCard.addEventListener('click', () => {
+      openPokemonCardInspectModal({
+        petObj: showcasePetObj,
+        stage: showcaseStage,
+        unlocked: true,
+        hp: hpVal,
+        lv: myLv,
+        isShowcase: true
+      });
+    });
+  }
 
   container.querySelector('#btnHomeBuyFood').addEventListener('click', () => {
     openBuyFoodModal(me, user, () => { if (onRefreshShell) onRefreshShell(); }, showToast);
@@ -631,6 +658,9 @@ export function renderStudentCodexPage(container, user, { onShowcaseChanged, sho
   container.querySelector('#tabAllPets').addEventListener('click', () => { codexFilterMode = 'all'; renderStudentCodexPage(container, user, { onShowcaseChanged, showToast }); });
 
   const box = container.querySelector('#codexRowsBox');
+  const myLv = Math.floor((me.exp || 0) / 50) + 1;
+  const myHp = Math.max(0, Math.min(100, me.hp ?? 100));
+
   displayList.forEach(pet => {
     const ownedStages = getOwnedStages(pet.id);
     const hasAny = ownedStages.length > 0;
@@ -640,31 +670,70 @@ export function renderStudentCodexPage(container, user, { onShowcaseChanged, sho
     row.innerHTML = `
       <div class="codex-row-head">
         <div style="font-size:16px;font-weight:900;color:${hasAny ? '#EEF2FF' : '#7C88B0'};">
-          ${hasAny ? `🐾 ${pet.displayName}` : `❓ 神秘宝可梦（尚未解锁）`}
+          ${hasAny ? `${pet.typeTheme?.icon || '🐾'} ${pet.displayName}` : `❓ 神秘宝可梦（尚未解锁）`}
         </div>
-        <span class="mini-tag ${hasAny ? 'student' : ''}">已解锁 ${ownedStages.length} / 4 形态</span>
+        <div style="display:flex;align-items:center;gap:8px;">
+          ${hasAny ? `<span class="mini-tag" style="color:${pet.typeTheme?.accent || '#94A3B8'};">${pet.typeTheme?.label || ''}</span>` : ''}
+          <span class="mini-tag ${hasAny ? 'student' : ''}">已解锁 ${ownedStages.length} / 4 形态</span>
+        </div>
       </div>
       <div class="codex-4-grid">
         ${[0, 1, 2, 3].map(st => {
           const unlocked = ownedStages.includes(st);
           const isShowcase = unlocked && currentShowcaseId === pet.id && (me.showcaseStage ?? ownedStages[ownedStages.length - 1]) === st;
           return `
-            <div class="codex-stage-cell ${isShowcase ? 'is-showcase' : ''}">
-              <div style="font-size:11.5px;font-weight:800;color:#8E9AC2;">${stageTitles[st]}</div>
-              <img src="${pet.stages[st]}" loading="lazy" decoding="async" alt="${unlocked ? pet.name : '未解锁剪影'}" class="${unlocked ? '' : 'silhouette'}" />
+            <div class="codex-card-cell ${isShowcase ? 'is-showcase' : ''}">
+              ${renderPokemonHoloCard({
+                petObj: pet,
+                stage: st,
+                unlocked,
+                hp: myHp,
+                lv: myLv,
+                size: 'codex',
+                isShowcase,
+                interactive: unlocked
+              })}
               ${unlocked ? `
                 <button class="btn btn-sm ${isShowcase ? 'btn-green' : 'btn-yellow'}" style="width:100%;" data-pid="${pet.id}" data-st="${st}">
                   ${isShowcase ? '✅ 展示中' : '⭐ 设为展示'}
                 </button>
-              ` : `<div style="font-size:11.5px;color:#6E7A9E;font-weight:800;">🔒 剪影未解锁</div>`}
+              ` : `<div style="font-size:11.5px;color:#6E7A9E;font-weight:800;padding:4px 0;">🔒 剪影未解锁</div>`}
             </div>
           `;
         }).join('')}
       </div>
     `;
 
+    row.querySelectorAll('.poke-tcg-card.size-codex').forEach(cardEl => {
+      cardEl.addEventListener('click', () => {
+        const st = parseInt(cardEl.dataset.cardStage, 10);
+        const unlocked = cardEl.dataset.cardUnlocked === '1';
+        if (!unlocked) {
+          if (showToast) showToast('🔒 该形态尚未解锁，继续积累课堂积分与经验即可进化解锁！');
+          return;
+        }
+        const isShowcase = currentShowcaseId === pet.id && (me.showcaseStage ?? ownedStages[ownedStages.length - 1]) === st;
+        openPokemonCardInspectModal({
+          petObj: pet,
+          stage: st,
+          unlocked: true,
+          hp: myHp,
+          lv: myLv,
+          isShowcase,
+          onSetShowcase: () => {
+            setStudentShowcasePet(user.uid, pet.id, st);
+            me.showcasePetId = pet.id;
+            me.showcaseStage = st;
+            if (showToast) showToast(`⭐ 已将【${st === 3 ? pet.finalName : pet.name} · ${stageTitles[st]}】设为主页展示宠物！`);
+            if (onShowcaseChanged) onShowcaseChanged();
+          }
+        });
+      });
+    });
+
     row.querySelectorAll('[data-pid]').forEach(btn => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
         const st = parseInt(btn.dataset.st, 10);
         setStudentShowcasePet(user.uid, pet.id, st);
         me.showcasePetId = pet.id;
@@ -676,6 +745,8 @@ export function renderStudentCodexPage(container, user, { onShowcaseChanged, sho
 
     box.appendChild(row);
   });
+
+  bindHoloCardInteractions(box, { maxTilt: 14 });
 }
 
 // ==================== 学生端「排行」：三大榜单（积分/宝可梦数量/游戏时长）× 当年级/全年级 ====================
