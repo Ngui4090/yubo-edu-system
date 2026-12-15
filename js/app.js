@@ -350,7 +350,7 @@ async function renderCurrentTabContent() {
       main.innerHTML = `
         <div class="panel-card" style="flex:1;display:flex;flex-direction:column;margin-bottom:0;">
           <div class="panel-header"><div class="panel-badge-title">🛒 萌宠商城</div></div>
-          <iframe class="legacy-iframe" src="page_shop.html"></iframe>
+          <iframe class="legacy-iframe" src="page_shop.html?v=2"></iframe>
         </div>
       `;
       break;
@@ -617,13 +617,15 @@ async function bootstrap() {
     }
   });
 
-  // 现实世界每天 12:00 定时检测
-  setInterval(() => {
-    const res = checkAndRunAutoDailySettle();
-    if (res.daysSettled > 0 && currentUser) {
-      renderAppShell();
-    }
-  }, 30000);
+  // 现实世界每天 12:00 定时检测（仅由老师端触发数据库原子结算 RPC，避免 50+ 学生并发冲突）
+  if (PORTAL_MODE === 'teacher') {
+    setInterval(async () => {
+      const res = await checkAndRunAutoDailySettle();
+      if (res && res.daysSettled > 0 && currentUser) {
+        renderAppShell();
+      }
+    }, 60000);
+  }
 
   if (PORTAL_MODE === 'teacher') {
     // 老师端专属链接：点击即直达教务工作台，无需输入账号密码

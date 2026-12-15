@@ -95,7 +95,9 @@
 
     <div class="shop-header">
         <div style="font-size: 20px; font-weight: bold;">🛒 萌宠课堂补给商城</div>
-        <div style="display: flex; align-items: center; gap: 10px;">
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <span>班级: </span>
+            <select class="student-select" id="shopClassSelect" onchange="switchShopClass(this.value)"></select>
             <span>购买人: </span>
             <select class="student-select" id="shopStudentSelect" onchange="updateStudentScoreDisplay()"></select>
             <span style="font-weight: 900; color: var(--accent-orange);" id="currentScore">积分: 0</span>
@@ -146,12 +148,42 @@
         }
 
         function getCurrentClassKey() {
+            const db = getParentDB();
+            const list = Array.isArray(db.classesList) ? db.classesList : [];
+            const candidates = [];
             try {
-                if (window.parent && window.parent.localCurrentClass) {
-                    return window.parent.localCurrentClass;
-                }
+                if (window.parent && window.parent.localCurrentClass) candidates.push(window.parent.localCurrentClass);
             } catch(e) {}
-            return localStorage.getItem('local_selected_class') || 'class_A';
+            const saved = localStorage.getItem('local_selected_class');
+            if (saved) candidates.push(saved);
+            if (list.length > 0) candidates.push(list[0].id);
+            for (const cid of candidates) {
+                if (cid && (list.length === 0 || list.some(c => c.id === cid))) return cid;
+            }
+            return list[0]?.id || 'class_A';
+        }
+
+        function renderClassOptions() {
+            const clsSel = document.getElementById('shopClassSelect');
+            if (!clsSel) return;
+            const db = getParentDB();
+            const list = Array.isArray(db.classesList) ? db.classesList : [];
+            const activeKey = getCurrentClassKey();
+            clsSel.innerHTML = '';
+            list.forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c.id;
+                opt.innerText = c.name;
+                if (c.id === activeKey) opt.selected = true;
+                clsSel.appendChild(opt);
+            });
+        }
+
+        function switchShopClass(classId) {
+            if (!classId) return;
+            localStorage.setItem('local_selected_class', classId);
+            try { if (window.parent) window.parent.localCurrentClass = classId; } catch(e) {}
+            renderStudentOptions();
         }
 
         // 🌟【局部存盘助手】
@@ -181,11 +213,13 @@
         ];
 
         window.onParentDatabaseUpdate = function() {
+            renderClassOptions();
             renderStudentOptions();
             renderShopGrid();
         };
 
         window.addEventListener('DOMContentLoaded', () => {
+            renderClassOptions();
             renderStudentOptions();
             renderShopGrid();
         });

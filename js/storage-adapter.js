@@ -994,7 +994,7 @@ export async function initStorage() {
     });
   }
 
-  checkAndRunAutoDailySettle();
+  await checkAndRunAutoDailySettle();
   syncLegacyBridge();
   return state;
 }
@@ -1036,9 +1036,46 @@ export function applyOneDailySettleCycle() {
   return { affected, newlyDied };
 }
 
-export function checkAndRunAutoDailySettle() {
-  if (!state) return { daysSettled: 0 };
+let dailySettleInFlight = false;
+
+export async function checkAndRunAutoDailySettle() {
+  if (!state || dailySettleInFlight) return { daysSettled: 0 };
   const latestCheckpoint = getLatestNoonCheckpointDate();
+
+  // Supabase 云端模式：仅由老师端调用数据库原子 RPC（带行锁，全校 12:00 严格只扣 1 次 + 自动清理 90 天旧日志）
+  if (supabaseConnected) {
+    if (getPortalMode() !== 'teacher') return { daysSettled: 0 };
+    if (state.lastDailySettleDate && state.lastDailySettleDate >= latestCheckpoint) {
+      return { daysSettled: 0 };
+    }
+    const cfg = getSbConfig();
+    if (!cfg) return { daysSettled: 0 };
+    dailySettleInFlight = true;
+    try {
+      const res = await fetch(`${cfg.url}/rest/v1/rpc/yubo_run_daily_settle`, {
+        method: 'POST',
+        headers: sbHeaders(),
+        body: JSON.stringify({ p_checkpoint_date: latestCheckpoint })
+      });
+      if (!res.ok) return { daysSettled: 0 };
+      const data = await res.json();
+      const daysSettled = Number(data?.daysSettled) || 0;
+      state.lastDailySettleDate = latestCheckpoint;
+      if (daysSettled > 0) {
+        await sbPullSections();
+      } else {
+        saveLocalCacheOnly();
+      }
+      return { daysSettled };
+    } catch (err) {
+      console.warn('[Supabase] atomic daily settle warning:', err?.message);
+      return { daysSettled: 0 };
+    } finally {
+      dailySettleInFlight = false;
+    }
+  }
+
+  // 离线本地模式兜底
   if (!state.lastDailySettleDate) {
     state.lastDailySettleDate = latestCheckpoint;
     persistSections(['lastDailySettleDate']);
@@ -1304,7 +1341,14 @@ export function changeOwnPassword(uid, oldPwd, newPwd) {
   if (u.password !== oldPwd) return { ok: false, error: '原密码不正确' };
   if (!newPwd || newPwd.length < 4) return { ok: false, error: '新密码至少 4 位' };
   u.password = newPwd;
-  persistSections(['users']);
+  if (u.role === 'student' && supabaseConnected) {
+    // 学生改密码仅单行原子更新自己，绝不触发全校差量比对
+    saveLocalCacheOnly();
+    notifyAll({ fromRemote: false, changedSections: ['users'] });
+    void sbUpsertSingleStudent(uid);
+  } else {
+    persistSections(['users']);
+  }
   return { ok: true };
 }
 
