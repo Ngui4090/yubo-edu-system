@@ -38,7 +38,7 @@ export function renderTeacherClassroomPanel(container, showToast) {
   container.innerHTML = `
     <iframe
       id="p4ScoreFrame"
-      src="page_score.html"
+      src="page_score.html?v=2"
       style="width:100%;flex:1;height:calc(100vh - 134px);min-height:calc(100vh - 134px);border:none;border-radius:24px;background:transparent;"
     ></iframe>
   `;

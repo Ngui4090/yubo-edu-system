@@ -584,11 +584,22 @@ async function bootstrap() {
       }
       // 有弹窗打开时不强行重绘，避免打断正在编辑的表单；iframe 页面已由 notifyAll 自动同步
       if (document.querySelector('.modal-backdrop')) return;
+      // 按需刷新当前标签页：其他老师改了无关模块时，绝不打扰或重绘当前老师正在看的页面
+      const needRefresh = sections.includes('all')
+        || (currentTab === 't_dashboard' && (sections.includes('gameStats') || sections.includes('activityLogs') || sections.includes('classroomDatabase') || sections.includes('gamesAndTools')))
+        || (currentTab === 't_toolbox' && sections.includes('gamesAndTools'))
+        || (currentTab === 't_gamemgr' && sections.includes('gamesAndTools'))
+        || (currentTab === 't_materials' && sections.includes('materials'))
+        || (currentTab === 'a_accounts' && (sections.includes('users') || sections.includes('classroomDatabase')));
+      if (!needRefresh) return;
+
       clearTimeout(teacherRemoteRenderTimer);
       teacherRemoteRenderTimer = setTimeout(() => {
         if (document.querySelector('.modal-backdrop')) return;
         const main = document.getElementById('mainContent');
         if (!main) return;
+        const prevWinY = window.scrollY;
+        const prevMainTop = main.scrollTop;
         if (currentTab === 't_dashboard') {
           renderActivityDashboard(main);
         } else if (currentTab === 't_toolbox') {
@@ -600,6 +611,8 @@ async function bootstrap() {
         } else if (currentTab === 'a_accounts') {
           renderAdminAccountsPanel(main, showToast);
         }
+        window.scrollTo(0, prevWinY);
+        main.scrollTop = prevMainTop;
       }, 1200);
     }
   });

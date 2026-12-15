@@ -650,8 +650,13 @@
         let isDataLoaded = true;
         window.isDataLoaded = true;
 
-        let localCurrentClass = (window.parent && window.parent.classroomDatabase && window.parent.classroomDatabase.currentClass) || localStorage.getItem('local_selected_class') || 'class_y4a';
+        // 优先使用本机老师自己选中的班级（完全隔离多位老师，互不影响当前视图）
+        let localCurrentClass = localStorage.getItem('local_selected_class')
+            || (window.parent && window.parent.localCurrentClass)
+            || (window.parent && window.parent.classroomDatabase && window.parent.classroomDatabase.classesList && window.parent.classroomDatabase.classesList[0] && window.parent.classroomDatabase.classesList[0].id)
+            || 'class_y4a';
         window.localCurrentClass = localCurrentClass;
+        try { if (window.parent) window.parent.localCurrentClass = localCurrentClass; } catch(e) {}
 
         const TOTAL_PETS = 50;
         const PET_IMAGE_DATABASE = (window.parent && window.parent.PET_IMAGE_DATABASE) ? window.parent.PET_IMAGE_DATABASE : [];
@@ -712,7 +717,7 @@
 
         
         function saveData() {
-            window.classroomDatabase.currentClass = localCurrentClass;
+            // 不把 localCurrentClass 写入共享 classroomDatabase.currentClass，避免顶掉其他老师的页面
             if (window.parent && typeof window.parent.saveData === 'function') {
                 window.parent.classroomDatabase = window.classroomDatabase;
                 window.parent.saveData();
@@ -1105,6 +1110,7 @@
             localCurrentClass = classKey;
             window.localCurrentClass = localCurrentClass;
             localStorage.setItem('local_selected_class', classKey);
+            try { if (window.parent) window.parent.localCurrentClass = classKey; } catch(e) {}
             renderStudents();
             updateClassTarget();
             renderRollChecklist();
@@ -1764,9 +1770,14 @@
         function renderStudents() {
             const grid = document.getElementById('studentGrid');
             if (!grid) return;
+            const prevScrollY = window.scrollY;
+            const prevDocTop = document.documentElement.scrollTop;
             grid.innerHTML = '';
             
-            const currentStudents = classroomDatabase[localCurrentClass] || [];
+            // 始终按学生固定 ID (student_num) 升序排列，卡片位置永久固定，不会因为加减分/改状态而跳来跳去
+            const currentStudents = [...(classroomDatabase[localCurrentClass] || [])].sort(
+                (a, b) => (Number(a.id) || 0) - (Number(b.id) || 0) || String(a.name || '').localeCompare(String(b.name || ''), 'zh-Hans-CN')
+            );
 
             let topStudentId = null;
             if (currentStudents.length > 0) {
@@ -1870,6 +1881,10 @@
                 }
                 grid.appendChild(card);
             });
+            // 恢复滚动位置，防止远程同步刷新时页面跳回顶部
+            if (prevScrollY > 0 || prevDocTop > 0) {
+                window.scrollTo(0, Math.max(prevScrollY, prevDocTop));
+            }
         }
 
         function updateClassTarget() {

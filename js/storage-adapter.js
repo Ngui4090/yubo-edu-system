@@ -109,8 +109,8 @@ function hashRow(row) {
 
 function getClassroomMetaPayload(s) {
   const db = s.classroomDatabase || {};
+  // 注意：绝不同步 currentClass 到云端，避免多位老师互相顶掉对方当前正在查看的班级页面！
   return {
-    currentClass: db.currentClass || (db.classesList?.[0]?.id || ''),
     classesList: db.classesList || [],
     customShopItems: db.customShopItems || []
   };
@@ -182,6 +182,8 @@ function applyStudentRowToState(s, row) {
     const existIdx = arr.findIndex(x => x.uid === uid);
     if (existIdx >= 0) arr[existIdx] = stuObj;
     else arr.push(stuObj);
+    // 固定按 student_num (id) 升序排列，防止更新积分后 Postgres 返回顺序变化导致学生卡片跳来跳去
+    arr.sort((a, b) => (Number(a.id) || 0) - (Number(b.id) || 0) || String(a.uid || '').localeCompare(String(b.uid || '')));
   }
 
   // 3. 更新 gameStats 元数据（保留 games 映射）
@@ -378,7 +380,7 @@ async function sbLoadFullStateFromTables() {
   const h = sbHeaders();
   const [metaRes, stuRes, gsRes, logRes] = await Promise.all([
     fetch(`${cfg.url}/rest/v1/yubo_platform_sections?select=section_key,payload,version,updated_by`, { headers: h, cache: 'no-store' }),
-    fetch(`${cfg.url}/rest/v1/yubo_students?select=*&limit=1000`, { headers: h, cache: 'no-store' }),
+    fetch(`${cfg.url}/rest/v1/yubo_students?select=*&order=student_num.asc,uid.asc&limit=1000`, { headers: h, cache: 'no-store' }),
     fetch(`${cfg.url}/rest/v1/yubo_game_stats?select=*&limit=5000`, { headers: h, cache: 'no-store' }),
     fetch(`${cfg.url}/rest/v1/yubo_activity_logs?select=*&order=created_at_ms.desc&limit=250`, { headers: h, cache: 'no-store' })
   ]);
@@ -405,9 +407,14 @@ async function sbLoadFullStateFromTables() {
     if (!row?.section_key) continue;
     sbSectionVersions[row.section_key] = Number(row.version) || 1;
     if (row.section_key === 'classroomMeta' && row.payload) {
+      const localPreferred = localStorage.getItem('local_selected_class');
+      const classesList = Array.isArray(row.payload.classesList) ? row.payload.classesList : [];
+      const resolvedCurrent = (localPreferred && classesList.some(c => c.id === localPreferred))
+        ? localPreferred
+        : (classesList[0]?.id || '');
       assembled.classroomDatabase = {
-        currentClass: row.payload.currentClass || (row.payload.classesList?.[0]?.id || ''),
-        classesList: Array.isArray(row.payload.classesList) ? row.payload.classesList : [],
+        currentClass: resolvedCurrent,
+        classesList,
         customShopItems: Array.isArray(row.payload.customShopItems) ? row.payload.customShopItems : []
       };
       for (const cls of assembled.classroomDatabase.classesList) {
@@ -485,7 +492,7 @@ export async function refreshLeaderboardData(force = false) {
   try {
     const h = sbHeaders();
     const [stuRes, gsRes] = await Promise.all([
-      fetch(`${cfg.url}/rest/v1/yubo_students?select=*&limit=1000`, { headers: h, cache: 'no-store' }),
+      fetch(`${cfg.url}/rest/v1/yubo_students?select=*&order=student_num.asc,uid.asc&limit=1000`, { headers: h, cache: 'no-store' }),
       fetch(`${cfg.url}/rest/v1/yubo_game_stats?select=*&limit=5000`, { headers: h, cache: 'no-store' })
     ]);
     if (!stuRes.ok) return false;
@@ -603,7 +610,7 @@ function bindSupabaseRealtimeChannel() {
     if (!META_SECTION_KEYS.includes(row.section_key)) return;
     sbSectionVersions[row.section_key] = Number(row.version) || 1;
     if (row.section_key === 'classroomMeta' && row.payload) {
-      state.classroomDatabase.currentClass = row.payload.currentClass || state.classroomDatabase.currentClass;
+      // 只更新班级列表和商城商品，绝不覆盖本地老师正在查看的 currentClass！
       state.classroomDatabase.classesList = row.payload.classesList || state.classroomDatabase.classesList;
       state.classroomDatabase.customShopItems = row.payload.customShopItems || state.classroomDatabase.customShopItems;
       lastMetaHash = JSON.stringify(getClassroomMetaPayload(state));
