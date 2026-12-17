@@ -1357,9 +1357,9 @@
 
             const itemsDef = [
                 { key: 'bread', icon: '🍞', name: '香甜面包', effect: '+20饱腹', type: 'food', gain: 20 },
-                { key: 'pizza', icon: '🍕', name: '美味披萨', effect: '+50饱腹', type: 'food', gain: 50 },
-                { key: 'biscuit', icon: '🍪', name: '酥脆小饼干', effect: '+5饱腹', type: 'food', gain: 5 },
-                { key: 'potion', icon: '💖', name: '治愈药水', effect: '+20生命(HP)', type: 'heal', gain: 20 },
+                { key: 'biscuit', icon: '🍪', name: '能量饼干', effect: '+10生命(HP)', type: 'heal', gain: 10 },
+                { key: 'pizza', icon: '🍕', name: '豪华披萨', effect: '+50饱腹', type: 'food', gain: 50 },
+                { key: 'potion', icon: '🧪', name: '活力药水', effect: '+30生命(HP)', type: 'heal', gain: 30 },
                 { key: 'doubleBuff', icon: '🌟', name: '双倍积分卡', effect: '下节课双倍加分', type: 'buff' },
                 { key: 'gameCard', icon: '🎮', name: '指定游戏卡', effect: '线下向老师指定游戏', type: 'privilege' },
                 { key: 'snackVoucher', icon: '🍬', name: '零食贴纸券', effect: '线下兑换糖果小礼品', type: 'privilege' }
@@ -1378,7 +1378,7 @@
                     if (item.type === 'food') {
                         btnHtml = `<button class="btn-use-item" onclick="useFoodItem('${item.key}', ${item.gain})">投喂</button>`;
                     } else if (item.type === 'heal') {
-                        btnHtml = `<button class="btn-use-item" style="background:var(--accent-red); color:white;" onclick="useHealPotion(${item.gain})">治疗</button>`;
+                        btnHtml = `<button class="btn-use-item" style="background:var(--accent-red); color:white;" onclick="useHealPotion('${item.key}', ${item.gain}, '${item.name}')">治疗</button>`;
                     } else {
                         btnHtml = `<button class="btn-use-item" style="background:var(--accent-purple); color:white;" onclick="usePrivilegeCard('${item.key}', '${item.name}')">使用</button>`;
                     }
@@ -1604,14 +1604,14 @@
             }
         }
 
-        function useHealPotion(hpGain) {
+        function useHealPotion(itemKey, hpGain, itemName = '活力药水') {
             const student = (classroomDatabase[localCurrentClass] || []).find(s => s.id == activeStudentId);
-            if (student && student.inventory && student.inventory.potion > 0) {
-                student.inventory.potion--;
+            if (student && student.inventory && student.inventory[itemKey] > 0) {
+                student.inventory[itemKey]--;
                 student.hp = Math.min(100, (student.hp || 0) + hpGain);
                 saveData();
                 closeStudentModal();
-                alert(`💖 使用治愈药水！【${student.name}】的宠物恢复了 ${hpGain} 点生命值，当前 HP: ${student.hp}/100！`);
+                alert(`💖 使用【${itemName}】！【${student.name}】的宠物恢复了 ${hpGain} 点生命值，当前 HP: ${student.hp}/100！`);
             }
         }
 
