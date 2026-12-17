@@ -7,9 +7,10 @@ let activeSession = null;
 export function launchGameOrTool(item, currentUser, onCloseCallback) {
   closePlayer();
 
-  const isStudentTracking = currentUser && currentUser.role === 'student';
+  const isStudent = currentUser && currentUser.role === 'student';
+  const isStudentTracking = isStudent && !item.noTrack;
   let launchUrl = item.url;
-  if (isStudentTracking && launchUrl && (launchUrl.includes('delta-scholar-ops') || launchUrl.includes('shopkeeper-math-2026'))) {
+  if (isStudent && launchUrl && (launchUrl.includes('delta-scholar-ops') || launchUrl.includes('shopkeeper-math-2026') || launchUrl.includes('starlight-multiplication'))) {
     try {
       const u = new URL(launchUrl, window.location.href);
       u.searchParams.set('yubo_student', currentUser.name);

@@ -1,0 +1,2371 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>星梦精灵 · 乘法奇旅</title>
+<style>
+  :root {
+    --bg-deep: #1b2242;
+    --warm-cream: #fff8eb;
+    --warm-gold: #f5b041;
+    --warm-amber: #e67e22;
+    --warm-brown: #4a2e1b;
+    --mint-teal: #2eb8a6;
+    --coral-red: #e85d5d;
+    --sky-blue: #4aa3df;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100dvh; overflow: hidden;
+    background: var(--bg-deep);
+    font-family: "PingFang SC", "Microsoft YaHei", "Rounded Mplus 1c", system-ui, -apple-system, sans-serif;
+    color: var(--warm-brown);
+    touch-action: none;
+  }
+  #game-wrap {
+    position: relative; width: 100%; height: 100dvh; overflow: hidden;
+    background: linear-gradient(180deg, #1d2752 0%, #4b4b7a 45%, #e79e72 82%, #f8d49d 100%);
+  }
+  canvas#game { display: block; width: 100%; height: 100%; }
+
+  /* ===== TOP HUD ===== */
+  #hud {
+    position: absolute; top: 0; left: 0; right: 0;
+    padding: calc(10px + var(--safe-top)) calc(14px + var(--safe-right)) 8px calc(14px + var(--safe-left));
+    display: none; align-items: flex-start; justify-content: space-between; gap: 10px;
+    pointer-events: none; z-index: 20;
+  }
+  #hud.active { display: flex; }
+  .hud-group { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; pointer-events: auto; }
+  .hud-group:last-child { flex-wrap: nowrap; flex-shrink: 0; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: rgba(255, 248, 235, 0.92);
+    border: 2.5px solid var(--warm-brown);
+    border-radius: 999px;
+    padding: 5px 11px;
+    font-weight: 800; font-size: clamp(12px, 1.7vw, 15px);
+    box-shadow: 0 3px 0 rgba(74, 46, 27, 0.25);
+    color: var(--warm-brown); white-space: nowrap;
+  }
+  .pill-hearts { color: var(--coral-red); letter-spacing: 1px; }
+  .pill-coins { color: #b86b00; }
+  .pill-buff {
+    background: linear-gradient(135deg, #d7fbf2, #8ff0d9);
+    border-color: #166a5e; color: #12564c; display: none;
+  }
+  .pill-buff.show { display: inline-flex; }
+  .pill-skill {
+    background: linear-gradient(135deg, #ffe799, #ffbe55);
+    cursor: pointer;
+  }
+  .pill-skill.cd { opacity: 0.6; filter: grayscale(0.5); }
+  .pill-combo {
+    background: linear-gradient(135deg, #ffe27a, #ffb347);
+    color: var(--warm-brown); display: none;
+  }
+  .pill-combo.show { display: inline-flex; }
+  .pill-q {
+    position: absolute; left: 50%; top: calc(56px + var(--safe-top));
+    transform: translateX(-50%) scale(0.92);
+    background: linear-gradient(180deg, #fffdf7, #ffefc7);
+    border: 3px solid var(--warm-brown); border-radius: 20px;
+    padding: 6px 20px;
+    font-size: clamp(16px, 2.8vw, 25px); font-weight: 900; color: var(--warm-brown);
+    box-shadow: 0 5px 0 rgba(74, 46, 27, 0.28), 0 0 24px rgba(245, 176, 65, 0.45);
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.18s, transform 0.22s cubic-bezier(.34,1.56,.64,1);
+    z-index: 25;
+  }
+  .pill-q.show { opacity: 1; transform: translateX(-50%) scale(1); }
+  .icon-btn {
+    width: 38px; height: 38px; border-radius: 50%;
+    background: rgba(255, 248, 235, 0.94);
+    border: 2.5px solid var(--warm-brown);
+    box-shadow: 0 3px 0 rgba(74, 46, 27, 0.28);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 17px; cursor: pointer; color: var(--warm-brown);
+  }
+  .icon-btn:active { transform: translateY(2px); }
+
+  /* ===== TOUCH CONTROLS ===== */
+  #touch-controls { position: absolute; inset: 0; pointer-events: none; z-index: 18; display: none; }
+  #touch-controls.active { display: block; }
+  .touch-cluster {
+    position: absolute; bottom: calc(14px + var(--safe-bottom));
+    display: flex; gap: 11px; align-items: flex-end; pointer-events: auto;
+  }
+  .touch-left { left: calc(16px + var(--safe-left)); }
+  .touch-right { right: calc(16px + var(--safe-right)); }
+  .tbtn {
+    width: clamp(56px, 10.5vw, 74px); height: clamp(56px, 10.5vw, 74px);
+    border-radius: 50%;
+    background: rgba(255, 248, 235, 0.74);
+    border: 3px solid rgba(74, 46, 27, 0.78);
+    box-shadow: 0 4px 0 rgba(74, 46, 27, 0.35);
+    color: var(--warm-brown); font-size: clamp(20px, 3.8vw, 28px); font-weight: 900;
+    display: flex; align-items: center; justify-content: center;
+    backdrop-filter: blur(4px); touch-action: none;
+  }
+  .tbtn.jump {
+    width: clamp(66px, 12.5vw, 84px); height: clamp(66px, 12.5vw, 84px);
+    background: linear-gradient(180deg, rgba(255, 224, 125, 0.9), rgba(245, 166, 65, 0.9));
+    font-size: clamp(15px, 2.6vw, 19px);
+  }
+  .tbtn.skill {
+    width: clamp(56px, 10.5vw, 72px); height: clamp(56px, 10.5vw, 72px);
+    background: linear-gradient(180deg, rgba(114, 235, 214, 0.9), rgba(46, 184, 166, 0.9));
+    color: #fff; font-size: clamp(13px, 2.2vw, 16px);
+  }
+  .tbtn.pressed { transform: translateY(3px) scale(0.94); box-shadow: 0 1px 0 rgba(74, 46, 27, 0.35); }
+  .p2-tag {
+    position: absolute; top: -18px; left: 50%; transform: translateX(-50%);
+    background: var(--warm-brown); color: #fff8eb; font-size: 10px; font-weight: 800;
+    padding: 1px 7px; border-radius: 99px; white-space: nowrap;
+  }
+
+  /* ===== OVERLAYS ===== */
+  .overlay {
+    position: absolute; inset: 0; z-index: 40;
+    display: none; align-items: center; justify-content: center;
+    padding: calc(10px + var(--safe-top)) calc(14px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(14px + var(--safe-left));
+    background: rgba(23, 28, 56, 0.48); backdrop-filter: blur(6px);
+  }
+  .overlay.show { display: flex; }
+  .card {
+    width: min(880px, 100%);
+    max-height: calc(100dvh - 20px - var(--safe-top) - var(--safe-bottom));
+    overflow-y: auto;
+    background: linear-gradient(180deg, #fffaf0 0%, #fef1d8 100%);
+    border: 4px solid var(--warm-brown); border-radius: 26px;
+    padding: clamp(12px, 2.4vw, 22px);
+    box-shadow: 0 10px 0 rgba(74, 46, 27, 0.35), 0 22px 48px rgba(0, 0, 0, 0.35);
+  }
+  .title-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .title-main { display: flex; align-items: center; gap: 11px; }
+  .title-main h1 { margin: 0; font-size: clamp(19px, 3.4vw, 30px); font-weight: 900; color: var(--warm-brown); }
+  .title-sub { font-size: clamp(11px, 1.5vw, 13px); color: #8c5c36; font-weight: 700; margin-top: 2px; }
+  .student-badge {
+    background: #e6f7f4; border: 2px solid var(--mint-teal); color: #166a5e;
+    border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 800;
+  }
+  .section-label { font-size: 13px; font-weight: 900; color: #7a4c28; margin: 9px 0 6px; display: flex; align-items: center; gap: 6px; }
+  .spirit-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+  .spirit-card {
+    background: #fffdf8; border: 3px solid #d9bf9b; border-radius: 16px;
+    padding: 8px 6px; text-align: center; cursor: pointer; transition: all 0.14s;
+  }
+  .spirit-card.selected {
+    border-color: var(--warm-amber);
+    background: linear-gradient(180deg, #fff7df, #ffe8b3);
+    box-shadow: 0 4px 0 rgba(230, 126, 34, 0.35); transform: translateY(-2px);
+  }
+  .spirit-card img { width: clamp(44px, 7.5vw, 64px); height: clamp(44px, 7.5vw, 64px); object-fit: contain; display: block; margin: 0 auto 4px; }
+  .spirit-name { font-size: clamp(11px, 1.5vw, 14px); font-weight: 900; }
+  .spirit-skill-badge {
+    display: inline-block; margin-top: 3px; padding: 2px 7px; border-radius: 99px;
+    background: #e6f7f4; color: #146a5d; font-size: 10px; font-weight: 800;
+  }
+  .spirit-desc { font-size: 10px; color: #8c5c36; margin-top: 2px; line-height: 1.25; }
+
+  .table-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+  .tbl-btn {
+    background: #fffdf8; border: 2.5px solid #d9bf9b; border-radius: 13px;
+    padding: 6px 4px; font-size: 13.5px; font-weight: 900; color: var(--warm-brown);
+    cursor: pointer; text-align: center; transition: all 0.12s;
+  }
+  .tbl-btn.selected {
+    background: linear-gradient(180deg, #52cbb9, #2eb8a6);
+    border-color: #166a5e; color: #fff; box-shadow: 0 3px 0 rgba(22, 106, 94, 0.35);
+  }
+  .tbl-btn .stars { display: block; font-size: 10px; color: #e59800; line-height: 1.1; margin-top: 1px; }
+  .tbl-btn.selected .stars { color: #fff2a6; }
+
+  .bottom-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; flex-wrap: wrap; margin-top: 12px; padding-top: 10px; border-top: 2px dashed #e2caa6;
+  }
+  .mode-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+  .mode-btn {
+    padding: 7px 13px; border-radius: 14px; border: 2.5px solid #d9bf9b;
+    background: #fffdf8; font-weight: 800; font-size: 13px; color: var(--warm-brown); cursor: pointer;
+  }
+  .mode-btn.selected { background: #ffe7b0; border-color: var(--warm-amber); box-shadow: 0 3px 0 rgba(230, 126, 34, 0.3); }
+  .btn-primary {
+    padding: 10px 26px; border-radius: 16px;
+    background: linear-gradient(180deg, #ffc44d, #f08c24);
+    border: 3px solid var(--warm-brown); color: var(--warm-brown);
+    font-weight: 900; font-size: clamp(15px, 2.2vw, 18px);
+    box-shadow: 0 5px 0 rgba(74, 46, 27, 0.35); cursor: pointer;
+  }
+  .btn-primary:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(74, 46, 27, 0.35); }
+  .btn-secondary {
+    padding: 9px 18px; border-radius: 14px;
+    background: #fffdf8; border: 2.5px solid var(--warm-brown); color: var(--warm-brown);
+    font-weight: 800; font-size: 14px; box-shadow: 0 3px 0 rgba(74, 46, 27, 0.22); cursor: pointer;
+  }
+  .controls-hint { font-size: 11px; color: #8c5c36; font-weight: 700; margin-top: 7px; display: flex; gap: 11px; flex-wrap: wrap; }
+
+  #rotate-banner {
+    position: absolute; bottom: calc(96px + var(--safe-bottom)); left: 50%; transform: translateX(-50%);
+    z-index: 55; display: none; align-items: center; gap: 10px;
+    background: rgba(27, 34, 66, 0.92); color: #fff8eb;
+    border: 2px solid var(--warm-gold); border-radius: 999px;
+    padding: 7px 14px; font-size: 12px; font-weight: 700; white-space: nowrap;
+  }
+  #rotate-banner button {
+    background: var(--warm-gold); color: var(--warm-brown); border: none;
+    border-radius: 999px; padding: 3px 10px; font-weight: 900; font-size: 11px; cursor: pointer;
+  }
+  .modal-card { width: min(440px, 94vw); text-align: center; }
+  .big-stars { font-size: 40px; letter-spacing: 6px; margin: 6px 0; }
+  .stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+  .stat-box { background: #fffdf8; border: 2px solid #e2caa6; border-radius: 14px; padding: 8px 4px; }
+  .stat-box .v { font-size: 20px; font-weight: 900; color: var(--warm-brown); }
+  .stat-box .k { font-size: 11px; color: #8c5c36; font-weight: 700; }
+  .modal-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
+
+  @media (max-width: 768px) {
+    .pill { padding: 4px 8px; font-size: 11.5px; border-width: 2px; }
+    .icon-btn { width: 34px; height: 34px; font-size: 15px; border-width: 2px; }
+    #hud-skill { display: none; } /* Touch devices use the dedicated bottom-right ⚡技能 button */
+    .spirit-desc { display: none; }
+    .card { border-radius: 18px; padding: 11px; }
+  }
+  @media (max-height: 480px) {
+    #hud-skill { display: none; }
+    .touch-cluster { bottom: calc(8px + var(--safe-bottom)); gap: 9px; }
+    .tbtn { width: 54px; height: 54px; font-size: 20px; border-width: 2.5px; }
+    .tbtn.jump { width: 64px; height: 64px; font-size: 15px; }
+    .tbtn.skill { width: 54px; height: 54px; font-size: 13px; }
+    .card { padding: 10px 14px; border-radius: 18px; }
+    .title-header { margin-bottom: 6px; }
+    .title-main img { width: 38px !important; height: 38px !important; }
+    .title-main h1 { font-size: 18px; }
+    .title-sub { display: none; }
+    .section-label { margin: 5px 0 4px; font-size: 12px; }
+    .spirit-card { padding: 5px 4px; }
+    .spirit-card img { width: 36px; height: 36px; }
+    .spirit-desc { display: none; }
+    .table-grid { grid-template-columns: repeat(auto-fill, minmax(54px, 1fr)); gap: 5px; }
+    .tbl-btn { padding: 4px 2px; font-size: 12px; }
+    .bottom-bar {
+      position: sticky; bottom: -10px; background: #fef1d8;
+      margin-top: 8px; padding: 8px 0 4px;
+    }
+    .controls-hint { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="game-wrap">
+  <canvas id="game"></canvas>
+  <div id="question-pill" class="pill-q">6 × 7 = ?</div>
+
+  <!-- Top HUD -->
+  <div id="hud">
+    <div class="hud-group">
+      <div class="pill pill-hearts" id="hud-hearts">❤️❤️❤️</div>
+      <div class="pill pill-coins" id="hud-coins">⭐ 0 / 10</div>
+      <div class="pill" id="hud-table">×2 关</div>
+      <div class="pill pill-skill" id="hud-skill">⚡ 星焰冲刺</div>
+      <div class="pill pill-buff" id="hud-buff">🌟 无敌 8s</div>
+      <div class="pill pill-combo" id="hud-combo">🔥 连对 ×2</div>
+    </div>
+    <div class="hud-group">
+      <button class="icon-btn" id="btn-touch-toggle" title="显示/隐藏触控按键">🎮</button>
+      <button class="icon-btn" id="btn-fullscreen" title="全屏切换">⛶</button>
+      <button class="icon-btn" id="btn-mute" title="音效开关">🔊</button>
+      <button class="icon-btn" id="btn-pause" title="暂停">⏸</button>
+    </div>
+  </div>
+
+  <!-- Touch Controls -->
+  <div id="touch-controls">
+    <div class="touch-cluster touch-left" id="touch-p1-move">
+      <div class="p2-tag" id="p1-touch-label" style="display:none">1P 移动</div>
+      <div class="tbtn" data-key="p1-left">◀</div>
+      <div class="tbtn" data-key="p1-right">▶</div>
+      <div class="tbtn jump" id="tbtn-p1-jump-2p" data-key="p1-jump" style="display:none">1P跳</div>
+    </div>
+    <div class="touch-cluster touch-right" id="touch-p2-cluster">
+      <div class="p2-tag" id="p2-touch-label" style="display:none">2P 控制</div>
+      <div class="tbtn" id="tbtn-p2-left" data-key="p2-left" style="display:none">◀</div>
+      <div class="tbtn" id="tbtn-p2-right" data-key="p2-right" style="display:none">▶</div>
+      <div class="tbtn skill" id="tbtn-skill" data-key="p1-skill">⚡技能</div>
+      <div class="tbtn jump" id="tbtn-main-jump" data-key="p1-jump">跳跃</div>
+    </div>
+  </div>
+
+  <div id="rotate-banner">
+    <span>📱 横屏游玩视野更宽广哦！</span>
+    <button id="btn-dismiss-rotate">知道了</button>
+  </div>
+
+  <!-- TITLE OVERLAY -->
+  <div id="overlay-title" class="overlay show">
+    <div class="card">
+      <div class="title-header">
+        <div class="title-main">
+          <img src="./assets/dragon_idle.webp" alt="星芒小龙" style="width:50px;height:50px;object-fit:contain;" />
+          <div>
+            <h1>星梦精灵 · 乘法奇旅</h1>
+            <div class="title-sub">顶开孤岛宝箱 1 变 3 选答案 · 互动机关、马里奥道具与专属技能大冒险！</div>
+          </div>
+        </div>
+        <div class="student-badge" id="student-badge">✨ 育博星梦乐园</div>
+      </div>
+
+      <div class="section-label">🐾 选择星梦伙伴（每位都有专属技能！）</div>
+      <div class="spirit-grid" id="spirit-grid">
+        <div class="spirit-card selected" data-spirit="dragon">
+          <img src="./assets/dragon_idle.webp" alt="星芒小龙" />
+          <div class="spirit-name">星芒小龙</div>
+          <div class="spirit-skill-badge">🔥 星焰冲刺</div>
+          <div class="spirit-desc">无敌前冲跨大崖、撞飞小怪</div>
+        </div>
+        <div class="spirit-card" data-spirit="fox">
+          <img src="./assets/fox_idle.webp" alt="云朵小狐" />
+          <div class="spirit-name">云朵小狐</div>
+          <div class="spirit-skill-badge">🪽 云翼二段跳</div>
+          <div class="spirit-desc">天生空中二段跳 + 轻风跃升</div>
+        </div>
+        <div class="spirit-card" data-spirit="otter">
+          <img src="./assets/otter_idle.webp" alt="琥珀小獭" />
+          <div class="spirit-name">琥珀小獭</div>
+          <div class="spirit-skill-badge">🛡️ 星盘护盾</div>
+          <div class="spirit-desc">展开护盾弹怪 + 错题护体</div>
+        </div>
+        <div class="spirit-card" data-spirit="bear">
+          <img src="./assets/bear_idle.webp" alt="太阳小熊" />
+          <div class="spirit-name">太阳小熊</div>
+          <div class="spirit-skill-badge">💥 大地重踏</div>
+          <div class="spirit-desc">空中重踏震飞怪 + 开局+1心</div>
+        </div>
+      </div>
+
+      <div class="section-label">✨ 选择挑战乘法表（通关拿三星）</div>
+      <div class="table-grid" id="table-grid"></div>
+
+      <div class="bottom-bar">
+        <div class="mode-pills">
+          <button class="mode-btn selected" data-mode="solo">🌟 单人冒险（3心）</button>
+          <button class="mode-btn" data-mode="coop">🤝 双人协作（共享6心）</button>
+        </div>
+        <button class="btn-primary" id="btn-start">🚀 开始奇旅</button>
+      </div>
+      <div class="controls-hint">
+        <span>💻 电脑：方向键/WASD 移动 · 空格跳跃 · Shift/E 释放技能</span>
+        <span>📱 手机/平板：自动显示触控与 ⚡技能 键</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAUSE OVERLAY -->
+  <div id="overlay-pause" class="overlay">
+    <div class="card modal-card">
+      <h2 style="margin:0 0 8px">⏸ 休息一下</h2>
+      <p style="margin:0 0 10px;font-size:13px;color:#7a4c28">道具提示：顶开发光星砖可掉落无敌星、护盾果、疾风飞羽、生命果！</p>
+      <label style="display:inline-flex;align-items:center;gap:8px;font-weight:800;font-size:14px;margin-bottom:10px;cursor:pointer">
+        <input type="checkbox" id="chk-reduce-motion" /> 减弱震动与闪烁动效
+      </label>
+      <div class="modal-actions">
+        <button class="btn-primary" id="btn-resume">继续冒险</button>
+        <button class="btn-secondary" id="btn-restart-pause">重玩本关</button>
+        <button class="btn-secondary" id="btn-back-title">返回选关</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESULT OVERLAY -->
+  <div id="overlay-result" class="overlay">
+    <div class="card modal-card">
+      <img id="res-img" src="./assets/dragon_win.webp" alt="结果" style="width:90px;height:90px;object-fit:contain;margin:0 auto 4px;display:block" />
+      <h2 id="res-title" style="margin:0">🎉 登上奇幻星船！</h2>
+      <div class="big-stars" id="res-stars">⭐⭐⭐</div>
+      <div id="res-sub" style="font-size:13px;font-weight:700;color:#7a4c28">完美通关！</div>
+      <div class="stat-row">
+        <div class="stat-box"><div class="v" id="st-acc">100%</div><div class="k">答对率</div></div>
+        <div class="stat-box"><div class="v" id="st-combo">10</div><div class="k">最高连对</div></div>
+        <div class="stat-box"><div class="v" id="st-time">45s</div><div class="k">用时</div></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-primary" id="btn-next-stage">下一乘法表 ➡</button>
+        <button class="btn-secondary" id="btn-retry">再玩一次</button>
+        <button class="btn-secondary" id="btn-result-title">选关大厅</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ============================================================
+     1. ASSETS & SSO PARAMS
+     ============================================================ */
+  const params = new URLSearchParams(location.search);
+  const yuboStudent = params.get('yubo_student') || '';
+  const yuboGrade = params.get('yubo_grade') || '';
+  if (yuboStudent) {
+    document.getElementById('student-badge').textContent =
+      `🎒 ${yuboStudent}${yuboGrade ? ' · ' + yuboGrade : ''}`;
+  }
+
+  const ASSET_LIST = {
+    bg: './assets/backdrop_sky.webp',
+    dragon_idle: './assets/dragon_idle.webp',
+    dragon_run: './assets/dragon_run.webp',
+    dragon_jump: './assets/dragon_jump.webp',
+    dragon_win: './assets/dragon_win.webp',
+    fox_idle: './assets/fox_idle.webp',
+    otter_idle: './assets/otter_idle.webp',
+    bear_idle: './assets/bear_idle.webp',
+    cloud_monster: './assets/cloud_monster.webp',
+    enemy_shell: './assets/enemy_shell.webp',
+    enemy_shell_tucked: './assets/enemy_shell_tucked.webp',
+    enemy_flyer: './assets/enemy_flyer.webp',
+    prop_qbox: './assets/prop_qbox.webp',
+    prop_item_brick: './assets/prop_item_brick.webp',
+    prop_mushroom: './assets/prop_mushroom.webp',
+    prop_starcoin: './assets/prop_starcoin.webp',
+    prop_skyship: './assets/prop_skyship.webp',
+    terrain_ground: './assets/terrain_ground.webp',
+    terrain_brick: './assets/terrain_brick.webp',
+    terrain_pipe: './assets/terrain_pipe.webp',
+    terrain_lift: './assets/terrain_lift.webp',
+    terrain_stair: './assets/terrain_stair.webp',
+    terrain_answer_frame: './assets/terrain_answer_frame.webp',
+    terrain_bridge: './assets/terrain_bridge.webp',
+    terrain_lantern: './assets/terrain_lantern.webp',
+    item_star: './assets/item_star.webp',
+    item_shield: './assets/item_shield.webp',
+    item_feather: './assets/item_feather.webp',
+    item_heart: './assets/item_heart.webp',
+  };
+  const IMG = {};
+  for (const [k, src] of Object.entries(ASSET_LIST)) {
+    const im = new Image(); im.src = src; IMG[k] = im;
+  }
+
+  const SPIRIT_META = {
+    dragon: { name: '星芒小龙', skillName: '🔥 星焰冲刺', cd: 4.0 },
+    fox:    { name: '云朵小狐', skillName: '🪽 轻风跃升', cd: 3.5 },
+    otter:  { name: '琥珀小獭', skillName: '🛡️ 星盘护盾', cd: 6.0 },
+    bear:   { name: '太阳小熊', skillName: '💥 大地重踏', cd: 4.5 },
+  };
+
+  /* ============================================================
+     2. WEB AUDIO SYNTH
+     ============================================================ */
+  const AudioFX = (() => {
+    let ctx = null, muted = false;
+    const ensure = () => {
+      if (muted) return null;
+      if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx.state === 'suspended') ctx.resume();
+      return ctx;
+    };
+    const tone = (freq, dur, type = 'triangle', vol = 0.15, slideTo = null, delay = 0) => {
+      const c = ensure(); if (!c) return;
+      const now = c.currentTime + delay;
+      const osc = c.createOscillator(), g = c.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + dur);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(vol, now + 0.014);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(g); g.connect(c.destination);
+      osc.start(now); osc.stop(now + dur + 0.02);
+    };
+    return {
+      toggleMute: () => { muted = !muted; return muted; },
+      jump: () => tone(330, 0.14, 'triangle', 0.14, 620),
+      doubleJump: () => tone(460, 0.15, 'sine', 0.14, 860),
+      mushroom: () => { tone(260, 0.24, 'sine', 0.18, 820); tone(540, 0.18, 'triangle', 0.11, 1020, 0.04); },
+      pipeLaunch: () => { tone(220, 0.26, 'triangle', 0.18, 880); tone(440, 0.22, 'sine', 0.12, 1180, 0.05); },
+      qbox: () => { tone(523, 0.09, 'triangle', 0.16, 659); tone(784, 0.13, 'triangle', 0.14, null, 0.06); },
+      powerup: () => { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.12, 'sine', 0.15, null, i * 0.06)); },
+      skill: () => { tone(420, 0.16, 'triangle', 0.16, 860); tone(640, 0.14, 'sine', 0.12, 1120, 0.05); },
+      slam: () => { tone(180, 0.24, 'sawtooth', 0.14, 65); tone(120, 0.22, 'triangle', 0.16, 55, 0.04); },
+      crumble: () => tone(210, 0.12, 'square', 0.07, 120),
+      shellKick: () => { tone(360, 0.08, 'triangle', 0.16, 720); },
+      correct: (combo = 1) => {
+        const lift = Math.min(combo - 1, 6) * 28;
+        [523, 659, 784, 1046].forEach((f, i) => tone(f + lift, i === 3 ? 0.24 : 0.12, 'triangle', 0.16, null, i * 0.07));
+      },
+      wrong: () => { tone(240, 0.14, 'sawtooth', 0.1, 170); tone(180, 0.18, 'sawtooth', 0.1, 125, 0.1); },
+      stomp: () => { tone(420, 0.09, 'sine', 0.16, 180); tone(580, 0.13, 'triangle', 0.12, 820, 0.06); },
+      hurt: () => tone(260, 0.18, 'square', 0.09, 110),
+      victory: () => { [523, 659, 784, 1046, 988, 1046].forEach((f, i) => tone(f, i === 5 ? 0.45 : 0.14, 'triangle', 0.17, null, i * 0.11)); },
+      click: () => tone(620, 0.06, 'sine', 0.1, 740),
+    };
+  })();
+
+  /* ============================================================
+     3. STORAGE & PHYSICS CONSTANTS
+     ============================================================ */
+  const SAVE_KEY = 'yubo_starlight_mult_v2';
+  const loadSave = () => { try { return JSON.parse(localStorage.getItem(SAVE_KEY) || '{}'); } catch { return {}; } };
+  const writeSave = (obj) => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(obj)); } catch {} };
+  let saveData = loadSave();
+
+  const FIXED_DT = 1 / 60;
+  const RUN_SPEED = 325;
+  const GROUND_ACCEL = 2900;
+  const GROUND_DECEL = 2600;
+  const AIR_ACCEL = 2050;
+  const AIR_DECEL = 1100;
+  const JUMP_VEL = -720;
+  const MUSHROOM_VEL = -990;
+  const PIPE_BOOST_VEL = -940;
+  const JUMP_CUT = 0.48;
+  const RISE_GRAV = 1950;
+  const FALL_GRAV = 3250;
+  const APEX_THRESHOLD = 175;
+  const APEX_HANG = 0.56;
+  const MAX_FALL = 960;
+  const COYOTE_TICKS = 6;
+  const BUFFER_TICKS = 7;
+  const CORNER_CORRECTION = 14;
+  const WORLD_H = 720;
+  const GROUND_Y = 582;
+
+  /* ============================================================
+     4. STATE & INPUT
+     ============================================================ */
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  let viewW = 1280, viewH = 720, scaleFactor = 1, worldOffsetY = 0;
+  const isTouchDevice = () => 'ontouchstart' in window || navigator.maxTouchPoints > 0 || window.innerWidth <= 900;
+  let forceTouchUI = isTouchDevice();
+  let reduceMotion = false;
+
+  const state = {
+    screen: 'title',
+    spirit: 'dragon',
+    spirit2: 'fox',
+    table: saveData.lastTable || '2',
+    mode: 'solo',
+    tick: 0,
+    elapsed: 0,
+    hearts: 3,
+    maxHearts: 3,
+    coins: 0,
+    totalStations: 10,
+    combo: 0,
+    maxCombo: 0,
+    attempts: 0,
+    correctCount: 0,
+    otterWrongFreeUsed: false,
+    activeStationIdx: -1,
+    trauma: 0,
+    shakeT: 0,
+    hitStop: 0,
+    cameraX: 0,
+    worldWidth: 8000,
+    skyshipX: 7600,
+    skyshipY: GROUND_Y - 155,
+    players: [],
+    platforms: [],
+    solids: [],
+    bridges: [],
+    movingPlatforms: [],
+    mushrooms: [],
+    lanterns: [],
+    stations: [],
+    monsters: [],
+    items: [],
+    particles: [],
+    popups: [],
+    flyingCoins: [],
+  };
+
+  const keys = {};
+  const touchKeys = {
+    'p1-left': false, 'p1-right': false, 'p1-jump': false, 'p1-skill': false,
+    'p2-left': false, 'p2-right': false, 'p2-jump': false,
+  };
+  const prevJumpHeld = [false, false];
+  const prevSkillHeld = [false, false];
+
+  window.addEventListener('keydown', (e) => {
+    if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space',' '].includes(e.key)) e.preventDefault();
+    keys[e.code] = true;
+    if (e.key === 'Shift') keys['ShiftAny'] = true;
+    if ((e.code === 'KeyP' || e.code === 'Escape') && (state.screen === 'playing' || state.screen === 'paused')) {
+      togglePause();
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+    if (e.key === 'Shift') keys['ShiftAny'] = false;
+  });
+
+  function getPlayerInput(idx) {
+    if (state.mode === 'solo') {
+      return {
+        left: !!(keys['ArrowLeft'] || keys['KeyA'] || touchKeys['p1-left']),
+        right: !!(keys['ArrowRight'] || keys['KeyD'] || touchKeys['p1-right']),
+        jump: !!(keys['Space'] || keys['ArrowUp'] || keys['KeyW'] || touchKeys['p1-jump']),
+        skill: !!(keys['ShiftLeft'] || keys['ShiftRight'] || keys['ShiftAny'] || keys['KeyE'] || keys['KeyK'] || touchKeys['p1-skill']),
+      };
+    }
+    if (idx === 0) {
+      return {
+        left: !!(keys['KeyA'] || touchKeys['p1-left']),
+        right: !!(keys['KeyD'] || touchKeys['p1-right']),
+        jump: !!(keys['KeyW'] || keys['Space'] || touchKeys['p1-jump']),
+        skill: !!(keys['ShiftLeft'] || keys['KeyE'] || touchKeys['p1-skill']),
+      };
+    }
+    return {
+      left: !!(keys['ArrowLeft'] || touchKeys['p2-left']),
+      right: !!(keys['ArrowRight'] || touchKeys['p2-right']),
+      jump: !!(keys['ArrowUp'] || touchKeys['p2-jump']),
+      skill: !!(keys['ShiftRight'] || keys['KeyK']),
+    };
+  }
+
+  /* ============================================================
+     5. QUESTIONS
+     ============================================================ */
+  function buildQuestions(tableId) {
+    const qs = [];
+    if (tableId === 'mix9' || tableId === 'mix12') {
+      const maxA = tableId === 'mix9' ? 9 : 12;
+      const used = new Set();
+      while (qs.length < 10) {
+        const a = 2 + Math.floor(Math.random() * (maxA - 1));
+        const b = 2 + Math.floor(Math.random() * (maxA - 1));
+        if (used.has(`${a}x${b}`)) continue;
+        used.add(`${a}x${b}`);
+        qs.push(makeQuestion(a, b));
+      }
+    } else {
+      const t = parseInt(tableId, 10);
+      const pool = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      for (let i = 0; i < 10; i++) qs.push(makeQuestion(t, pool[i]));
+    }
+    return qs;
+  }
+
+  function makeQuestion(a, b) {
+    const ans = a * b;
+    const cand = new Set([a * (b + 1), a * Math.max(1, b - 1), (a + 1) * b, Math.max(1, a - 1) * b, ans + a, Math.max(2, ans - a), ans + 2, ans + 10]);
+    cand.delete(ans);
+    const dist = Array.from(cand).filter(v => v > 0 && v !== ans);
+    for (let i = dist.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [dist[i], dist[j]] = [dist[j], dist[i]];
+    }
+    const choices = [ans, dist[0] || ans + a, dist[1] || ans + 1];
+    for (let i = choices.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [choices[i], choices[j]] = [choices[j], choices[i]];
+    }
+    return { a, b, ans, text: `${a} × ${b} = ?`, choices };
+  }
+
+  /* ============================================================
+     6. INTERACTIVE MARIO LEVEL GENERATOR
+     ============================================================ */
+  const ITEM_POOL = ['star', 'shield', 'feather', 'heart'];
+  function pickRandomItem() { return ITEM_POOL[Math.floor(Math.random() * ITEM_POOL.length)]; }
+
+  function buildLevel(tableId) {
+    const qs = buildQuestions(tableId);
+    state.platforms = [];
+    state.solids = [];
+    state.bridges = [];
+    state.movingPlatforms = [];
+    state.mushrooms = [];
+    state.lanterns = [];
+    state.stations = [];
+    state.monsters = [];
+    state.items = [];
+    state.particles = [];
+    state.popups = [];
+    state.flyingCoins = [];
+
+    const rand = (min, max) => min + Math.random() * (max - min);
+    const randInt = (min, max) => Math.floor(rand(min, max + 1));
+
+    // Starting meadow with 1 friendly interactive Item Brick so players immediately taste power-ups!
+    state.platforms.push({ x: -100, y: GROUND_Y, w: 460, h: 190, kind: 'island' });
+    state.solids.push({
+      x: 215, y: GROUND_Y - 122, w: 56, h: 52, kind: 'item_brick',
+      used: false, bump: 0, itemType: pickRandomItem(),
+    });
+
+    let cursorX = 360;
+    let prevY = GROUND_Y;
+
+    // 5 authentic INTERACTIVE Mario setpieces between monster-free Question Stations
+    const setpiecePool = ['crumble_bridge_gorge', 'booster_pipe_runway', 'shell_bowling_valley', 'triggered_sky_lifts', 'mushroom_treasure_canyon'];
+    let lastSp = '';
+
+    for (let i = 0; i < 10; i++) {
+      if (i > 0) {
+        const candidates = setpiecePool.filter(s => s !== lastSp);
+        const sp = candidates[randInt(0, candidates.length - 1)];
+        lastSp = sp;
+
+        if (sp === 'crumble_bridge_gorge') {
+          // INTERACTIVE: Shaking crumbling rope bridges over a chasm + wave-flying lantern spirits!
+          cursorX += randInt(115, 138);
+          const by = Math.max(495, Math.min(575, prevY - 8));
+          const segCount = randInt(4, 5);
+          const segW = 92;
+          for (let s = 0; s < segCount; s++) {
+            state.bridges.push({
+              x: cursorX + s * (segW + 10), y: by, w: segW, h: 32,
+              state: 'solid', timer: 0, dropY: 0,
+            });
+          }
+          // Wave-flying Lantern Spirit gliding above the crumbling bridge!
+          state.monsters.push(makeMonster('flyer', cursorX + segW * 1.4, by - 95, cursorX + 20, cursorX + segCount * (segW + 10) - 40, rand(85, 115)));
+          if (segCount >= 5) {
+            state.monsters.push(makeMonster('flyer', cursorX + segW * 3.4, by - 115, cursorX + 40, cursorX + segCount * (segW + 10) - 20, rand(90, 120)));
+          }
+          // Mid-air floating power-up above bridge!
+          state.items.push(makeItem(pickRandomItem(), cursorX + segCount * segW * 0.5, by - 135, true));
+          cursorX += segCount * (segW + 10) + randInt(115, 140);
+          prevY = by;
+        } else if (sp === 'booster_pipe_runway') {
+          // INTERACTIVE: Booster Pipe catapults you onto High-Road Brick Runway (smash bricks to KO monsters & drop items!)
+          cursorX += randInt(115, 140);
+          const vy = Math.max(525, Math.min(595, prevY + randInt(-16, 16)));
+          const valleyW = randInt(600, 680);
+          state.platforms.push({ x: cursorX, y: vy, w: valleyW, h: 200, kind: 'island' });
+
+          // Booster Warp Pipe on left launches player sky-high!
+          state.solids.push({ x: cursorX + 58, y: vy - 82, w: 66, h: 82, kind: 'pipe', booster: true });
+          // Overhead interactive Mario Brick Runway with 2 Item Bricks!
+          const rX = cursorX + 185, rY = vy - 155;
+          for (let b = 0; b < 6; b++) {
+            const isItem = (b === 1 || b === 4);
+            state.solids.push({
+              x: rX + b * 56, y: rY, w: 56, h: 48,
+              kind: isItem ? 'item_brick' : 'brick',
+              used: false, bump: 0, itemType: isItem ? pickRandomItem() : null,
+            });
+          }
+          // Monster on top of brick row (can be KO'd from below by head-butting brick!) + Patrol & Shell below
+          state.monsters.push(makeMonster('cloud', rX + 110, rY - 46, rX + 8, rX + 6 * 56 - 52, 72));
+          state.monsters.push(makeMonster('shell', cursorX + 260, vy - 46, cursorX + 132, cursorX + valleyW - 90, rand(78, 105)));
+          state.monsters.push(makeMonster('cloud', cursorX + 430, vy - 46, cursorX + 132, cursorX + valleyW - 90, rand(82, 110)));
+
+          // Exit pipe
+          state.solids.push({ x: cursorX + valleyW - 96, y: vy - 96, w: 66, h: 96, kind: 'pipe', booster: false });
+          cursorX += valleyW + randInt(120, 145);
+          prevY = vy;
+        } else if (sp === 'shell_bowling_valley') {
+          // INTERACTIVE: Mario Shell-Bowling Valley + Pyramid Staircase Chasm!
+          cursorX += randInt(115, 138);
+          const py = Math.max(525, Math.min(595, prevY));
+          const spanW = randInt(560, 620);
+          state.platforms.push({ x: cursorX, y: py, w: spanW, h: 200, kind: 'island' });
+
+          // Armored Shell Turtle at front + 2 Cloud Monsters ahead -> kick the shell to bowl them all over!
+          state.monsters.push(makeMonster('shell', cursorX + 100, py - 46, cursorX + 24, cursorX + spanW - 190, 75));
+          state.monsters.push(makeMonster('cloud', cursorX + 250, py - 46, cursorX + 40, cursorX + spanW - 190, 82));
+          state.monsters.push(makeMonster('cloud', cursorX + 350, py - 46, cursorX + 40, cursorX + spanW - 190, 92));
+
+          // Overhead Item Brick above valley
+          state.solids.push({
+            x: cursorX + 220, y: py - 135, w: 56, h: 50, kind: 'item_brick',
+            used: false, bump: 0, itemType: pickRandomItem(),
+          });
+
+          // 3-step Sandstone Pyramid Staircase for big Mario run-up leap across wide chasm!
+          for (let s = 0; s < 3; s++) {
+            const colH = (s + 1) * 42;
+            state.solids.push({ x: cursorX + spanW - 154 + s * 48, y: py - colH, w: 48, h: colH, kind: 'stair', rows: s + 1 });
+          }
+          // Mid-air Star/Feather reward over the wide chasm!
+          state.items.push(makeItem(Math.random() < 0.5 ? 'star' : 'feather', cursorX + spanW + 76, py - 195, true));
+          cursorX += spanW + randInt(148, 172);
+          prevY = py;
+        } else if (sp === 'triggered_sky_lifts') {
+          // INTERACTIVE: Triggered Sky-Lift waits until you step on it, carrying you past a Flying Lantern Spirit!
+          cursorX += randInt(105, 128);
+          const ly = Math.max(500, Math.min(575, prevY));
+          state.movingPlatforms.push({
+            startX: cursorX, endX: cursorX + 230, x: cursorX, y: ly,
+            prevX: cursorX, prevY: ly, w: 122, h: 32,
+            triggered: true, active: false, dir: 1, speed: 125,
+          });
+          // Flying spirit patrolling mid-chasm
+          state.monsters.push(makeMonster('flyer', cursorX + 150, ly - 95, cursorX + 40, cursorX + 280, 90));
+          cursorX += 365;
+
+          // Mid-chasm rest island with Item Brick
+          state.platforms.push({ x: cursorX, y: ly + 8, w: 190, h: 190, kind: 'island' });
+          state.solids.push({
+            x: cursorX + 68, y: ly + 8 - 126, w: 56, h: 50, kind: 'item_brick',
+            used: false, bump: 0, itemType: pickRandomItem(),
+          });
+          cursorX += 190 + randInt(118, 142);
+          prevY = ly;
+        } else {
+          // INTERACTIVE: Mushroom Launchpad Canyon -> High Sky Treasure Shelf or Low Path!
+          cursorX += randInt(110, 132);
+          const cy = Math.max(535, Math.min(600, prevY + 18));
+          state.platforms.push({ x: cursorX, y: cy, w: 160, h: 180, kind: 'island' });
+          state.mushrooms.push({ x: cursorX + 54, y: cy - 50, w: 54, h: 52, bounceAnim: 0 });
+
+          // High sky treasure shelf reachable ONLY via the bouncy mushroom!
+          const skyX = cursorX + 195, skyY = cy - 175;
+          for (let b = 0; b < 4; b++) {
+            state.solids.push({
+              x: skyX + b * 54, y: skyY, w: 54, h: 46,
+              kind: b === 2 ? 'item_brick' : 'brick',
+              used: false, bump: 0, itemType: b === 2 ? pickRandomItem() : null,
+            });
+          }
+          state.items.push(makeItem('star', skyX + 72, skyY - 58, true));
+
+          // Lower safety island with patrolling armored turtle
+          const lowX = cursorX + 245;
+          state.platforms.push({ x: lowX, y: cy, w: 230, h: 180, kind: 'island' });
+          state.monsters.push(makeMonster('shell', lowX + 95, cy - 46, lowX + 22, lowX + 205, 84));
+          cursorX = lowX + 230 + randInt(118, 142);
+          prevY = cy - 16;
+        }
+      } else {
+        // Clean Mario gap before Station #1
+        cursorX += 120;
+      }
+
+      // ===== MONSTER-FREE QUESTION STATION ISLAND =====
+      // ONLY ONE '?' Treasure Box floating in center — NO bricks on left or right!
+      const deltaY = i === 0 ? 0 : randInt(-28, 28);
+      const islandY = Math.max(505, Math.min(595, prevY + deltaY));
+      const islandW = randInt(520, 560);
+      prevY = islandY;
+
+      state.platforms.push({ x: cursorX, y: islandY, w: islandW, h: 210, kind: 'island' });
+
+      // Checkpoint Lantern on left
+      state.lanterns.push({ x: cursorX + 34, y: islandY - 102, w: 44, h: 102, lit: i === 0 });
+
+      // SINGLE '?' Box at center, same-row 3 options pop out LEFT / CENTER / RIGHT on hit!
+      const centerX = cursorX + Math.round(islandW * 0.5);
+      const boxW = 68, boxH = 62;
+      const boxY = islandY - 122;
+      const q = qs[i];
+      const boxes = q.choices.map((val, bi) => ({
+        targetX: centerX + (bi - 1) * 104 - Math.round(boxW / 2),
+        x: centerX - Math.round(boxW / 2), // Starts at center '?' position and slides outward!
+        y: boxY,
+        w: boxW,
+        h: boxH,
+        val,
+        isCorrect: val === q.ans,
+        used: false,
+        bump: 0,
+        wrongShake: 0,
+      }));
+
+      state.stations.push({
+        idx: i,
+        q,
+        qx: centerX - Math.round(boxW / 2),
+        qy: boxY,
+        qw: boxW,
+        qh: boxH,
+        centerX,
+        revealed: false,
+        revealAnim: 0,
+        revealGrace: 0,
+        solved: false,
+        bump: 0,
+        barrierX: cursorX + islandW - 26,
+        boxes,
+        islandX: cursorX,
+        islandY,
+        islandW,
+      });
+
+      cursorX += islandW;
+    }
+
+    // Final Star Pier & Skyship Island
+    cursorX += 120;
+    state.platforms.push({ x: cursorX, y: prevY, w: 620, h: 210, kind: 'pier' });
+    for (let s = 0; s < 3; s++) {
+      const colH = (s + 1) * 38;
+      state.solids.push({ x: cursorX + 46 + s * 46, y: prevY - colH, w: 46, h: colH, kind: 'stair', rows: s + 1 });
+    }
+    state.skyshipX = cursorX + 380;
+    state.skyshipY = prevY - 155;
+    state.worldWidth = cursorX + 620;
+
+    // Spawn player(s)
+    const p1 = makePlayer(0, 80, GROUND_Y - 70, state.spirit);
+    state.players = [p1];
+    if (state.mode === 'coop') {
+      const altSpirits = ['fox', 'otter', 'bear', 'dragon'].filter(s => s !== state.spirit);
+      state.spirit2 = altSpirits[0];
+      state.players.push(makePlayer(1, 24, GROUND_Y - 70, state.spirit2));
+    }
+
+    // Sun Bear passive: +1 bonus max heart!
+    const hasBear = state.players.some(p => p.spirit === 'bear');
+    state.maxHearts = (state.mode === 'coop' ? 6 : 3) + (hasBear ? 1 : 0);
+    state.hearts = state.maxHearts;
+    state.coins = 0;
+    state.combo = 0;
+    state.maxCombo = 0;
+    state.attempts = 0;
+    state.correctCount = 0;
+    state.otterWrongFreeUsed = false;
+    state.activeStationIdx = -1;
+    state.elapsed = 0;
+    state.tick = 0;
+    state.trauma = 0;
+    state.hitStop = 0;
+    state.cameraX = 0;
+
+    updateHUD();
+    updateQuestionPill();
+  }
+
+  function makePlayer(idx, x, y, spirit) {
+    return {
+      idx, spirit, x, y, w: 46, h: 56,
+      vx: 0, vy: 0, facing: 1,
+      onFloor: false,
+      lastGroundTick: -9999,
+      lastPressTick: -9999,
+      airJumpsLeft: spirit === 'fox' ? 1 : 0,
+      invuln: 0,
+      // Power-ups & skills
+      starTimer: 0,
+      featherTimer: 0,
+      hasShield: false,
+      skillCd: 0,
+      dashTimer: 0,
+      otterShieldTimer: 0,
+      slamming: false,
+      // Visuals
+      scaleX: 1, scaleY: 1, runCycle: 0,
+      checkpointX: x, checkpointY: y,
+      boarded: false,
+    };
+  }
+
+  function makeMonster(type, x, y, minX, maxX, speed, stationIdx = -1, fromWrong = false) {
+    return {
+      type, // 'cloud' | 'shell' | 'flyer'
+      stationIdx, fromWrong,
+      x, y, baseY: y,
+      w: 48, h: 46,
+      vx: (Math.random() > 0.5 ? 1 : -1) * speed,
+      minX, maxX,
+      bob: Math.random() * Math.PI * 2,
+      // Shell turtle state
+      shellState: 'walk', // 'walk' | 'tucked' | 'sliding'
+      tuckTimer: 0,
+    };
+  }
+
+  function makeItem(type, x, y, floating = false) {
+    return {
+      type, // 'star' | 'shield' | 'feather' | 'heart'
+      x, y, w: 38, h: 38,
+      vx: floating ? 0 : 75,
+      vy: floating ? 0 : -340,
+      floating,
+      bob: Math.random() * Math.PI * 2,
+    };
+  }
+
+  /* ============================================================
+     7. JUICE HELPERS
+     ============================================================ */
+  function addTrauma(amount) { if (!reduceMotion) state.trauma = Math.min(1, state.trauma + amount); }
+  function triggerHitStop(sec) { if (!reduceMotion) state.hitStop = Math.max(state.hitStop, sec); }
+  function spawnBurst(x, y, color, count = 12, speed = 220) {
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+      const spd = speed * (0.45 + Math.random() * 0.75);
+      state.particles.push({
+        x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 60,
+        r: 3.5 + Math.random() * 4.5, color, life: 0.45 + Math.random() * 0.35, maxLife: 0.8,
+      });
+    }
+  }
+  function spawnPopup(x, y, text, color = '#ffcf40') {
+    state.popups.push({ x, y, text, color, life: 1.05, maxLife: 1.05 });
+  }
+  function rectOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
+    return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+  }
+
+  /* ============================================================
+     8. CHARACTER SIGNATURE SKILLS
+     ============================================================ */
+  function activateSkill(p) {
+    if (p.skillCd > 0) return;
+    const meta = SPIRIT_META[p.spirit];
+    p.skillCd = meta.cd;
+
+    if (p.spirit === 'dragon') {
+      // Starflame Dash: brief invincible high-speed horizontal burst!
+      p.dashTimer = 0.28;
+      p.vx = p.facing * 690;
+      p.vy = -60;
+      p.scaleX = 1.32; p.scaleY = 0.76;
+      AudioFX.skill();
+      addTrauma(0.2);
+      spawnBurst(p.x + p.w / 2, p.y + p.h / 2, '#ffae34', 16, 240);
+      spawnPopup(p.x + p.w / 2, p.y - 16, '🔥 星焰冲刺!', '#ffe066');
+    } else if (p.spirit === 'fox') {
+      // Cloud Wing Updraft: instant high breezy leap!
+      p.vy = -780;
+      p.onFloor = false;
+      p.scaleX = 0.75; p.scaleY = 1.32;
+      AudioFX.doubleJump();
+      spawnBurst(p.x + p.w / 2, p.y + p.h, '#9cf5e6', 14, 180);
+      spawnPopup(p.x + p.w / 2, p.y - 16, '🪽 轻风跃升!', '#9cf5e6');
+    } else if (p.spirit === 'otter') {
+      // Astrolabe Shield: 3.5s crystal shield knocking back nearby monsters!
+      p.otterShieldTimer = 3.5;
+      AudioFX.powerup();
+      spawnBurst(p.x + p.w / 2, p.y + p.h / 2, '#5de0d0', 18, 220);
+      spawnPopup(p.x + p.w / 2, p.y - 16, '🛡️ 星盘护盾!', '#8ef0d8');
+    } else if (p.spirit === 'bear') {
+      // Earth Ground-Pound: slam down from mid-air (or hop & slam!)
+      if (p.onFloor) p.vy = -420;
+      p.slamming = true;
+      p.vy = Math.max(p.vy, 760);
+      AudioFX.skill();
+      spawnPopup(p.x + p.w / 2, p.y - 16, '💥 大地重踏!', '#ffd166');
+    }
+    updateHUD();
+  }
+
+  /* ============================================================
+     9. PHYSICS TICK (60 HZ)
+     ============================================================ */
+  function stepPhysics() {
+    state.tick++;
+    state.elapsed += FIXED_DT;
+
+    // 1. Update triggered Sky-Lifts
+    for (const mp of state.movingPlatforms) {
+      mp.prevX = mp.x; mp.prevY = mp.y;
+      if (mp.active) {
+        mp.x += mp.dir * mp.speed * FIXED_DT;
+        if (mp.x >= mp.endX) { mp.x = mp.endX; mp.dir = -1; }
+        else if (mp.x <= mp.startX) { mp.x = mp.startX; mp.dir = 1; }
+      }
+    }
+
+    // 2. Update crumbling rope bridges
+    for (const br of state.bridges) {
+      if (br.state === 'shaking') {
+        br.timer -= FIXED_DT;
+        if (br.timer <= 0) {
+          br.state = 'fallen';
+          br.timer = 4.2; // Respawns cleanly so nobody soft-locks
+          br.dropY = 0;
+          AudioFX.crumble();
+          spawnBurst(br.x + br.w / 2, br.y + 10, '#c88c52', 10, 150);
+        }
+      } else if (br.state === 'fallen') {
+        br.dropY += 420 * FIXED_DT;
+        br.timer -= FIXED_DT;
+        if (br.timer <= 0) {
+          br.state = 'solid';
+          br.dropY = 0;
+        }
+      }
+    }
+
+    // 3. Update players
+    for (const p of state.players) {
+      if (p.boarded) continue;
+      if (p.invuln > 0) p.invuln = Math.max(0, p.invuln - FIXED_DT);
+      if (p.starTimer > 0) p.starTimer = Math.max(0, p.starTimer - FIXED_DT);
+      if (p.featherTimer > 0) p.featherTimer = Math.max(0, p.featherTimer - FIXED_DT);
+      if (p.otterShieldTimer > 0) p.otterShieldTimer = Math.max(0, p.otterShieldTimer - FIXED_DT);
+      if (p.skillCd > 0) p.skillCd = Math.max(0, p.skillCd - FIXED_DT);
+
+      p.scaleX += (1 - p.scaleX) * 0.22;
+      p.scaleY += (1 - p.scaleY) * 0.22;
+
+      const inp = getPlayerInput(p.idx);
+      const jumpPressed = inp.jump && !prevJumpHeld[p.idx];
+      const jumpReleased = !inp.jump && prevJumpHeld[p.idx];
+      const skillPressed = inp.skill && !prevSkillHeld[p.idx];
+      prevJumpHeld[p.idx] = inp.jump;
+      prevSkillHeld[p.idx] = inp.skill;
+
+      if (skillPressed) activateSkill(p);
+
+      // Horizontal movement (or Dragon Starflame Dash!)
+      if (p.dashTimer > 0) {
+        p.dashTimer = Math.max(0, p.dashTimer - FIXED_DT);
+        p.vx = p.facing * 680;
+        p.vy = 0;
+        if (state.tick % 2 === 0) spawnBurst(p.x + p.w / 2, p.y + p.h / 2, '#ffd166', 2, 70);
+      } else {
+        const speedCap = p.starTimer > 0 ? RUN_SPEED * 1.28 : RUN_SPEED;
+        const accel = p.onFloor ? GROUND_ACCEL : AIR_ACCEL;
+        const decel = p.onFloor ? GROUND_DECEL : AIR_DECEL;
+        if (inp.left && !inp.right) {
+          p.vx = Math.max(-speedCap, p.vx - accel * FIXED_DT);
+          p.facing = -1;
+        } else if (inp.right && !inp.left) {
+          p.vx = Math.min(speedCap, p.vx + accel * FIXED_DT);
+          p.facing = 1;
+        } else {
+          if (Math.abs(p.vx) <= decel * FIXED_DT) p.vx = 0;
+          else p.vx -= Math.sign(p.vx) * decel * FIXED_DT;
+        }
+
+        if (p.onFloor && p.vy >= 0) {
+          p.lastGroundTick = state.tick;
+          p.airJumpsLeft = (p.spirit === 'fox' || p.featherTimer > 0) ? 1 : 0;
+        }
+        if (jumpPressed) p.lastPressTick = state.tick;
+
+        // Ground / Coyote jump
+        if (state.tick - p.lastPressTick <= BUFFER_TICKS && state.tick - p.lastGroundTick <= COYOTE_TICKS) {
+          p.vy = JUMP_VEL;
+          p.onFloor = false;
+          p.lastPressTick = -9999; p.lastGroundTick = -9999;
+          if (!inp.jump) p.vy *= JUMP_CUT;
+          p.scaleX = 0.76; p.scaleY = 1.28;
+          AudioFX.jump();
+          spawnBurst(p.x + p.w / 2, p.y + p.h, '#fff4d2', 5, 110);
+        } else if (jumpPressed && !p.onFloor && p.airJumpsLeft > 0) {
+          // Fox passive OR Turbo Feather double-jump!
+          p.airJumpsLeft--;
+          p.vy = JUMP_VEL * 0.92;
+          p.scaleX = 0.78; p.scaleY = 1.26;
+          AudioFX.doubleJump();
+          spawnBurst(p.x + p.w / 2, p.y + p.h, '#9cf5e6', 10, 150);
+        } else if (jumpReleased && p.vy < 0) {
+          p.vy *= JUMP_CUT;
+        }
+
+        // Gravity (with Feather slow-fall glide & Bear ground-pound!)
+        let g = p.vy > 0 ? FALL_GRAV : RISE_GRAV;
+        if (inp.jump && Math.abs(p.vy) < APEX_THRESHOLD) g *= APEX_HANG;
+        if (p.featherTimer > 0 && inp.jump && p.vy > 0) g *= 0.35; // Smooth glide!
+        if (p.slamming) g = FALL_GRAV * 2.1;
+        const maxFall = (p.featherTimer > 0 && inp.jump) ? 260 : (p.slamming ? 1200 : MAX_FALL);
+        p.vy = Math.min(p.vy + g * FIXED_DT, maxFall);
+      }
+
+      // Move X + Solid pipes/stairs + Station Barriers
+      const prevRight = p.x + p.w, prevLeft = p.x;
+      p.x += p.vx * FIXED_DT;
+      if (p.x < 10) { p.x = 10; p.vx = 0; }
+      if (p.x + p.w > state.worldWidth - 10) { p.x = state.worldWidth - 10 - p.w; p.vx = 0; }
+
+      for (const sol of state.solids) {
+        if (sol.kind === 'brick' || sol.kind === 'item_brick') continue;
+        if (p.y + p.h > sol.y + 6 && p.y < sol.y + sol.h - 4) {
+          if (p.vx > 0 && prevRight <= sol.x + 6 && p.x + p.w > sol.x) { p.x = sol.x - p.w; p.vx = 0; }
+          else if (p.vx < 0 && prevLeft >= sol.x + sol.w - 6 && p.x < sol.x + sol.w) { p.x = sol.x + sol.w; p.vx = 0; }
+        }
+      }
+
+      for (const st of state.stations) {
+        if (!st.solved) {
+          const gateLeft = st.barrierX;
+          if (prevRight <= gateLeft + 8 && p.x + p.w > gateLeft) {
+            p.x = gateLeft - p.w; p.vx = 0;
+            if (!st._gateWarnTick || state.tick - st._gateWarnTick > 45) {
+              st._gateWarnTick = state.tick;
+              AudioFX.click();
+              spawnPopup(gateLeft - 24, p.y - 16, st.revealed ? '🔒 请先答对本题!' : '🔒 先顶 ? 宝箱出题!', '#ffe484');
+            }
+          }
+        }
+      }
+
+      // Move Y & Landing
+      const prevBottom = p.y + p.h, prevTop = p.y;
+      p.y += p.vy * FIXED_DT;
+      const wasOnFloor = p.onFloor;
+      p.onFloor = false;
+
+      const onLand = (landY) => {
+        p.y = landY - p.h;
+        if (!wasOnFloor && p.vy > 280) {
+          p.scaleX = 1.24; p.scaleY = 0.78;
+          spawnBurst(p.x + p.w / 2, p.y + p.h, '#fff4d2', 4, 80);
+        }
+        if (p.slamming) {
+          p.slamming = false;
+          AudioFX.slam();
+          addTrauma(0.45);
+          spawnBurst(p.x + p.w / 2, p.y + p.h, '#ffd166', 24, 290);
+          // Shockwave KOs all monsters within 185px!
+          for (let mi = state.monsters.length - 1; mi >= 0; mi--) {
+            const m = state.monsters[mi];
+            if (Math.hypot((m.x + m.w / 2) - (p.x + p.w / 2), (m.y + m.h / 2) - (p.y + p.h / 2)) < 185) {
+              spawnBurst(m.x + m.w / 2, m.y + m.h / 2, '#ffe066', 14, 220);
+              spawnPopup(m.x + m.w / 2, m.y - 10, '震飞! +15', '#ffe066');
+              state.monsters.splice(mi, 1);
+            }
+          }
+        }
+        p.vy = 0; p.onFloor = true;
+      };
+
+      // Ground islands
+      for (const plat of state.platforms) {
+        if (p.x + p.w - 6 > plat.x && p.x + 6 < plat.x + plat.w) {
+          if (p.vy >= 0 && prevBottom <= plat.y + 14 && p.y + p.h >= plat.y) {
+            onLand(plat.y);
+            p.checkpointX = Math.max(plat.x + 28, Math.min(p.x, plat.x + plat.w - 80));
+            p.checkpointY = plat.y - p.h - 6;
+          }
+        }
+      }
+
+      // Crumbling wooden rope bridges!
+      for (const br of state.bridges) {
+        if (br.state === 'fallen') continue;
+        if (p.x + p.w - 6 > br.x && p.x + 6 < br.x + br.w) {
+          if (p.vy >= 0 && prevBottom <= br.y + 14 && p.y + p.h >= br.y) {
+            onLand(br.y);
+            if (br.state === 'solid') {
+              br.state = 'shaking';
+              br.timer = 1.5;
+            }
+          }
+        }
+      }
+
+      // Triggered Sky-Lifts
+      for (const mp of state.movingPlatforms) {
+        if (p.x + p.w - 6 > mp.x && p.x + 6 < mp.x + mp.w) {
+          if (p.vy >= 0 && prevBottom <= mp.prevY + 14 && p.y + p.h >= mp.y - 4) {
+            onLand(mp.y);
+            p.x += (mp.x - mp.prevX);
+            if (!mp.active) {
+              mp.active = true;
+              AudioFX.click();
+              spawnPopup(mp.x + mp.w / 2, mp.y - 16, '✨ 云梯启动!', '#ffe484');
+            }
+          }
+        }
+      }
+
+      // Solid Pipes, Stairs, Interactive Bricks & Item Bricks!
+      for (const sol of state.solids) {
+        if (p.x + p.w - 6 > sol.x && p.x + 6 < sol.x + sol.w) {
+          if (p.vy >= 0 && prevBottom <= sol.y + 14 && p.y + p.h >= sol.y) {
+            if (sol.kind === 'pipe' && sol.booster) {
+              // Booster Warp Pipe catapults player sky-high!
+              p.y = sol.y - p.h;
+              p.vy = PIPE_BOOST_VEL;
+              p.onFloor = false;
+              p.slamming = false;
+              p.scaleX = 0.72; p.scaleY = 1.38;
+              AudioFX.pipeLaunch();
+              addTrauma(0.22);
+              spawnBurst(sol.x + sol.w / 2, sol.y, '#7cf2df', 16, 230);
+              spawnPopup(sol.x + sol.w / 2, sol.y - 18, '🚀 水管弹射!', '#8ef0d8');
+            } else {
+              onLand(sol.y);
+            }
+          } else if ((sol.kind === 'brick' || sol.kind === 'item_brick') && p.vy < 0 && hitFromBelow(p, prevTop, sol.x, sol.y, sol.w, sol.h)) {
+            p.y = sol.y + sol.h;
+            p.vy = 60;
+            sol.bump = 1;
+            AudioFX.click();
+            // Classic Mario under-brick KO: defeat any monster standing directly on this brick!
+            for (let mi = state.monsters.length - 1; mi >= 0; mi--) {
+              const m = state.monsters[mi];
+              if (rectOverlap(sol.x - 6, sol.y - 54, sol.w + 12, 56, m.x, m.y, m.w, m.h)) {
+                AudioFX.stomp();
+                spawnBurst(m.x + m.w / 2, m.y + m.h / 2, '#ffe066', 14, 220);
+                spawnPopup(m.x + m.w / 2, m.y - 14, '隔砖顶飞! +15', '#8ef0d8');
+                state.monsters.splice(mi, 1);
+              }
+            }
+            // Item Brick spawns Mario power-up!
+            if (sol.kind === 'item_brick' && !sol.used) {
+              sol.used = true;
+              AudioFX.qbox();
+              const it = makeItem(sol.itemType || pickRandomItem(), sol.x + sol.w / 2 - 19, sol.y - 40, false);
+              state.items.push(it);
+              spawnBurst(sol.x + sol.w / 2, sol.y, '#ffe066', 14, 180);
+            }
+          }
+        }
+      }
+
+      // Bouncy Mushrooms
+      for (const m of state.mushrooms) {
+        if (p.vy > 0 && rectOverlap(p.x + 4, p.y + p.h - 14, p.w - 8, 16, m.x, m.y, m.w, m.h)) {
+          p.vy = MUSHROOM_VEL; p.onFloor = false; p.slamming = false;
+          p.scaleX = 0.72; p.scaleY = 1.35;
+          m.bounceAnim = 1;
+          AudioFX.mushroom();
+          addTrauma(0.18);
+          spawnBurst(m.x + m.w / 2, m.y + 10, '#ffcf56', 12, 200);
+        }
+      }
+
+      // Checkpoint Lanterns
+      for (const lan of state.lanterns) {
+        if (!lan.lit && p.x + p.w > lan.x) {
+          lan.lit = true;
+          spawnBurst(lan.x + lan.w / 2, lan.y + 24, '#ffe46b', 10, 140);
+        }
+      }
+
+      // ===== 1-TO-3 SAME-ROW TREASURE BOX ANSWERING =====
+      for (const st of state.stations) {
+        if (st.revealed && !st.solved && p.x + p.w > st.islandX && p.x < st.islandX + st.islandW) {
+          state.activeStationIdx = st.idx;
+        }
+        if (!st.revealed) {
+          // Single '?' box! Head-butting it transforms it into Center + spawns Left & Right options!
+          if (p.vy < 0 && hitFromBelow(p, prevTop, st.qx, st.qy, st.qw, st.qh)) {
+            p.y = st.qy + st.qh;
+            p.vy = 85;
+            st.revealed = true;
+            st.revealAnim = 0.01;
+            st.revealGrace = 0.30; // Prevents same jump from immediately selecting center option!
+            st.bump = 1;
+            state.activeStationIdx = st.idx;
+            AudioFX.qbox();
+            addTrauma(0.18);
+            spawnBurst(st.centerX, st.qy + st.qh / 2, '#ffe066', 18, 220);
+            updateQuestionPill();
+          }
+        } else if (!st.solved && st.revealGrace <= 0) {
+          // Hit Left / Center / Right option directly from below!
+          for (const bx of st.boxes) {
+            if (bx.used) continue;
+            if (p.vy < 0 && hitFromBelow(p, prevTop, bx.x, bx.y, bx.w, bx.h)) {
+              p.y = bx.y + bx.h;
+              p.vy = 85;
+              bx.bump = 1;
+              handleAnswerHit(st, bx, p);
+              break;
+            }
+          }
+        }
+      }
+
+      // Collect Mario Power-ups!
+      for (let ii = state.items.length - 1; ii >= 0; ii--) {
+        const it = state.items[ii];
+        if (rectOverlap(p.x, p.y, p.w, p.h, it.x, it.y, it.w, it.h)) {
+          collectItem(p, it);
+          state.items.splice(ii, 1);
+        }
+      }
+
+      // Run anim & Pit fall
+      if (p.onFloor && Math.abs(p.vx) > 25) p.runCycle += Math.abs(p.vx) * FIXED_DT * 0.045;
+      else p.runCycle = 0;
+
+      if (p.y > WORLD_H + 60) damageTeam(p, true);
+
+      // Skyship boarding
+      if (state.coins >= state.totalStations) {
+        if (rectOverlap(p.x, p.y, p.w, p.h, state.skyshipX - 70, state.skyshipY - 20, 150, 165)) {
+          p.boarded = true;
+          AudioFX.correct(5);
+          spawnBurst(p.x + p.w / 2, p.y + p.h / 2, '#ffe066', 20, 250);
+          spawnPopup(state.skyshipX, state.skyshipY - 30, '登船成功!', '#ffe066');
+          if (state.players.every(pl => pl.boarded)) finishVictory();
+        }
+      }
+    }
+
+    // 4. Update Power-up Items physics
+    for (const it of state.items) {
+      it.bob += FIXED_DT * 4;
+      if (!it.floating) {
+        it.vy = Math.min(it.vy + 1100 * FIXED_DT, 600);
+        it.x += it.vx * FIXED_DT;
+        it.y += it.vy * FIXED_DT;
+        for (const pl of state.platforms) {
+          if (it.x + it.w > pl.x && it.x < pl.x + pl.w && it.vy >= 0 && it.y + it.h >= pl.y && it.y + it.h <= pl.y + 24) {
+            it.y = pl.y - it.h; it.vy = 0;
+          }
+        }
+        for (const sol of state.solids) {
+          if (it.x + it.w > sol.x && it.x < sol.x + sol.w && it.vy >= 0 && it.y + it.h >= sol.y && it.y + it.h <= sol.y + 22) {
+            it.y = sol.y - it.h; it.vy = 0;
+          }
+        }
+      }
+    }
+
+    // 5. Update 3 Monster Archetypes (Cloud Patrol, Kickable Shell Turtle, Wave Flyer!)
+    for (let i = state.monsters.length - 1; i >= 0; i--) {
+      const m = state.monsters[i];
+      m.bob += FIXED_DT * 4.5;
+
+      if (m.type === 'flyer') {
+        m.x += m.vx * FIXED_DT;
+        m.y = m.baseY + Math.sin(m.bob) * 34;
+        if (m.x < m.minX) { m.x = m.minX; m.vx = Math.abs(m.vx); }
+        if (m.x + m.w > m.maxX) { m.x = m.maxX - m.w; m.vx = -Math.abs(m.vx); }
+      } else if (m.type === 'shell' && m.shellState === 'tucked') {
+        m.tuckTimer -= FIXED_DT;
+        if (m.tuckTimer <= 0) m.shellState = 'walk';
+      } else if (m.type === 'shell' && m.shellState === 'sliding') {
+        m.x += m.vx * FIXED_DT;
+        // Sliding shell bounces off pipes/stairs and BOWLS OVER other monsters!
+        if (m.x < m.minX - 60 || m.x > m.maxX + 140) {
+          state.monsters.splice(i, 1);
+          continue;
+        }
+        for (let j = state.monsters.length - 1; j >= 0; j--) {
+          if (j === i) continue;
+          const other = state.monsters[j];
+          if (rectOverlap(m.x, m.y, m.w, m.h, other.x, other.y, other.w, other.h)) {
+            AudioFX.stomp();
+            addTrauma(0.2);
+            spawnBurst(other.x + other.w / 2, other.y + other.h / 2, '#ffe066', 14, 240);
+            spawnPopup(other.x + other.w / 2, other.y - 12, '龟壳连撞! +20', '#ffe066');
+            state.monsters.splice(j, 1);
+            if (j < i) i--;
+          }
+        }
+      } else {
+        m.x += m.vx * FIXED_DT;
+        if (m.x < m.minX) { m.x = m.minX; m.vx = Math.abs(m.vx); }
+        if (m.x + m.w > m.maxX) { m.x = m.maxX - m.w; m.vx = -Math.abs(m.vx); }
+      }
+
+      // Player vs Monster interaction
+      let removeSelf = false;
+      for (const p of state.players) {
+        if (p.boarded) continue;
+        if (!rectOverlap(p.x + 5, p.y + 5, p.w - 10, p.h - 8, m.x + 4, m.y + 4, m.w - 8, m.h - 8)) continue;
+
+        // Starman / Dragon Dash / Otter Crystal Shield = instant smash KO!
+        if (p.starTimer > 0 || p.dashTimer > 0 || p.otterShieldTimer > 0) {
+          AudioFX.stomp();
+          addTrauma(0.22);
+          spawnBurst(m.x + m.w / 2, m.y + m.h / 2, '#ffe066', 16, 240);
+          spawnPopup(m.x + m.w / 2, m.y - 12, '撞飞! +15', '#ffe066');
+          removeSelf = true;
+          break;
+        }
+
+        // Kick a tucked turtle shell!
+        if (m.type === 'shell' && m.shellState === 'tucked') {
+          m.shellState = 'sliding';
+          m.vx = (p.x + p.w / 2 < m.x + m.w / 2 ? 1 : -1) * 460;
+          p.invuln = Math.max(p.invuln, 0.3);
+          AudioFX.shellKick();
+          addTrauma(0.18);
+          spawnPopup(m.x + m.w / 2, m.y - 14, '踢飞龟壳!', '#8ef0d8');
+          break;
+        }
+
+        // Nintendo-style generous stomp check ("wide stomp, narrow hurtbox")!
+        const playerFeet = p.y + p.h;
+        const prevFeet = playerFeet - p.vy * FIXED_DT;
+        const monsterHeadZone = m.y + m.h * 0.78;
+        const isStomp =
+          (p.vy >= -90 && playerFeet <= monsterHeadZone) ||
+          (p.vy > 0 && prevFeet <= m.y + m.h * 0.72) ||
+          p.slamming;
+
+        if (isStomp) {
+          p.vy = m.type === 'flyer' ? -720 : -580; // Flyer gives Mario high bounce!
+          p.invuln = Math.max(p.invuln, 0.25);     // Brief stomp grace so adjacent monsters never cheap-hit!
+          p.scaleX = 1.24; p.scaleY = 0.78;
+          AudioFX.stomp();
+          addTrauma(0.22);
+          triggerHitStop(0.045);
+
+          if (m.type === 'shell' && m.shellState === 'walk') {
+            m.shellState = 'tucked';
+            m.tuckTimer = 5.5;
+            spawnBurst(m.x + m.w / 2, m.y + m.h / 2, '#7cf2df', 12, 180);
+            spawnPopup(m.x + m.w / 2, m.y - 12, '缩壳! 再碰踢飞!', '#9cf5e6');
+          } else {
+            spawnBurst(m.x + m.w / 2, m.y + m.h / 2, '#d8e4f0', 14, 210);
+            spawnPopup(m.x + m.w / 2, m.y - 12, m.type === 'flyer' ? '借力高跳! +15' : '踩扁啦! +10', '#8ef0d8');
+            removeSelf = true;
+          }
+          break;
+        } else if (p.invuln <= 0) {
+          // Narrower inner hurtbox so grazing the edge/top of a monster never unfairly hurts!
+          const hitCore = rectOverlap(
+            p.x + 10, p.y + 10, p.w - 20, p.h - 14,
+            m.x + 10, m.y + 14, m.w - 20, m.h - 16
+          );
+          if (hitCore) {
+            damageTeam(p, false);
+          }
+        }
+      }
+      if (removeSelf) state.monsters.splice(i, 1);
+    }
+
+    // 6. Animations & Station 1-to-3 Slide Expansion
+    for (const m of state.mushrooms) m.bounceAnim = Math.max(0, m.bounceAnim - FIXED_DT * 4.5);
+    for (const sol of state.solids) if (sol.bump > 0) sol.bump = Math.max(0, sol.bump - FIXED_DT * 6);
+    for (const st of state.stations) {
+      st.bump = Math.max(0, st.bump - FIXED_DT * 6);
+      if (st.revealGrace > 0) st.revealGrace = Math.max(0, st.revealGrace - FIXED_DT);
+      if (st.revealed) {
+        if (st.revealAnim < 1) st.revealAnim = Math.min(1, st.revealAnim + FIXED_DT * 5.2);
+        const ease = 1 - Math.pow(1 - st.revealAnim, 3);
+        for (const bx of st.boxes) {
+          const startX = st.centerX - bx.w / 2;
+          bx.x = startX + (bx.targetX - startX) * ease;
+          bx.bump = Math.max(0, bx.bump - FIXED_DT * 6);
+          bx.wrongShake = Math.max(0, bx.wrongShake - FIXED_DT * 4);
+        }
+      }
+    }
+
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const pt = state.particles[i];
+      pt.x += pt.vx * FIXED_DT; pt.y += pt.vy * FIXED_DT; pt.vy += 420 * FIXED_DT; pt.life -= FIXED_DT;
+      if (pt.life <= 0) state.particles.splice(i, 1);
+    }
+    for (let i = state.popups.length - 1; i >= 0; i--) {
+      const pp = state.popups[i]; pp.y -= 42 * FIXED_DT; pp.life -= FIXED_DT;
+      if (pp.life <= 0) state.popups.splice(i, 1);
+    }
+    for (let i = state.flyingCoins.length - 1; i >= 0; i--) {
+      state.flyingCoins[i].t += FIXED_DT * 2.1;
+      if (state.flyingCoins[i].t >= 1) state.flyingCoins.splice(i, 1);
+    }
+
+    // Smooth camera
+    const activePlayers = state.players.filter(p => !p.boarded);
+    const focusX = activePlayers.length
+      ? activePlayers.reduce((s, p) => s + p.x, 0) / activePlayers.length + 140
+      : state.skyshipX;
+    const logicalViewW = viewW / scaleFactor;
+    const targetCamX = Math.max(0, Math.min(state.worldWidth - logicalViewW, focusX - logicalViewW * 0.4));
+    state.cameraX += (targetCamX - state.cameraX) * 0.12;
+
+    if (state.tick % 10 === 0) updateHUD();
+  }
+
+  function hitFromBelow(p, prevTop, bx, by, bw, bh) {
+    const overlapX = Math.min(p.x + p.w, bx + bw) - Math.max(p.x, bx);
+    if (overlapX <= 0) return false;
+    if (prevTop >= by + bh - 12 && p.y <= by + bh) {
+      if (overlapX < CORNER_CORRECTION) {
+        if (p.x + p.w / 2 < bx + bw / 2) p.x -= overlapX;
+        else p.x += overlapX;
+        return false;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  function collectItem(p, it) {
+    AudioFX.powerup();
+    spawnBurst(it.x + it.w / 2, it.y + it.h / 2, '#ffe066', 16, 220);
+    if (it.type === 'star') {
+      p.starTimer = 8.0;
+      spawnPopup(p.x + p.w / 2, p.y - 18, '🌟 无敌星 8秒!', '#ffe066');
+    } else if (it.type === 'shield') {
+      p.hasShield = true;
+      spawnPopup(p.x + p.w / 2, p.y - 18, '🛡️ 翡翠护盾!', '#8ef0d8');
+    } else if (it.type === 'feather') {
+      p.featherTimer = 10.0;
+      p.airJumpsLeft = 1;
+      spawnPopup(p.x + p.w / 2, p.y - 18, '⚡ 疾风二段跳!', '#ffd166');
+    } else if (it.type === 'heart') {
+      if (state.hearts < state.maxHearts) {
+        state.hearts++;
+        spawnPopup(p.x + p.w / 2, p.y - 18, '❤️ 恢复 1 颗心!', '#ff9b9b');
+      } else {
+        spawnPopup(p.x + p.w / 2, p.y - 18, '❤️ 满血奖励 +50!', '#ff9b9b');
+      }
+    }
+    updateHUD();
+  }
+
+  function handleAnswerHit(st, bx, player) {
+    state.attempts++;
+    if (bx.isCorrect) {
+      st.solved = true; bx.used = true;
+      state.correctCount++; state.coins++; state.combo++;
+      state.maxCombo = Math.max(state.maxCombo, state.combo);
+
+      AudioFX.correct(state.combo);
+      addTrauma(0.28);
+      triggerHitStop(0.05);
+      spawnBurst(bx.x + bx.w / 2, bx.y + bx.h / 2, '#ffd740', 22, 260);
+      spawnPopup(bx.x + bx.w / 2, bx.y + bx.h + 26, `${st.q.a}×${st.q.b}=${bx.val} ⭐`, '#ffe46b');
+      state.flyingCoins.push({ sx: bx.x + bx.w / 2, sy: bx.y + bx.h / 2, t: 0 });
+
+      // Shatter barrier gate!
+      spawnBurst(st.barrierX, st.islandY - 120, '#7cf2df', 20, 260);
+      spawnPopup(st.barrierX - 20, st.islandY - 155, '✨ 结界解除! 前进!', '#8ef0d8');
+      state.monsters = state.monsters.filter(m => !(m.stationIdx === st.idx && m.fromWrong));
+      state.activeStationIdx = -1;
+      updateHUD(); updateQuestionPill();
+    } else {
+      bx.used = true; bx.wrongShake = 1;
+      state.combo = 0;
+      AudioFX.wrong();
+      addTrauma(0.32);
+      spawnBurst(bx.x + bx.w / 2, bx.y + bx.h / 2, '#f07878', 10, 170);
+
+      // Otter passive: first wrong answer per stage blocked by shield!
+      const hasOtter = state.players.some(pl => pl.spirit === 'otter');
+      if (hasOtter && !state.otterWrongFreeUsed) {
+        state.otterWrongFreeUsed = true;
+        spawnPopup(bx.x + bx.w / 2, bx.y + bx.h + 26, '🛡️ 小獭护体! 再选一次', '#8ef0d8');
+      } else {
+        spawnPopup(bx.x + bx.w / 2, bx.y + bx.h + 26, '答错啦! 小云怪出现!', '#ff9b9b');
+        state.monsters.push(
+          makeMonster('cloud', Math.max(st.islandX + 35, Math.min(bx.x, st.islandX + st.islandW - 95)), st.islandY - 46, st.islandX + 20, st.islandX + st.islandW - 44, 100, st.idx, true)
+        );
+      }
+      updateHUD();
+    }
+  }
+
+  function damageTeam(p, fromPit) {
+    // Shield Berry absorbs non-pit monster hit!
+    if (!fromPit && p.hasShield) {
+      p.hasShield = false;
+      p.invuln = 1.4;
+      p.vy = -340;
+      AudioFX.click();
+      spawnBurst(p.x + p.w / 2, p.y + p.h / 2, '#7cf2df', 16, 200);
+      spawnPopup(p.x + p.w / 2, p.y - 16, '🛡️ 护盾抵挡!', '#8ef0d8');
+      updateHUD();
+      return;
+    }
+    state.hearts = Math.max(0, state.hearts - 1);
+    state.combo = 0;
+    AudioFX.hurt();
+    addTrauma(0.45);
+    triggerHitStop(0.06);
+    p.invuln = 1.6;
+    p.slamming = false;
+    if (fromPit) {
+      p.x = p.checkpointX; p.y = p.checkpointY - 20; p.vx = 0; p.vy = -180;
+    } else {
+      p.vy = -340; p.vx = -p.facing * 200;
+    }
+    spawnBurst(p.x + p.w / 2, p.y + p.h / 2, '#ff8a8a', 12, 180);
+    updateHUD();
+    if (state.hearts <= 0) finishGameOver();
+  }
+
+  /* ============================================================
+     10. RENDERING
+     ============================================================ */
+  function resizeCanvas() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    viewW = window.innerWidth; viewH = window.innerHeight;
+    canvas.width = Math.round(viewW * dpr); canvas.height = Math.round(viewH * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // Guarantee at least 640px logical horizontal view even on narrow portrait phones!
+    scaleFactor = Math.min(viewH / WORLD_H, viewW / 640);
+    // Anchor the world vertically so the ground sits cleanly above bottom touch controls on both portrait & short landscape phones!
+    const drawnWorldH = WORLD_H * scaleFactor;
+    if (viewH > drawnWorldH) {
+      const bottomReserve = forceTouchUI ? 96 : 0;
+      worldOffsetY = Math.max(0, (viewH - bottomReserve - drawnWorldH) / scaleFactor);
+    } else if (viewH <= 460 && forceTouchUI) {
+      worldOffsetY = -52; // Lift ground slightly above compact bottom touch buttons on short phone landscape
+    } else {
+      worldOffsetY = 0;
+    }
+
+    const banner = document.getElementById('rotate-banner');
+    if (state.screen === 'title' && isTouchDevice() && viewH > viewW && !sessionStorage.getItem('dismissRotate')) {
+      banner.style.display = 'flex';
+    } else {
+      banner.style.display = 'none';
+    }
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  function render(realDt) {
+    let shakeX = 0, shakeY = 0;
+    if (state.trauma > 0) {
+      state.trauma = Math.max(0, state.trauma - 1.5 * realDt);
+      const s = state.trauma * state.trauma;
+      state.shakeT += realDt * 34;
+      shakeX = Math.sin(state.shakeT * 1.7) * 10 * s;
+      shakeY = Math.sin(state.shakeT * 2.3) * 7 * s;
+    }
+
+    ctx.save();
+    drawBackdrop();
+    ctx.scale(scaleFactor, scaleFactor);
+    ctx.translate(-state.cameraX + shakeX, worldOffsetY + shakeY);
+
+    if (state.screen !== 'title') {
+      drawPlatforms();
+      drawBridges();
+      drawLanterns();
+      drawSolids();
+      drawMovingPlatforms();
+      drawMushrooms();
+      drawStations();
+      drawSkyship();
+      drawItems();
+      drawMonsters();
+      drawPlayers();
+      drawParticlesAndPopups();
+    }
+    ctx.restore();
+  }
+
+  function drawBackdrop() {
+    const bg = IMG.bg;
+    if (bg && bg.complete && bg.naturalWidth > 0) {
+      const aspect = bg.naturalWidth / bg.naturalHeight;
+      const drawH = viewH, drawW = Math.max(viewW, drawH * aspect), span = drawW * 2;
+      const parallax = ((state.cameraX * 0.14) % span + span) % span;
+      const drawTile = (x, flip) => {
+        if (x + drawW < -2 || x > viewW + 2) return;
+        ctx.save();
+        if (flip) { ctx.translate(x + drawW, 0); ctx.scale(-1, 1); ctx.drawImage(bg, 0, 0, drawW + 2, drawH); }
+        else ctx.drawImage(bg, x, 0, drawW + 2, drawH);
+        ctx.restore();
+      };
+      drawTile(-parallax, false);
+      drawTile(drawW - parallax, true);
+      drawTile(span - parallax, false);
+    }
+  }
+
+  function drawPlatforms() {
+    const viewRight = state.cameraX + viewW / scaleFactor + 160;
+    const gImg = IMG.terrain_ground;
+    for (const pl of state.platforms) {
+      if (pl.x + pl.w < state.cameraX - 160 || pl.x > viewRight) continue;
+      if (gImg && gImg.complete && gImg.naturalWidth > 0) {
+        const tileW = 220, tileH = 148, step = 148;
+        ctx.save();
+        const cliffGrad = ctx.createLinearGradient(0, pl.y + 50, 0, pl.y + pl.h + 10);
+        cliffGrad.addColorStop(0, '#9c6240'); cliffGrad.addColorStop(1, '#583320');
+        ctx.fillStyle = cliffGrad;
+        roundRect(ctx, pl.x + 18, pl.y + 44, pl.w - 36, Math.max(80, pl.h - 24), 40);
+        ctx.fill();
+        const count = Math.max(1, Math.ceil((pl.w - tileW) / step) + 1);
+        const realStep = count > 1 ? (pl.w - tileW) / (count - 1) : 0;
+        for (let k = 0; k < count; k++) {
+          const tx = count === 1 ? pl.x + (pl.w - tileW) / 2 : pl.x + k * realStep;
+          const dw = count === 1 ? Math.max(pl.w + 12, tileW) : tileW;
+          const dx = count === 1 ? pl.x - 6 : tx;
+          ctx.drawImage(gImg, dx, pl.y - 12, dw, tileH);
+        }
+        ctx.restore();
+      }
+    }
+  }
+
+  function drawBridges() {
+    const im = IMG.terrain_bridge;
+    const t = performance.now() / 1000;
+    for (const br of state.bridges) {
+      if (br.state === 'fallen' && br.dropY > 260) continue;
+      ctx.save();
+      const wobble = br.state === 'shaking' ? Math.sin(t * 55) * 4 : 0;
+      if (br.state === 'fallen') ctx.globalAlpha = Math.max(0, 1 - br.dropY / 260);
+      if (im && im.complete && im.naturalWidth > 0) {
+        ctx.drawImage(im, br.x - 4 + wobble, br.y - 8 + br.dropY, br.w + 8, 52);
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawLanterns() {
+    const im = IMG.terrain_lantern, t = performance.now() / 1000;
+    for (const lan of state.lanterns) {
+      if (lan.x + lan.w < state.cameraX - 80 || lan.x > state.cameraX + viewW / scaleFactor + 80) continue;
+      ctx.save();
+      if (lan.lit) {
+        const glow = 18 + Math.sin(t * 4) * 4;
+        const rg = ctx.createRadialGradient(lan.x + 26, lan.y + 24, 4, lan.x + 26, lan.y + 24, glow * 2);
+        rg.addColorStop(0, 'rgba(255, 232, 128, 0.72)'); rg.addColorStop(1, 'rgba(255, 232, 128, 0)');
+        ctx.fillStyle = rg;
+        ctx.beginPath(); ctx.arc(lan.x + 26, lan.y + 24, glow * 2, 0, Math.PI * 2); ctx.fill();
+      }
+      if (im && im.complete && im.naturalWidth > 0) ctx.drawImage(im, lan.x - 6, lan.y, 58, 106);
+      ctx.restore();
+    }
+  }
+
+  function drawSolids() {
+    const viewRight = state.cameraX + viewW / scaleFactor + 120;
+    const t = performance.now() / 1000;
+    for (const sol of state.solids) {
+      if (sol.x + sol.w < state.cameraX - 120 || sol.x > viewRight) continue;
+      const bumpY = sol.bump ? -Math.sin(sol.bump * Math.PI) * 12 : 0;
+      if (sol.kind === 'pipe') {
+        if (IMG.terrain_pipe.complete) ctx.drawImage(IMG.terrain_pipe, sol.x - 6, sol.y - 4, sol.w + 12, sol.h + 10);
+        if (sol.booster) {
+          // Glowing boost chevron above booster pipe!
+          const by = sol.y - 18 + Math.sin(t * 5) * 4;
+          ctx.save();
+          ctx.fillStyle = '#ffe46b'; ctx.strokeStyle = '#4a2e1b'; ctx.lineWidth = 2.2;
+          roundRect(ctx, sol.x + sol.w / 2 - 28, by - 11, 56, 22, 11);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#4a2e1b'; ctx.font = '900 11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('⬆ 弹射', sol.x + sol.w / 2, by);
+          ctx.restore();
+        }
+      } else if (sol.kind === 'brick') {
+        if (IMG.terrain_brick.complete) ctx.drawImage(IMG.terrain_brick, sol.x - 3, sol.y - 3 + bumpY, sol.w + 6, sol.h + 6);
+      } else if (sol.kind === 'item_brick') {
+        ctx.save();
+        if (sol.used) ctx.globalAlpha = 0.5;
+        if (IMG.prop_item_brick.complete) ctx.drawImage(IMG.prop_item_brick, sol.x - 4, sol.y - 4 + bumpY, sol.w + 8, sol.h + 8);
+        ctx.restore();
+      } else if (sol.kind === 'stair') {
+        const rows = sol.rows || 1, rowH = sol.h / rows;
+        if (IMG.terrain_stair.complete) {
+          for (let r = 0; r < rows; r++) ctx.drawImage(IMG.terrain_stair, sol.x - 2, sol.y + r * rowH - 2, sol.w + 4, rowH + 4);
+        }
+      }
+    }
+  }
+
+  function drawMovingPlatforms() {
+    const im = IMG.terrain_lift;
+    for (const mp of state.movingPlatforms) {
+      if (im && im.complete) ctx.drawImage(im, mp.x - 10, mp.y - 10, mp.w + 20, mp.h + 32);
+      if (!mp.active) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(255,248,220,0.92)'; ctx.strokeStyle = '#4a2e1b'; ctx.lineWidth = 2;
+        roundRect(ctx, mp.x + mp.w / 2 - 36, mp.y - 26, 72, 20, 10);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#4a2e1b'; ctx.font = '800 11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('踩上启动 ➡', mp.x + mp.w / 2, mp.y - 16);
+        ctx.restore();
+      }
+    }
+  }
+
+  function drawMushrooms() {
+    for (const m of state.mushrooms) {
+      const s = 1 + Math.sin(m.bounceAnim * Math.PI) * 0.25;
+      ctx.save();
+      ctx.translate(m.x + m.w / 2, m.y + m.h);
+      ctx.scale(s, 2 - s);
+      if (IMG.prop_mushroom.complete) ctx.drawImage(IMG.prop_mushroom, -m.w / 2 - 4, -m.h - 4, m.w + 8, m.h + 8);
+      ctx.restore();
+    }
+  }
+
+  function drawStations() {
+    const t = performance.now() / 1000;
+    for (const st of state.stations) {
+      if (st.islandX + st.islandW < state.cameraX - 160 || st.islandX > state.cameraX + viewW / scaleFactor + 160) continue;
+
+      // Station signpost
+      ctx.save();
+      ctx.fillStyle = st.solved ? '#2eb8a6' : 'rgba(255,248,235,0.9)';
+      ctx.strokeStyle = '#4a2e1b'; ctx.lineWidth = 2.5;
+      roundRect(ctx, st.islandX + 14, st.islandY - 34, 48, 24, 8);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = st.solved ? '#fff' : '#4a2e1b'; ctx.font = '800 13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(`#${st.idx + 1}`, st.islandX + 38, st.islandY - 22);
+      ctx.restore();
+
+      // Starlight Barrier Gate on right end until solved
+      if (!st.solved) {
+        const gx = st.barrierX, gy = st.islandY, gateH = 380;
+        ctx.save();
+        const beamGrad = ctx.createLinearGradient(gx, gy - gateH, gx + 16, gy);
+        beamGrad.addColorStop(0, 'rgba(255, 224, 102, 0.08)');
+        beamGrad.addColorStop(0.5, 'rgba(255, 196, 77, 0.52)');
+        beamGrad.addColorStop(1, 'rgba(114, 222, 194, 0.72)');
+        ctx.fillStyle = beamGrad;
+        roundRect(ctx, gx, gy - gateH, 16, gateH, 8);
+        ctx.fill(); ctx.strokeStyle = '#ffe484'; ctx.lineWidth = 2.5; ctx.stroke();
+        const lockY = gy - 115 + Math.sin(t * 3.5 + st.idx) * 5;
+        ctx.fillStyle = '#fff8eb'; ctx.strokeStyle = '#4a2e1b'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(gx + 8, lockY, 17, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.font = '16px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('🔒', gx + 8, lockY + 1);
+        ctx.restore();
+      }
+
+      if (!st.revealed) {
+        // ONLY ONE '?' Treasure Box floating in center!
+        const hoverY = Math.sin(t * 3 + st.idx) * 4;
+        ctx.save();
+        ctx.translate(st.centerX, st.qy + st.qh / 2 + hoverY);
+        if (IMG.prop_qbox.complete) ctx.drawImage(IMG.prop_qbox, -st.qw / 2 - 4, -st.qh / 2 - 4, st.qw + 8, st.qh + 8);
+        ctx.restore();
+
+        // Hint above '?' box
+        const hintY = st.qy - 24 + Math.sin(t * 4.5) * 4;
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 248, 220, 0.95)'; ctx.strokeStyle = '#4a2e1b'; ctx.lineWidth = 2.4;
+        roundRect(ctx, st.centerX - 48, hintY - 13, 96, 24, 12);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#8c4a00'; ctx.font = '900 12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('⬆️ 顶我出题', st.centerX, hintY - 1);
+        ctx.restore();
+      } else {
+        // REVEALED: 3 options on the SAME ROW (Left / Center / Right) + Equation right ABOVE them!
+        const a = st.revealAnim;
+        const popScale = a >= 1 ? 1 : 0.75 + 0.25 * a + Math.sin(a * Math.PI) * 0.14;
+
+        if (!st.solved) {
+          const cy = st.qy - 48;
+          ctx.save();
+          ctx.translate(st.centerX, cy);
+          ctx.scale(popScale, popScale);
+          ctx.fillStyle = 'rgba(255, 250, 235, 0.97)'; ctx.strokeStyle = '#4a2e1b'; ctx.lineWidth = 3;
+          roundRect(ctx, -84, -22, 168, 44, 16);
+          ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#4a2e1b'; ctx.font = '900 23px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(st.q.text, 0, 1);
+          ctx.restore();
+        }
+
+        const frameImg = IMG.terrain_answer_frame;
+        for (const bx of st.boxes) {
+          const bY = -Math.sin(bx.bump * Math.PI) * 14;
+          const shX = Math.sin(bx.wrongShake * Math.PI * 6) * 6;
+          ctx.save();
+          ctx.translate(bx.x + bx.w / 2 + shX, bx.y + bx.h / 2 + bY);
+          ctx.scale(popScale, popScale);
+          if (st.solved && !bx.isCorrect) ctx.globalAlpha = 0.25;
+          if (frameImg && frameImg.complete) {
+            ctx.drawImage(frameImg, -bx.w / 2 - 4, -bx.h / 2 - 4, bx.w + 8, bx.h + 8);
+            if (bx.used && bx.isCorrect) {
+              ctx.fillStyle = 'rgba(46, 184, 166, 0.38)';
+              roundRect(ctx, -bx.w / 2 + 5, -bx.h / 2 + 5, bx.w - 10, bx.h - 10, 10); ctx.fill();
+            } else if (bx.used && !bx.isCorrect) {
+              ctx.fillStyle = 'rgba(232, 93, 93, 0.42)';
+              roundRect(ctx, -bx.w / 2 + 5, -bx.h / 2 + 5, bx.w - 10, bx.h - 10, 10); ctx.fill();
+            }
+          }
+          ctx.fillStyle = '#4a2e1b'; ctx.font = '900 25px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(String(bx.val), 0, 2);
+          ctx.restore();
+        }
+      }
+    }
+  }
+
+  function drawItems() {
+    for (const it of state.items) {
+      const bobY = it.floating ? Math.sin(it.bob) * 6 : 0;
+      const im = IMG[`item_${it.type}`];
+      ctx.save();
+      ctx.translate(it.x + it.w / 2, it.y + it.h / 2 + bobY);
+      // Warm glow behind power-up
+      const rg = ctx.createRadialGradient(0, 0, 4, 0, 0, 28);
+      rg.addColorStop(0, 'rgba(255, 232, 125, 0.65)'); rg.addColorStop(1, 'rgba(255, 232, 125, 0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath(); ctx.arc(0, 0, 28, 0, Math.PI * 2); ctx.fill();
+      if (im && im.complete) ctx.drawImage(im, -22, -22, 44, 44);
+      ctx.restore();
+    }
+  }
+
+  function drawSkyship() {
+    const t = performance.now() / 1000, bob = Math.sin(t * 2.2) * 8;
+    const ready = state.coins >= state.totalStations;
+    ctx.save();
+    ctx.translate(state.skyshipX, state.skyshipY + bob);
+    if (!ready) ctx.globalAlpha = 0.55;
+    if (IMG.prop_skyship.complete) ctx.drawImage(IMG.prop_skyship, -95, -95, 190, 190);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = ready ? '#ffe46b' : 'rgba(255,248,235,0.9)'; ctx.strokeStyle = '#4a2e1b'; ctx.lineWidth = 2.8;
+    roundRect(ctx, -84, -124, 168, 32, 14); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#4a2e1b'; ctx.font = '900 14px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(ready ? '✨ 跳上星船通关!' : `需收集 ${state.totalStations - state.coins} 枚星币`, 0, -108);
+    ctx.restore();
+  }
+
+  function drawMonsters() {
+    const t = performance.now() / 1000;
+    for (const m of state.monsters) {
+      if (m.x + m.w < state.cameraX - 100 || m.x > state.cameraX + viewW / scaleFactor + 100) continue;
+      ctx.save();
+      const bob = m.type === 'cloud' ? Math.sin(m.bob) * 3.5 : 0;
+      ctx.translate(m.x + m.w / 2, m.y + m.h / 2 + bob);
+
+      let im = IMG.cloud_monster;
+      if (m.type === 'flyer') im = IMG.enemy_flyer;
+      else if (m.type === 'shell') {
+        im = m.shellState === 'walk' ? IMG.enemy_shell : IMG.enemy_shell_tucked;
+        if (m.shellState === 'sliding') ctx.rotate(t * 16 * Math.sign(m.vx));
+      }
+      if (m.vx < 0 && m.shellState !== 'sliding') ctx.scale(-1, 1);
+      if (im && im.complete) ctx.drawImage(im, -m.w / 2 - 8, -m.h / 2 - 8, m.w + 16, m.h + 16);
+      ctx.restore();
+    }
+  }
+
+  function drawPlayers() {
+    const t = performance.now() / 1000;
+    for (const p of state.players) {
+      if (p.boarded) continue;
+      if (p.invuln > 0 && Math.floor(p.invuln * 14) % 2 === 0) continue;
+
+      let sprite = IMG[`${p.spirit}_idle`];
+      if (p.spirit === 'dragon') {
+        if (!p.onFloor) sprite = IMG.dragon_jump;
+        else if (Math.abs(p.vx) > 25 && Math.sin(p.runCycle * 2.2) > 0) sprite = IMG.dragon_run;
+        else sprite = IMG.dragon_idle;
+      }
+
+      const hopY = (p.onFloor && Math.abs(p.vx) > 25) ? -Math.abs(Math.sin(p.runCycle * 2.2)) * 6 : 0;
+      const tilt = (p.onFloor && Math.abs(p.vx) > 25) ? Math.sin(p.runCycle * 2.2) * 0.08 * p.facing : 0;
+
+      ctx.save();
+      if (p.onFloor) {
+        ctx.fillStyle = 'rgba(74, 46, 27, 0.22)';
+        ctx.beginPath(); ctx.ellipse(p.x + p.w / 2, p.y + p.h + 2, 20, 6, 0, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Starman Rainbow Aura
+      if (p.starTimer > 0) {
+        ctx.strokeStyle = `hsl(${(t * 360) % 360}, 95%, 65%)`;
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(p.x + p.w / 2, p.y + p.h / 2, 42 + Math.sin(t * 14) * 3, 0, Math.PI * 2); ctx.stroke();
+      }
+      // Shield Berry OR Otter Crystal Shield Bubble
+      if (p.hasShield || p.otterShieldTimer > 0) {
+        ctx.fillStyle = 'rgba(114, 235, 214, 0.22)';
+        ctx.strokeStyle = '#5de0d0'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(p.x + p.w / 2, p.y + p.h / 2, 38, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+
+      ctx.translate(p.x + p.w / 2, p.y + p.h + hopY);
+      ctx.rotate(tilt);
+      ctx.scale(p.facing * p.scaleX, p.scaleY);
+      const drawSize = 74;
+      if (sprite && sprite.complete) ctx.drawImage(sprite, -drawSize / 2, -drawSize + 6, drawSize, drawSize);
+      ctx.restore();
+
+      if (state.mode === 'coop') {
+        ctx.save();
+        ctx.fillStyle = p.idx === 0 ? '#f08c24' : '#2eb8a6'; ctx.strokeStyle = '#4a2e1b'; ctx.lineWidth = 2;
+        roundRect(ctx, p.x + p.w / 2 - 16, p.y - 24, 32, 18, 9); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.font = '900 11px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(p.idx === 0 ? '1P' : '2P', p.x + p.w / 2, p.y - 15);
+        ctx.restore();
+      }
+    }
+  }
+
+  function drawParticlesAndPopups() {
+    for (const pt of state.particles) {
+      ctx.save(); ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color; ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    for (const fc of state.flyingCoins) {
+      const ease = 1 - Math.pow(1 - fc.t, 3);
+      const x = fc.sx + (state.cameraX + 140 - fc.sx) * ease;
+      const y = fc.sy + (40 - fc.sy) * ease - Math.sin(fc.t * Math.PI) * 90;
+      if (IMG.prop_starcoin.complete) ctx.drawImage(IMG.prop_starcoin, x - 20, y - 20, 40, 40);
+    }
+    for (const pp of state.popups) {
+      ctx.save(); ctx.globalAlpha = Math.max(0, pp.life / pp.maxLife);
+      ctx.font = '900 19px sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#4a2e1b';
+      ctx.strokeText(pp.text, pp.x, pp.y); ctx.fillStyle = pp.color; ctx.fillText(pp.text, pp.x, pp.y);
+      ctx.restore();
+    }
+  }
+
+  function roundRect(c, x, y, w, h, r) {
+    c.beginPath(); c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r);
+    c.lineTo(x + w, y + h - r); c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    c.lineTo(x + r, y + h); c.quadraticCurveTo(x, y + h, x, y + h - r);
+    c.lineTo(x, y + r); c.quadraticCurveTo(x, y, x + r, y); c.closePath();
+  }
+
+  /* ============================================================
+     11. HUD & UI WIRING
+     ============================================================ */
+  function updateHUD() {
+    document.getElementById('hud-hearts').textContent =
+      '❤️'.repeat(state.hearts) + '🤍'.repeat(Math.max(0, state.maxHearts - state.hearts));
+    document.getElementById('hud-coins').textContent = `⭐ ${state.coins} / ${state.totalStations}`;
+    document.getElementById('hud-table').textContent =
+      state.table === 'mix9' ? '综合 2–9' : (state.table === 'mix12' ? '综合 2–12' : `×${state.table} 关`);
+
+    const p1 = state.players[0];
+    const skEl = document.getElementById('hud-skill');
+    if (p1) {
+      const m = SPIRIT_META[p1.spirit];
+      skEl.textContent = p1.skillCd > 0 ? `${m.skillName} (${Math.ceil(p1.skillCd)}s)` : `${m.skillName} [Shift]`;
+      skEl.classList.toggle('cd', p1.skillCd > 0);
+      const buffEl = document.getElementById('hud-buff');
+      const buffs = [];
+      if (p1.starTimer > 0) buffs.push(`🌟无敌 ${Math.ceil(p1.starTimer)}s`);
+      if (p1.featherTimer > 0) buffs.push(`⚡飞羽 ${Math.ceil(p1.featherTimer)}s`);
+      if (p1.hasShield) buffs.push('🛡️护盾');
+      if (buffs.length) { buffEl.textContent = buffs.join(' · '); buffEl.classList.add('show'); }
+      else buffEl.classList.remove('show');
+    }
+
+    const comboEl = document.getElementById('hud-combo');
+    if (state.combo >= 2) { comboEl.textContent = `🔥 连对 ×${state.combo}`; comboEl.classList.add('show'); }
+    else comboEl.classList.remove('show');
+  }
+
+  function updateQuestionPill() {
+    const el = document.getElementById('question-pill');
+    const st = state.stations[state.activeStationIdx];
+    if (st && st.revealed && !st.solved && state.screen === 'playing') {
+      el.textContent = st.q.text; el.classList.add('show');
+    } else el.classList.remove('show');
+  }
+
+  function syncTouchUI() {
+    const tc = document.getElementById('touch-controls');
+    tc.classList.toggle('active', state.screen === 'playing' && forceTouchUI);
+    const isCoop = state.mode === 'coop';
+    document.getElementById('p1-touch-label').style.display = isCoop ? 'block' : 'none';
+    document.getElementById('p2-touch-label').style.display = isCoop ? 'block' : 'none';
+    document.getElementById('tbtn-p1-jump-2p').style.display = isCoop ? 'flex' : 'none';
+    document.getElementById('tbtn-p2-left').style.display = isCoop ? 'flex' : 'none';
+    document.getElementById('tbtn-p2-right').style.display = isCoop ? 'flex' : 'none';
+    const mainJump = document.getElementById('tbtn-main-jump');
+    mainJump.dataset.key = isCoop ? 'p2-jump' : 'p1-jump';
+    mainJump.textContent = isCoop ? '2P跳' : '跳跃';
+  }
+
+  function startGame() {
+    AudioFX.click();
+    saveData.lastTable = state.table; writeSave(saveData);
+    buildLevel(state.table);
+    state.screen = 'playing';
+    document.getElementById('overlay-title').classList.remove('show');
+    document.getElementById('overlay-pause').classList.remove('show');
+    document.getElementById('overlay-result').classList.remove('show');
+    document.getElementById('hud').classList.add('active');
+    resizeCanvas();
+    syncTouchUI();
+  }
+
+  function togglePause() {
+    if (state.screen === 'playing') {
+      state.screen = 'paused';
+      document.getElementById('overlay-pause').classList.add('show');
+    } else if (state.screen === 'paused') {
+      state.screen = 'playing';
+      document.getElementById('overlay-pause').classList.remove('show');
+    }
+    updateQuestionPill(); syncTouchUI();
+  }
+
+  function finishVictory() {
+    state.screen = 'victory';
+    AudioFX.victory();
+    const acc = state.attempts > 0 ? Math.round((state.correctCount / state.attempts) * 100) : 100;
+    const stars = (acc >= 90 && state.hearts === state.maxHearts) ? 3 : (acc >= 75 ? 2 : 1);
+    saveData.stars = saveData.stars || {};
+    saveData.stars[state.table] = Math.max(saveData.stars[state.table] || 0, stars);
+    writeSave(saveData); renderTableGrid();
+
+    document.getElementById('res-img').src = state.spirit === 'dragon' ? './assets/dragon_win.webp' : `./assets/${state.spirit}_idle.webp`;
+    document.getElementById('res-title').textContent = '🎉 登上奇幻星船！通关成功！';
+    document.getElementById('res-stars').textContent = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
+    document.getElementById('res-sub').textContent = stars === 3 ? '完美满星！你是星海乘法小天才！' : '太棒啦！再试一次冲满三星吧！';
+    document.getElementById('st-acc').textContent = `${acc}%`;
+    document.getElementById('st-combo').textContent = String(state.maxCombo);
+    document.getElementById('st-time').textContent = `${Math.round(state.elapsed)}s`;
+    document.getElementById('btn-next-stage').style.display = 'inline-block';
+    document.getElementById('overlay-result').classList.add('show');
+    document.getElementById('hud').classList.remove('active');
+    updateQuestionPill(); syncTouchUI();
+  }
+
+  function finishGameOver() {
+    state.screen = 'gameover';
+    const acc = state.attempts > 0 ? Math.round((state.correctCount / state.attempts) * 100) : 0;
+    document.getElementById('res-img').src = './assets/cloud_monster.webp';
+    document.getElementById('res-title').textContent = '💨 能量耗尽啦！';
+    document.getElementById('res-stars').textContent = '☆☆☆';
+    document.getElementById('res-sub').textContent = `已收集 ${state.coins} / 10 枚星愿币，再来一次一定能登船！`;
+    document.getElementById('st-acc').textContent = `${acc}%`;
+    document.getElementById('st-combo').textContent = String(state.maxCombo);
+    document.getElementById('st-time').textContent = `${Math.round(state.elapsed)}s`;
+    document.getElementById('btn-next-stage').style.display = 'none';
+    document.getElementById('overlay-result').classList.add('show');
+    document.getElementById('hud').classList.remove('active');
+    updateQuestionPill(); syncTouchUI();
+  }
+
+  function goTitle() {
+    state.screen = 'title';
+    document.getElementById('overlay-title').classList.add('show');
+    document.getElementById('overlay-pause').classList.remove('show');
+    document.getElementById('overlay-result').classList.remove('show');
+    document.getElementById('hud').classList.remove('active');
+    updateQuestionPill(); syncTouchUI();
+  }
+
+  const TABLES = [
+    ...Array.from({ length: 11 }, (_, i) => ({ id: String(i + 2), label: `×${i + 2}` })),
+    { id: 'mix9', label: '2–9混' },
+    { id: 'mix12', label: '2–12混' },
+  ];
+  function renderTableGrid() {
+    const grid = document.getElementById('table-grid');
+    grid.innerHTML = '';
+    const starsMap = saveData.stars || {};
+    for (const t of TABLES) {
+      const btn = document.createElement('button');
+      btn.className = 'tbl-btn' + (state.table === t.id ? ' selected' : '');
+      const s = starsMap[t.id] || 0;
+      btn.innerHTML = `${t.label}<span class="stars">${s ? '⭐'.repeat(s) : '···'}</span>`;
+      btn.onclick = () => { AudioFX.click(); state.table = t.id; renderTableGrid(); };
+      grid.appendChild(btn);
+    }
+  }
+  renderTableGrid();
+
+  document.querySelectorAll('.spirit-card').forEach(el => {
+    el.onclick = () => {
+      AudioFX.click();
+      document.querySelectorAll('.spirit-card').forEach(c => c.classList.remove('selected'));
+      el.classList.add('selected');
+      state.spirit = el.dataset.spirit;
+    };
+  });
+  document.querySelectorAll('.mode-btn').forEach(el => {
+    el.onclick = () => {
+      AudioFX.click();
+      document.querySelectorAll('.mode-btn').forEach(c => c.classList.remove('selected'));
+      el.classList.add('selected');
+      state.mode = el.dataset.mode;
+    };
+  });
+
+  document.getElementById('btn-start').onclick = startGame;
+  document.getElementById('btn-pause').onclick = togglePause;
+  document.getElementById('btn-resume').onclick = togglePause;
+  document.getElementById('btn-restart-pause').onclick = startGame;
+  document.getElementById('btn-back-title').onclick = goTitle;
+  document.getElementById('btn-retry').onclick = startGame;
+  document.getElementById('btn-result-title').onclick = goTitle;
+  document.getElementById('hud-skill').onclick = () => { if (state.screen === 'playing' && state.players[0]) activateSkill(state.players[0]); };
+  document.getElementById('btn-next-stage').onclick = () => {
+    const idx = TABLES.findIndex(t => t.id === state.table);
+    state.table = TABLES[(idx + 1) % TABLES.length].id;
+    renderTableGrid(); startGame();
+  };
+  document.getElementById('btn-mute').onclick = () => { document.getElementById('btn-mute').textContent = AudioFX.toggleMute() ? '🔇' : '🔊'; };
+  document.getElementById('btn-touch-toggle').onclick = () => { forceTouchUI = !forceTouchUI; resizeCanvas(); syncTouchUI(); };
+  document.getElementById('btn-fullscreen').onclick = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  };
+  document.getElementById('chk-reduce-motion').onchange = (e) => { reduceMotion = e.target.checked; };
+  document.getElementById('btn-dismiss-rotate').onclick = () => { sessionStorage.setItem('dismissRotate', '1'); document.getElementById('rotate-banner').style.display = 'none'; };
+
+  // Prevent accidental long-press context menu on mobile/tablet
+  window.addEventListener('contextmenu', (e) => { if (e.target.closest('#game-wrap')) e.preventDefault(); });
+
+  // Keyboard Enter shortcut on Title screen
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Enter' && state.screen === 'title') startGame();
+  });
+
+  // Smooth thumb-slide D-Pad for solo mobile/tablet + independent multi-touch buttons
+  const leftBtn = document.querySelector('[data-key="p1-left"]');
+  const rightBtn = document.querySelector('[data-key="p1-right"]');
+  const dpadCluster = document.getElementById('touch-p1-move');
+  let dpadPointerId = null;
+
+  const updateDpadFromX = (clientX) => {
+    const lr = leftBtn.getBoundingClientRect();
+    const rr = rightBtn.getBoundingClientRect();
+    const mid = (lr.right + rr.left) / 2;
+    const isLeft = clientX < mid;
+    touchKeys['p1-left'] = isLeft;
+    touchKeys['p1-right'] = !isLeft;
+    leftBtn.classList.toggle('pressed', isLeft);
+    rightBtn.classList.toggle('pressed', !isLeft);
+  };
+  const clearDpad = () => {
+    dpadPointerId = null;
+    touchKeys['p1-left'] = false; touchKeys['p1-right'] = false;
+    leftBtn.classList.remove('pressed'); rightBtn.classList.remove('pressed');
+  };
+
+  dpadCluster.addEventListener('pointerdown', (e) => {
+    if (e.target.dataset.key === 'p1-jump') return;
+    e.preventDefault();
+    dpadPointerId = e.pointerId;
+    dpadCluster.setPointerCapture(e.pointerId);
+    updateDpadFromX(e.clientX);
+  });
+  dpadCluster.addEventListener('pointermove', (e) => {
+    if (e.pointerId === dpadPointerId) { e.preventDefault(); updateDpadFromX(e.clientX); }
+  });
+  dpadCluster.addEventListener('pointerup', (e) => { if (e.pointerId === dpadPointerId) clearDpad(); });
+  dpadCluster.addEventListener('pointercancel', (e) => { if (e.pointerId === dpadPointerId) clearDpad(); });
+
+  const activePointers = new Map();
+  document.querySelectorAll('.tbtn').forEach(btn => {
+    if (btn.dataset.key === 'p1-left' || btn.dataset.key === 'p1-right') return;
+    const setPressed = (down) => { touchKeys[btn.dataset.key] = down; btn.classList.toggle('pressed', down); };
+    btn.addEventListener('pointerdown', (e) => { e.preventDefault(); btn.setPointerCapture(e.pointerId); activePointers.set(e.pointerId, btn); setPressed(true); });
+    const release = (e) => { if (activePointers.get(e.pointerId) === btn) { activePointers.delete(e.pointerId); setPressed(false); } };
+    btn.addEventListener('pointerup', release);
+    btn.addEventListener('pointercancel', release);
+  });
+
+  /* ============================================================
+     12. MAIN LOOP
+     ============================================================ */
+  let lastTime = performance.now(), accumulator = 0;
+  function frame(now) {
+    const realDt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    if (state.screen === 'playing') {
+      if (state.hitStop > 0) state.hitStop = Math.max(0, state.hitStop - realDt);
+      else {
+        accumulator += realDt;
+        while (accumulator >= FIXED_DT) { stepPhysics(); accumulator -= FIXED_DT; }
+      }
+    } else if (state.screen === 'title') {
+      state.cameraX += 24 * realDt;
+    }
+    render(realDt);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -164,6 +164,7 @@ export function createInitialSeedData() {
 
   const gamesAndTools = [
     // 学生游戏（外链 + 本地 HTML）
+    { id: 'g_starlight_mult', title: '星梦精灵 · 乘法奇旅', icon: '🐉', coverUrl: 'games/starlight-multiplication/cover.webp', url: 'games/starlight-multiplication/index.html', desc: '原创奇幻横版跳跃乘法冒险：顶开孤岛宝箱 1 变 3 选答案，4 位技能萌宠 + 互动马里奥机关与道具！', grades: ['Y1', 'Y2', 'Y3', 'Y4', 'Y5', 'Y6'], subject: '数学', audience: 'student', toolboxCategory: 'classroom_game', enabled: true, noTrack: true },
     { id: 'g_delta', title: 'Delta Scholar Ops', icon: '🚀', url: 'https://delta-scholar-ops.netlify.app', desc: '星际学者行动：跨学科闯关挑战，锻炼逻辑与反应。', grades: ['Y4', 'Y5', 'Y6', 'F1', 'F2'], subject: '科学', audience: 'student', toolboxCategory: 'classroom_game', enabled: true },
     { id: 'g_shopkeeper', title: 'Shopkeeper Math 2026', icon: '🏪', url: 'https://shopkeeper-math-2026.web.app', desc: '小小店主数学挑战：在模拟开店中练习加减乘除与找零。', grades: ['Y2', 'Y3', 'Y4', 'Y5', 'Y6'], subject: '数学', audience: 'student', toolboxCategory: 'classroom_game', enabled: true },
     { id: 'g_words', title: '马了个马（Excel 多题库版）', icon: '🐑', url: 'games/game_words.html', desc: '马来文与华文词汇配对消消乐，支持多题库切换与 Excel 极速导入。', grades: ['Y1', 'Y2', 'Y3'], subject: '马来文', audience: 'student', toolboxCategory: 'classroom_game', enabled: true },
