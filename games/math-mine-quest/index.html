@@ -1,0 +1,2280 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>蒸汽掘金 · 数学矿脉大冒险</title>
+<style>
+  :root {
+    --bg-cavern: #18131d;
+    --brass-light: #ffe39b;
+    --brass-mid: #e6a83a;
+    --brass-dark: #8c5519;
+    --copper-deep: #3d2214;
+    --parchment: #fff6e2;
+    --steam-cyan: #57e6ff;
+    --ruby: #ff5c6c;
+    --ink: #351d0e;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+  }
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  html, body {
+    margin: 0; padding: 0;
+    width: 100%; height: 100dvh;
+    overflow: hidden;
+    background: var(--bg-cavern);
+    font-family: "PingFang SC", "Microsoft YaHei", "Rounded Mplus 1c", system-ui, -apple-system, sans-serif;
+    color: var(--ink);
+    touch-action: manipulation;
+  }
+
+  /* ===== BACKGROUND & FX STAGE ===== */
+  #app {
+    position: relative;
+    width: 100%; height: 100dvh;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 50% 35%, rgba(255, 198, 92, 0.16), transparent 62%),
+      url('assets/backdrop_mine.webp') center center / cover no-repeat;
+  }
+  #app::before {
+    content: "";
+    position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(16, 11, 20, 0.46) 0%, rgba(20, 14, 24, 0.34) 48%, rgba(14, 10, 18, 0.62) 100%);
+    pointer-events: none;
+    z-index: 1;
+  }
+  #fx-canvas {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 40;
+  }
+  #crit-flash {
+    position: absolute; inset: 0;
+    background: radial-gradient(circle at center, rgba(255, 232, 138, 0.52), rgba(87, 230, 255, 0.2) 65%, transparent 100%);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 35;
+    transition: opacity 0.28s ease-out;
+  }
+  #crit-flash.active { opacity: 1; transition: opacity 0.04s ease-in; }
+
+  /* ===== UNIFIED DREAMINA STEAMPUNK UI BUTTONS ===== */
+  .screen {
+    position: absolute; inset: 0;
+    z-index: 10;
+    display: none;
+    padding: calc(10px + var(--safe-top)) calc(12px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(12px + var(--safe-left));
+  }
+  .screen.active { display: flex; }
+
+  .brass-card {
+    background: linear-gradient(180deg, #fff9ec 0%, #f3dcb0 100%);
+    border: 3.5px solid var(--copper-deep);
+    border-radius: 24px;
+    box-shadow:
+      0 0 0 2.5px var(--brass-mid) inset,
+      0 8px 0 rgba(36, 18, 8, 0.55),
+      0 18px 36px rgba(0, 0, 0, 0.48);
+    position: relative;
+  }
+  .brass-panel-dark {
+    background: linear-gradient(180deg, rgba(46, 28, 20, 0.93), rgba(26, 16, 14, 0.96));
+    border: 2.5px solid var(--brass-mid);
+    border-radius: 18px;
+    box-shadow:
+      0 0 0 2px rgba(53, 29, 14, 0.85),
+      0 6px 18px rgba(0, 0, 0, 0.45);
+    color: var(--parchment);
+  }
+
+  /* Unified image-backed steampunk buttons */
+  .ui-btn {
+    border: none;
+    background-color: transparent;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+    font-family: inherit;
+    font-weight: 900;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 12px 18px;
+    min-height: 48px;
+    line-height: 1.15;
+    transition: transform 0.12s cubic-bezier(.34,1.56,.64,1), filter 0.12s;
+    filter: drop-shadow(0 4px 5px rgba(24, 11, 5, 0.45));
+    white-space: nowrap;
+  }
+  .ui-btn:hover { transform: translateY(-1px) scale(1.02); filter: drop-shadow(0 5px 8px rgba(24, 11, 5, 0.55)) brightness(1.05); }
+  .ui-btn:active { transform: translateY(2px) scale(0.96); filter: drop-shadow(0 2px 3px rgba(24, 11, 5, 0.45)) brightness(0.96); }
+
+  .ui-btn-gold {
+    background-image: url('assets/ui_btn_gold.webp');
+    color: #fffef6;
+    text-shadow: 0 2px 0 #4a2206, 0 -1px 0 #4a2206, 1.5px 0 0 #4a2206, -1.5px 0 0 #4a2206;
+  }
+  .ui-btn-cyan {
+    background-image: url('assets/ui_btn_cyan.webp');
+    color: #ffffff;
+    text-shadow: 0 2px 0 #0a3648, 0 -1px 0 #0a3648, 1.5px 0 0 #0a3648, -1.5px 0 0 #0a3648;
+  }
+  .ui-btn-wood {
+    background-image: url('assets/ui_btn_wood.webp');
+    color: #3a1f0c;
+    text-shadow: 0 1px 0 rgba(255, 250, 232, 0.8);
+  }
+  .ui-btn-sm {
+    min-height: 36px;
+    padding: 7px 13px;
+    font-size: 12.5px;
+  }
+
+  /* Circular Steampunk Gear Icon Button */
+  .ui-icon-btn {
+    width: 44px; height: 44px;
+    border: none;
+    padding: 0;
+    background: url('assets/ui_icon_circle.webp') center / contain no-repeat;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    cursor: pointer;
+    flex-shrink: 0;
+    filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.5));
+    transition: transform 0.14s cubic-bezier(.34,1.56,.64,1), filter 0.14s;
+  }
+  .ui-icon-btn:hover { transform: scale(1.07) rotate(6deg); }
+  .ui-icon-btn:active { transform: scale(0.92); }
+  .ui-icon-btn img { width: 22px; height: 22px; object-fit: contain; pointer-events: none; }
+
+  /* Header Plaque */
+  .ui-plaque {
+    background: url('assets/ui_panel_header.webp') center / 100% 100% no-repeat;
+    padding: 10px 26px;
+    min-height: 48px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    color: #fff3c9;
+    font-weight: 900;
+    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.75);
+    filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.4));
+  }
+
+  /* Brass Dial Input Socket */
+  .ui-slot {
+    width: clamp(46px, 11vw, 58px);
+    height: clamp(46px, 11vw, 58px);
+    background: url('assets/ui_slot_box.webp') center / 100% 100% no-repeat;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: clamp(20px, 5vw, 27px);
+    font-weight: 900;
+    color: #fff8df;
+    text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+    flex-shrink: 0;
+    transition: transform 0.16s cubic-bezier(.34,1.56,.64,1), filter 0.16s;
+  }
+  .ui-slot.filled {
+    color: #ffe887;
+    transform: scale(1.06);
+    filter: drop-shadow(0 0 8px rgba(255, 224, 102, 0.75));
+  }
+  .ui-slot.blank-pulse {
+    color: #7df5ff;
+    filter: drop-shadow(0 0 10px rgba(87, 230, 255, 0.9));
+    animation: slotGlow 1.15s ease-in-out infinite;
+  }
+  @keyframes slotGlow {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.07); }
+  }
+
+  /* ===== TITLE SCREEN ===== */
+  #screen-title {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow-y: auto;
+  }
+  .title-card {
+    width: min(560px, 100%);
+    max-height: 100%;
+    overflow-y: auto;
+    padding: clamp(13px, 2.4vw, 20px);
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+  .title-hero {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: linear-gradient(135deg, #3c2416, #241512);
+    border: 2.5px solid var(--brass-mid);
+    border-radius: 18px;
+    padding: 10px 14px;
+    color: var(--parchment);
+  }
+  .title-hero-img {
+    width: clamp(66px, 14vw, 88px);
+    height: clamp(66px, 14vw, 88px);
+    object-fit: contain;
+    flex-shrink: 0;
+    filter: drop-shadow(0 5px 8px rgba(0,0,0,0.5));
+    animation: floatBob 2.6s ease-in-out infinite;
+  }
+  @keyframes floatBob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-5px); }
+  }
+  .title-hero-text { flex: 1; min-width: 0; }
+  .title-kicker {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11px; font-weight: 800;
+    color: var(--brass-light);
+    background: rgba(230, 168, 58, 0.22);
+    border: 1px solid rgba(255, 227, 155, 0.45);
+    padding: 2px 9px; border-radius: 999px;
+    margin-bottom: 4px;
+  }
+  .title-main {
+    margin: 0;
+    font-size: clamp(22px, 5vw, 30px);
+    line-height: 1.15;
+    font-weight: 900;
+    background: linear-gradient(180deg, #fff6cf 0%, #ffc857 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .title-sub {
+    margin: 3px 0 0;
+    font-size: clamp(11.5px, 2.3vw, 13px);
+    color: #e6d3b3;
+    line-height: 1.35;
+  }
+
+  .player-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    flex-wrap: wrap;
+  }
+  .student-tag {
+    display: inline-flex;
+    align-items: center; gap: 6px;
+    font-size: 12.5px; font-weight: 900;
+    color: #214e34;
+    background: #dcfce9;
+    border: 2px solid #2b8a57;
+    border-radius: 999px;
+    padding: 4px 11px;
+  }
+  .nick-input {
+    border: 2px solid var(--brass-dark);
+    border-radius: 999px;
+    background: #fffdf5;
+    padding: 4px 10px;
+    font-size: 12.5px; font-weight: 800;
+    color: var(--ink);
+    width: 125px;
+    outline: none;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  /* Mode Toggle (2 Modes) */
+  .mode-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .mode-btn {
+    min-height: 66px;
+    padding: 10px 12px;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .mode-btn .m-title { font-size: clamp(14px, 3.4vw, 16.5px); }
+  .mode-btn .m-sub { font-size: 11px; opacity: 0.92; font-weight: 800; }
+  .mode-btn.inactive {
+    filter: grayscale(0.45) brightness(0.88) drop-shadow(0 3px 4px rgba(0,0,0,0.3));
+  }
+
+  .section-label {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    font-size: 13px; font-weight: 900; color: var(--copper-deep);
+    margin-bottom: 6px;
+    flex-wrap: wrap;
+  }
+  .preset-row {
+    display: flex; gap: 5px; flex-wrap: wrap;
+  }
+  .preset-btn {
+    min-height: 29px;
+    padding: 4px 10px;
+    font-size: 11px;
+  }
+
+  .table-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 7px;
+  }
+  .table-chip {
+    border: none;
+    background: url('assets/ui_tab_chip.webp') center / 100% 100% no-repeat;
+    height: clamp(46px, 10vw, 54px);
+    font-size: clamp(16px, 3.8vw, 19px);
+    font-weight: 900;
+    font-family: inherit;
+    color: #fffef5;
+    text-shadow: 0 2px 0 #3f1e07, 0 -1px 0 #3f1e07, 1.5px 0 0 #3f1e07, -1.5px 0 0 #3f1e07;
+    cursor: pointer;
+    filter: grayscale(0.75) brightness(0.76) drop-shadow(0 3px 3px rgba(0,0,0,0.35));
+    transition: transform 0.13s cubic-bezier(.34,1.56,.64,1), filter 0.13s;
+  }
+  .table-chip.selected {
+    filter: drop-shadow(0 4px 6px rgba(176, 100, 12, 0.55)) brightness(1.06);
+    transform: translateY(-2px) scale(1.03);
+  }
+  .table-chip:active { transform: translateY(1px) scale(0.96); }
+
+  .rule-tip {
+    background: rgba(61, 34, 20, 0.08);
+    border: 1.5px dashed var(--brass-dark);
+    border-radius: 12px;
+    padding: 8px 10px;
+    font-size: 12px; font-weight: 700; color: #543216;
+    line-height: 1.4;
+  }
+
+  .title-actions {
+    display: flex; gap: 6px; align-items: center; flex-wrap: nowrap;
+  }
+  #btn-start-game {
+    flex: 1.45;
+    min-width: 0;
+    font-size: clamp(13.5px, 3.6vw, 17.5px);
+    padding: 10px 12px;
+    min-height: 52px;
+  }
+  #btn-open-lb {
+    flex: 0.9;
+    min-width: 0;
+    font-size: clamp(12.5px, 3.1vw, 15px);
+    min-height: 52px;
+    padding: 10px 10px;
+  }
+  #btn-open-lb img { width: 22px; height: 22px; object-fit: contain; flex-shrink: 0; }
+  @media (max-width: 420px) {
+    .title-actions { gap: 5px; }
+    #btn-start-game { padding: 10px 8px; font-size: 13.5px; }
+    #btn-open-lb { padding: 10px 8px; font-size: 12.5px; }
+    .title-actions .ui-icon-btn { width: 40px; height: 40px; font-size: 16px; }
+  }
+
+  /* ===== COMMON TOP HUD ===== */
+  .play-shell {
+    width: 100%; height: 100%;
+    max-width: 1000px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+  }
+  .top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .hud-pills {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    min-width: 0;
+  }
+  .hud-pills:last-child { flex-wrap: nowrap; flex-shrink: 0; }
+  .hud-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: rgba(34, 21, 17, 0.92);
+    border: 2px solid var(--brass-mid);
+    color: var(--parchment);
+    font-size: clamp(12px, 2.5vw, 14px);
+    font-weight: 900;
+    white-space: nowrap;
+  }
+  .hud-pill.gold { color: #ffe285; }
+  .hud-pill.cyan { border-color: var(--steam-cyan); color: #9af4ff; }
+  .hud-pill.timer-warn { border-color: var(--ruby); color: #ff9fa8; animation: pulseWarn 0.7s ease-in-out infinite; }
+  @keyframes pulseWarn { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+
+  /* ===== STAGE MODE (5x5 SINGLE-TABLE) ===== */
+  #screen-stage { flex-direction: column; }
+  .stage-body {
+    flex: 1; min-height: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 8px;
+  }
+  .mine-console {
+    width: min(520px, 100%);
+    padding: 10px 12px;
+    display: flex; flex-direction: column; gap: 7px;
+    flex-shrink: 0;
+  }
+  .console-main {
+    display: flex; align-items: center; gap: 10px;
+  }
+  .miner-avatar-wrap {
+    position: relative;
+    width: clamp(62px, 14vw, 82px);
+    height: clamp(62px, 14vw, 82px);
+    border-radius: 16px;
+    background: radial-gradient(circle at 50% 45%, rgba(255, 211, 105, 0.32), rgba(24, 15, 13, 0.85));
+    border: 2px solid var(--brass-mid);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .miner-avatar {
+    width: 112%; height: 112%;
+    object-fit: contain;
+    filter: drop-shadow(0 4px 6px rgba(0,0,0,0.45));
+    transition: transform 0.16s cubic-bezier(.34,1.56,.64,1);
+  }
+  .miner-avatar.pop { transform: scale(1.16) rotate(-5deg); }
+  .miner-avatar.crit-pop { transform: scale(1.24) rotate(5deg); filter: drop-shadow(0 0 12px rgba(87, 230, 255, 0.85)); }
+
+  .target-box { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+  .target-top-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+  .target-label { font-size: 12px; font-weight: 800; color: #e2c79a; display: flex; align-items: center; gap: 6px; }
+  .table-req-badge {
+    background: rgba(255, 200, 75, 0.22);
+    border: 1.5px solid var(--brass-mid);
+    color: #ffe38f;
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 11px; font-weight: 900;
+  }
+  .equation-strip {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    background: rgba(18, 11, 9, 0.65);
+    border: 2px solid rgba(230, 168, 58, 0.45);
+    border-radius: 14px;
+    padding: 5px 8px;
+  }
+  .eq-op { font-size: 19px; font-weight: 900; color: var(--brass-light); }
+  .eq-target-pill {
+    min-width: 56px; height: 46px;
+    padding: 0 10px;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #ffeb9c 0%, #f5aa2a 100%);
+    border: 2.5px solid var(--copper-deep);
+    color: var(--ink);
+    font-size: clamp(22px, 5vw, 28px);
+    font-weight: 900;
+    display: inline-flex; align-items: center; justify-content: center;
+    box-shadow: 0 0 14px rgba(245, 170, 42, 0.45);
+  }
+
+  /* Combo & Star Tracker */
+  .combo-wrap { display: flex; align-items: center; gap: 7px; width: 100%; }
+  .combo-badge {
+    font-size: 12px; font-weight: 900;
+    padding: 3px 9px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    color: #d9c5a5;
+    border: 1.5px solid rgba(255, 227, 155, 0.3);
+    white-space: nowrap;
+  }
+  .combo-badge.hot { background: linear-gradient(135deg, #ffd464, #ff8b2b); color: var(--ink); border-color: #fff2be; }
+  .combo-badge.crit-ready { background: linear-gradient(135deg, #7df4ff, #ffe066); color: #162433; border-color: #fff; box-shadow: 0 0 12px rgba(87, 230, 255, 0.75); }
+  .steam-bar-track {
+    flex: 1; height: 11px; border-radius: 999px;
+    background: rgba(0, 0, 0, 0.52);
+    border: 1.5px solid rgba(230, 168, 58, 0.55);
+    overflow: hidden;
+  }
+  .steam-bar-fill {
+    height: 100%; width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #f39c12, #ffe169, #64f3ff);
+    transition: width 0.06s linear;
+  }
+  .star-tracker { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 800; color: #ffe39b; flex-wrap: wrap; }
+  .star-chip {
+    display: inline-flex; align-items: center; gap: 3px;
+    padding: 2px 7px; border-radius: 999px;
+    background: rgba(255, 227, 155, 0.16);
+    border: 1px solid rgba(255, 227, 155, 0.45);
+  }
+  .star-chip.lost { opacity: 0.42; text-decoration: line-through; border-color: rgba(255, 92, 108, 0.5); }
+
+  .feedback-toast {
+    min-height: 20px; text-align: center;
+    font-size: 12.5px; font-weight: 900; color: #ffe59e;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.65);
+  }
+  .feedback-toast.err { color: #ff9ba5; }
+  .feedback-toast.crit { color: #7ef5ff; font-size: 13.5px; }
+
+  /* Ore Grid & Tiles */
+  .board-frame {
+    position: relative;
+    padding: clamp(8px, 1.8vw, 13px);
+    border-radius: 22px;
+    background: linear-gradient(180deg, rgba(44, 27, 20, 0.92), rgba(24, 15, 13, 0.95));
+    border: 3.5px solid var(--brass-mid);
+    box-shadow: 0 0 0 3px var(--copper-deep), 0 10px 28px rgba(0, 0, 0, 0.55);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .ore-grid {
+    position: relative;
+    display: grid;
+    gap: clamp(5px, 1.3vw, 9px);
+  }
+  .ore-tile {
+    position: relative;
+    border: none; padding: 0;
+    background: transparent;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 14px;
+    transition: transform 0.14s cubic-bezier(.34,1.56,.64,1);
+    touch-action: manipulation;
+  }
+  .ore-tile img.ore-bg {
+    width: 100%; height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    filter: saturate(0.88) brightness(1.06) contrast(0.96) drop-shadow(0 4px 5px rgba(0, 0, 0, 0.48));
+    opacity: 1;
+  }
+  .ore-num {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: clamp(25px, 5.8vw, 39px);
+    font-weight: 900;
+    color: #1c0d04;
+    -webkit-text-stroke: 2.4px #ffffff;
+    paint-order: stroke fill;
+    text-shadow:
+      0 0 8px #ffffff,
+      0 0 14px rgba(255, 255, 255, 0.96),
+      0 0 22px rgba(255, 255, 255, 0.88),
+      0 2px 4px rgba(0, 0, 0, 0.42);
+    pointer-events: none;
+    line-height: 1;
+  }
+  .ore-tile:hover { transform: scale(1.05); }
+  .ore-tile:active { transform: scale(0.92); }
+  .ore-tile.selected { transform: scale(1.08) translateY(-3px); z-index: 5; }
+  .ore-tile.selected::after {
+    content: ""; position: absolute; inset: -3px;
+    border-radius: 16px; border: 3.5px solid #fff7c2;
+    box-shadow: 0 0 16px rgba(255, 224, 102, 0.95), 0 0 6px #fff inset;
+    pointer-events: none;
+  }
+  .ore-tile.wrong { animation: tileShake 0.36s ease-in-out; }
+  @keyframes tileShake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-7px) rotate(-4deg); }
+    45% { transform: translateX(7px) rotate(4deg); }
+    70% { transform: translateX(-5px); }
+  }
+  .ore-tile.dropping {
+    animation: oreDrop var(--drop-dur, 0.3s) cubic-bezier(.22, 1.28, .48, 1) forwards;
+  }
+  @keyframes oreDrop {
+    0% { transform: translateY(var(--drop-from, -70px)) scale(0.92); opacity: 0.7; }
+    78% { transform: translateY(4px) scale(1.04, 0.95); opacity: 1; }
+    100% { transform: translateY(0) scale(1); opacity: 1; }
+  }
+
+  @media (min-width: 820px) and (min-height: 520px) {
+    .stage-body { flex-direction: row; gap: 22px; }
+    .mine-console { width: 350px; padding: 16px; gap: 11px; }
+    .console-main { flex-direction: column; text-align: center; }
+    .miner-avatar-wrap { width: 124px; height: 124px; }
+    .target-top-row { justify-content: center; }
+  }
+
+  /* ===== ENDLESS MODE (LEFT EQUATION + RIGHT FALLING ORE CHUTE) ===== */
+  #screen-endless { flex-direction: column; }
+  .endless-stage {
+    flex: 1; min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(144px, 0.85fr);
+    gap: clamp(8px, 2vw, 18px);
+    align-items: center;
+  }
+  .endless-left {
+    padding: clamp(10px, 2vw, 18px);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: clamp(8px, 1.6vw, 14px);
+    height: 100%;
+    max-height: 560px;
+  }
+  .endless-miner-wrap {
+    width: clamp(78px, 18vw, 132px);
+    height: clamp(78px, 18vw, 132px);
+    border-radius: 20px;
+    background: radial-gradient(circle at 50% 45%, rgba(87, 230, 255, 0.28), rgba(24, 15, 13, 0.88));
+    border: 2.5px solid var(--steam-cyan);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .endless-eq-card {
+    width: 100%;
+    display: flex; align-items: center; justify-content: center;
+    gap: clamp(4px, 1.2vw, 10px);
+    background: rgba(14, 9, 10, 0.72);
+    border: 2px solid rgba(87, 230, 255, 0.45);
+    border-radius: 16px;
+    padding: clamp(8px, 1.8vw, 14px) 6px;
+  }
+  .endless-eq-card .ui-slot {
+    width: clamp(46px, 11.5vw, 72px);
+    height: clamp(46px, 11.5vw, 72px);
+    font-size: clamp(20px, 5vw, 32px);
+  }
+  .endless-sub-stats {
+    width: 100%;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  }
+  .mini-stat {
+    background: rgba(255, 246, 226, 0.08);
+    border: 1.5px solid rgba(230, 168, 58, 0.4);
+    border-radius: 12px;
+    padding: 6px 8px;
+    text-align: center;
+  }
+  .mini-stat-v { font-size: clamp(18px, 4vw, 24px); font-weight: 900; color: #ffe485; }
+  .mini-stat-l { font-size: 11px; font-weight: 800; color: #d8c29d; }
+
+  .endless-chute-panel {
+    height: 100%;
+    max-height: 560px;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: space-between;
+    padding: clamp(8px, 1.6vw, 14px);
+    border-radius: 22px;
+    background: linear-gradient(180deg, rgba(36, 24, 22, 0.94), rgba(18, 12, 14, 0.96));
+    border: 3.5px solid var(--brass-mid);
+    box-shadow: 0 0 0 3px var(--copper-deep), 0 10px 26px rgba(0,0,0,0.55), 0 0 24px rgba(87, 230, 255, 0.14) inset;
+    min-height: 0;
+  }
+  .chute-header {
+    font-size: clamp(11.5px, 2.4vw, 13.5px);
+    font-weight: 900;
+    color: #9af4ff;
+    text-align: center;
+    padding-bottom: 6px;
+    flex-shrink: 0;
+  }
+  .chute-grid-wrap {
+    flex: 1; min-height: 0; width: 100%;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #endless-chute-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: repeat(4, 1fr);
+    gap: clamp(6px, 1.4vw, 10px);
+  }
+  #endless-chute-grid .ore-num { font-size: clamp(23px, 5.2vw, 35px); }
+
+  /* ===== MODALS ===== */
+  .modal-backdrop {
+    position: absolute; inset: 0;
+    background: rgba(12, 8, 16, 0.74);
+    backdrop-filter: blur(5px);
+    z-index: 60;
+    display: none;
+    align-items: center; justify-content: center;
+    padding: 14px;
+  }
+  .modal-backdrop.active { display: flex; }
+  .modal-card {
+    width: min(460px, 100%);
+    max-height: 92dvh;
+    overflow-y: auto;
+    padding: 18px;
+    text-align: center;
+    display: flex; flex-direction: column; align-items: center; gap: 11px;
+    animation: modalPop 0.24s cubic-bezier(.34,1.56,.64,1);
+  }
+  @keyframes modalPop {
+    from { opacity: 0; transform: scale(0.86) translateY(14px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  .result-miner { width: 102px; height: 102px; object-fit: contain; filter: drop-shadow(0 6px 10px rgba(0,0,0,0.35)); }
+  .stars-row { display: flex; gap: 10px; align-items: center; justify-content: center; min-height: 54px; }
+  .gear-star {
+    width: 52px; height: 52px; object-fit: contain;
+    opacity: 0.22; filter: grayscale(1); transform: scale(0.8);
+    transition: transform 0.35s cubic-bezier(.34,1.56,.64,1), opacity 0.3s, filter 0.3s;
+  }
+  .gear-star.earned { opacity: 1; filter: drop-shadow(0 4px 10px rgba(245, 170, 42, 0.7)); transform: scale(1.06); }
+  .stat-grid { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .stat-box {
+    background: rgba(61, 34, 20, 0.08);
+    border: 2px solid rgba(140, 85, 25, 0.35);
+    border-radius: 13px; padding: 8px 4px;
+  }
+  .stat-val { font-size: 19px; font-weight: 900; color: var(--copper-deep); }
+  .stat-lbl { font-size: 11px; font-weight: 800; color: #7a542d; }
+  .star-rules-list {
+    width: 100%; display: flex; flex-direction: column; gap: 4px;
+    font-size: 12px; font-weight: 800; text-align: left;
+    background: rgba(61, 34, 20, 0.06);
+    border-radius: 12px; padding: 8px 10px;
+  }
+  .modal-actions { width: 100%; display: flex; gap: 8px; flex-wrap: wrap; }
+  .modal-actions .ui-btn { flex: 1; min-width: 120px; font-size: 14.5px; }
+
+  /* Leaderboard Modal */
+  .lb-tabs { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .lb-list {
+    width: 100%;
+    max-height: 46dvh;
+    overflow-y: auto;
+    display: flex; flex-direction: column; gap: 6px;
+    padding: 4px 2px;
+  }
+  .lb-row {
+    display: flex; align-items: center; gap: 8px;
+    background: rgba(61, 34, 20, 0.08);
+    border: 2px solid rgba(140, 85, 25, 0.28);
+    border-radius: 13px;
+    padding: 7px 10px;
+    text-align: left;
+  }
+  .lb-row.me {
+    background: linear-gradient(90deg, rgba(255, 224, 125, 0.45), rgba(255, 245, 200, 0.65));
+    border-color: var(--brass-dark);
+  }
+  .lb-rank {
+    width: 28px; text-align: center;
+    font-size: 16px; font-weight: 900; color: var(--copper-deep);
+    flex-shrink: 0;
+  }
+  .lb-name-wrap { flex: 1; min-width: 0; }
+  .lb-name { font-size: 13.5px; font-weight: 900; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lb-meta { font-size: 11px; font-weight: 700; color: #7a542d; }
+  .lb-primary-score {
+    font-size: 17px; font-weight: 900; color: #b45309;
+    white-space: nowrap;
+  }
+  .lb-status { font-size: 12px; font-weight: 700; color: #7a542d; padding: 14px 6px; }
+
+  /* Floating Crit Banner */
+  #crit-banner {
+    position: absolute;
+    left: 50%; top: 44%;
+    transform: translate(-50%, -50%) scale(0.5);
+    z-index: 45; pointer-events: none;
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 18px; border-radius: 999px;
+    background: linear-gradient(135deg, #271712, #4b2a14);
+    border: 3px solid #ffe47a;
+    box-shadow: 0 0 28px rgba(87, 230, 255, 0.85), 0 8px 20px rgba(0,0,0,0.5);
+    color: #fff6c9;
+    font-size: clamp(18px, 4.5vw, 25px);
+    font-weight: 900;
+    opacity: 0;
+    transition: opacity 0.2s, transform 0.24s cubic-bezier(.34,1.56,.64,1);
+  }
+  #crit-banner img { width: 40px; height: 40px; object-fit: contain; }
+  #crit-banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="fx-canvas"></canvas>
+  <div id="crit-flash"></div>
+  <div id="crit-banner">
+    <img src="assets/prop_drill_badge.webp" alt="暴击" />
+    <span id="crit-banner-text">蒸汽钻暴击！</span>
+  </div>
+
+  <!-- ===== TITLE SCREEN ===== -->
+  <section id="screen-title" class="screen active">
+    <div class="brass-card title-card">
+      <div class="title-hero">
+        <img class="title-hero-img" src="assets/miner_idle.webp" alt="蒸汽朋克小矿工" />
+        <div class="title-hero-text">
+          <div class="title-kicker">⚙️ 育博原创 · 蒸汽朋克矿脉</div>
+          <h1 class="title-main">数学掘金</h1>
+          <p class="title-sub">闯关单表配对 · 无尽 3 分钟冲榜 · 每 3 连击蒸汽钻暴击！</p>
+        </div>
+      </div>
+
+      <div class="player-bar">
+        <div id="student-badge" class="student-tag">🎓 探矿员：<span id="student-name-text">蒸汽探矿员</span></div>
+        <div id="nick-wrap" style="display:none;align-items:center;gap:5px;font-size:12px;font-weight:800;">
+          <span>昵称:</span>
+          <input id="nick-input" class="nick-input" type="text" maxlength="16" placeholder="输入探矿昵称" />
+        </div>
+      </div>
+
+      <!-- 2 Core Modes -->
+      <div>
+        <div class="section-label"><span>⛏️ 选择掘金模式</span></div>
+        <div class="mode-row">
+          <button type="button" class="ui-btn ui-btn-gold mode-btn" id="mode-btn-stage" data-mode="stage">
+            <span class="m-title">⭐ 闯关模式</span>
+            <span class="m-sub">单表配对 · 12题三星</span>
+          </button>
+          <button type="button" class="ui-btn ui-btn-cyan mode-btn inactive" id="mode-btn-endless" data-mode="endless">
+            <span class="m-title">♾️ 无尽模式</span>
+            <span class="m-sub">3分钟填空 · 冲排行榜</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Multiplication Table Selector (Stage Mode Only) -->
+      <div id="table-selector-section">
+        <div class="section-label">
+          <span id="table-sec-title">🔩 选择本关挑战的 1 个乘法表（单选）</span>
+        </div>
+        <div class="table-grid" id="table-grid"></div>
+      </div>
+
+      <div class="rule-tip" id="rule-tip-text"></div>
+
+      <div class="title-actions">
+        <button type="button" class="ui-btn ui-btn-gold" id="btn-start-game">⛏️ 开始闯关！</button>
+        <button type="button" class="ui-btn ui-btn-cyan" id="btn-open-lb">
+          <img src="assets/ui_badge_trophy.webp" alt="榜" /> 排行榜
+        </button>
+        <button type="button" class="ui-icon-btn" id="btn-title-sound" title="音效开关">🔊</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== STAGE MODE SCREEN (Single-Table 5x5) ===== -->
+  <section id="screen-stage" class="screen">
+    <div class="play-shell">
+      <div class="top-bar">
+        <div class="hud-pills">
+          <button type="button" class="ui-icon-btn" id="btn-stage-home" title="返回主页">🏠</button>
+          <div class="hud-pill gold">💎 <span id="st-score">0</span></div>
+          <div class="hud-pill">⛏️ <span id="st-progress">0/12</span></div>
+          <div class="hud-pill" id="st-timer-pill">⏱ <span id="st-timer">01:30</span></div>
+        </div>
+        <div class="hud-pills">
+          <button type="button" class="ui-icon-btn" id="btn-stage-sound" title="音效开关">🔊</button>
+          <button type="button" class="ui-icon-btn" id="btn-stage-settings" title="设置">⚙️</button>
+        </div>
+      </div>
+
+      <div class="stage-body" id="stage-body">
+        <div class="brass-panel-dark mine-console">
+          <div class="console-main">
+            <div class="miner-avatar-wrap">
+              <img id="st-miner-img" class="miner-avatar" src="assets/miner_idle.webp" alt="矿工" />
+            </div>
+            <div class="target-box">
+              <div class="target-top-row">
+                <div class="target-label">
+                  <span>🎯 闯关矿脉</span>
+                  <span class="table-req-badge" id="st-table-badge">必含 ×3</span>
+                </div>
+              </div>
+              <div class="equation-strip">
+                <div class="ui-slot" id="st-slot-1">?</div>
+                <span class="eq-op">×</span>
+                <div class="ui-slot" id="st-slot-2">?</div>
+                <span class="eq-op">=</span>
+                <div class="eq-target-pill" id="st-target">24</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="combo-wrap">
+            <span class="combo-badge" id="st-combo-badge">🔥 0 连击</span>
+            <div class="steam-bar-track"><div class="steam-bar-fill" id="st-combo-bar"></div></div>
+          </div>
+
+          <div class="star-tracker">
+            <span class="star-chip" id="chip-star-clear">⭐ 90s通关</span>
+            <span class="star-chip" id="chip-star-acc">⭐ 零失误</span>
+            <span class="star-chip" id="chip-star-fast">⭐ 60s疾速</span>
+          </div>
+
+          <div class="feedback-toast" id="st-toast">选 2 块晶石凑出目标积！</div>
+        </div>
+
+        <div class="board-frame" id="st-board-frame">
+          <div class="ore-grid" id="st-ore-grid"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== ENDLESS MODE SCREEN (3-Min Fill-in + Right Falling Ore Chute) ===== -->
+  <section id="screen-endless" class="screen">
+    <div class="play-shell">
+      <div class="top-bar">
+        <div class="hud-pills">
+          <button type="button" class="ui-icon-btn" id="btn-end-home" title="返回主页">🏠</button>
+          <div class="hud-pill cyan" id="end-timer-pill">⏱ <span id="end-timer">03:00</span></div>
+          <div class="hud-pill gold">⛏️ <span id="end-solved">0</span> 题</div>
+          <div class="hud-pill">🔥 最高 <span id="end-best-combo">0</span></div>
+        </div>
+        <div class="hud-pills">
+          <button type="button" class="ui-icon-btn" id="btn-end-lb" title="查看排行榜">
+            <img src="assets/ui_badge_trophy.webp" alt="榜" />
+          </button>
+          <button type="button" class="ui-icon-btn" id="btn-end-sound" title="音效开关">🔊</button>
+          <button type="button" class="ui-icon-btn" id="btn-end-settings" title="设置">⚙️</button>
+        </div>
+      </div>
+
+      <div class="endless-stage" id="endless-stage">
+        <!-- Left Console: Miner + ( ) × ( ) = ( ) Equation + Combo -->
+        <div class="brass-panel-dark endless-left" id="endless-left">
+          <div class="target-label" style="justify-content:center;">
+            <span>♾️ 3 分钟无尽冲榜</span>
+            <span class="table-req-badge" id="end-table-badge">×2~9 全表</span>
+          </div>
+
+          <div class="endless-miner-wrap">
+            <img id="end-miner-img" class="miner-avatar" src="assets/miner_idle.webp" alt="矿工" />
+          </div>
+
+          <div class="endless-eq-card">
+            <div class="ui-slot" id="end-slot-a">?</div>
+            <span class="eq-op">×</span>
+            <div class="ui-slot" id="end-slot-b">?</div>
+            <span class="eq-op">=</span>
+            <div class="ui-slot" id="end-slot-c">?</div>
+          </div>
+
+          <div class="combo-wrap">
+            <span class="combo-badge" id="end-combo-badge">🔥 0 连击</span>
+            <div class="steam-bar-track"><div class="steam-bar-fill" id="end-combo-bar"></div></div>
+          </div>
+
+          <div class="endless-sub-stats">
+            <div class="mini-stat">
+              <div class="mini-stat-v" id="end-stat-solved">0</div>
+              <div class="mini-stat-l">⛏️ 已答数量</div>
+            </div>
+            <div class="mini-stat">
+              <div class="mini-stat-v" id="end-stat-maxcombo">0</div>
+              <div class="mini-stat-l">🔥 最高连击</div>
+            </div>
+          </div>
+
+          <div class="feedback-toast" id="end-toast">点右侧矿石填入发光空位！</div>
+        </div>
+
+        <!-- Right Falling Ore Chute -->
+        <div class="endless-chute-panel" id="endless-chute-panel">
+          <div class="chute-header">⬇️ 蒸汽矿石管道（用1掉1）</div>
+          <div class="chute-grid-wrap" id="chute-grid-wrap">
+            <div id="endless-chute-grid"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== RESULT MODAL ===== -->
+  <div class="modal-backdrop" id="modal-result">
+    <div class="brass-card modal-card">
+      <div class="ui-plaque" id="result-title">矿脉开采大成功！</div>
+      <img class="result-miner" id="result-miner-img" src="assets/miner_cheer.webp" alt="矿工庆祝" />
+      <div class="stars-row" id="result-stars-row">
+        <img class="gear-star" id="res-star-1" src="assets/prop_gear_star.webp" alt="星1" />
+        <img class="gear-star" id="res-star-2" src="assets/prop_gear_star.webp" alt="星2" />
+        <img class="gear-star" id="res-star-3" src="assets/prop_gear_star.webp" alt="星3" />
+      </div>
+      <div class="stat-grid">
+        <div class="stat-box"><div class="stat-val" id="res-stat-1">0</div><div class="stat-lbl" id="res-lbl-1">用时</div></div>
+        <div class="stat-box"><div class="stat-val" id="res-stat-2">0</div><div class="stat-lbl" id="res-lbl-2">最高连击</div></div>
+        <div class="stat-box"><div class="stat-val" id="res-stat-3">100%</div><div class="stat-lbl" id="res-lbl-3">准确率</div></div>
+      </div>
+      <div class="star-rules-list" id="result-star-details"></div>
+      <div class="modal-actions">
+        <button type="button" class="ui-btn ui-btn-wood" id="btn-res-home">🏠 返回主页</button>
+        <button type="button" class="ui-btn ui-btn-cyan" id="btn-res-extra" style="display:none;">🏆 看排行榜</button>
+        <button type="button" class="ui-btn ui-btn-gold" id="btn-res-retry">⛏️ 再挖一局</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== LEADERBOARD MODAL ===== -->
+  <div class="modal-backdrop" id="modal-lb">
+    <div class="brass-card modal-card">
+      <div class="ui-plaque">
+        <img src="assets/ui_badge_trophy.webp" alt="奖杯" style="width:26px;height:26px;object-fit:contain;" />
+        <span>无尽模式 · 荣誉排行榜</span>
+      </div>
+      <div class="lb-tabs">
+        <button type="button" class="ui-btn ui-btn-gold ui-btn-sm" id="lb-tab-combo">🔥 连击榜</button>
+        <button type="button" class="ui-btn ui-btn-wood ui-btn-sm" id="lb-tab-solved">⛏️ 答题榜</button>
+      </div>
+      <div class="lb-list" id="lb-list">
+        <div class="lb-status">正在读取云端矿脉排名...</div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="ui-btn ui-btn-cyan ui-btn-sm" id="btn-lb-refresh">🔄 刷新排名</button>
+        <button type="button" class="ui-btn ui-btn-gold ui-btn-sm" id="btn-lb-close">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== SETTINGS MODAL ===== -->
+  <div class="modal-backdrop" id="modal-settings">
+    <div class="brass-card modal-card">
+      <div class="ui-plaque">⚙️ 蒸汽工坊设置</div>
+      <div style="width:100%;display:flex;flex-direction:column;gap:10px;">
+        <button type="button" class="ui-btn ui-btn-wood" id="btn-toggle-sfx">🔊 音效：开启</button>
+        <button type="button" class="ui-btn ui-btn-wood" id="btn-toggle-shake">💥 暴击震屏：开启</button>
+        <button type="button" class="ui-btn ui-btn-cyan" id="btn-finish-endless-now" style="display:none;">🏁 提前结算并提交榜单</button>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="ui-btn ui-btn-gold" id="btn-close-settings">继续开采</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ===== SUPABASE CONFIG (YUBO UNIFIED SINGAPORE DB) ===== */
+  const SB_URL = 'https://miqqybmwkoojbqqdpzdv.supabase.co';
+  const SB_KEY = 'sb_publishable_kep5-CAChp2ifjLnzy12Lg_xIAeD7cq';
+  const LB_TABLE = 'math_mine_endless_leaderboard';
+  const LOCAL_LB_KEY = 'yubo_math_mine_endless_lb_v1';
+
+  /* ===== CONSTANTS & ASSETS (8 UNIQUE ORES MAPPED 1-TO-1 TO DIGITS 2..9) ===== */
+  const ORE_SPRITES = [
+    'assets/ore_amber.webp',     // 2: 琥珀金
+    'assets/ore_emerald.webp',   // 3: 翡翠绿
+    'assets/ore_sapphire.webp',  // 4: 蓝宝石
+    'assets/ore_ruby.webp',      // 5: 红宝石
+    'assets/ore_amethyst.webp',  // 6: 紫水晶
+    'assets/ore_pearl.webp',     // 7: 月光银白
+    'assets/ore_turquoise.webp', // 8: 松石青
+    'assets/ore_coral.webp',     // 9: 珊瑚玫瑰金
+  ];
+  const ORE_COLORS = ['#ffb838', '#3cd483', '#49d6ff', '#ff5c72', '#c084fc', '#e2e8f0', '#2dd4bf', '#fb923c'];
+  const MINER_SPRITES = {
+    idle: 'assets/miner_idle.webp',
+    swing: 'assets/miner_swing.webp',
+    crit: 'assets/miner_crit.webp',
+    cheer: 'assets/miner_cheer.webp',
+  };
+  const STAGE_COMBO_WINDOW_MS = 10000; // 闯关模式：10 秒内答对算连击
+  const ENDLESS_BASE_COMBO_S = 10;     // 无尽模式：初始 10 秒
+  const ENDLESS_MIN_COMBO_S = 6;       // 无尽模式：最低 6 秒
+  const STAGE_TARGET_COUNT = 12;
+  const STAGE_LIMIT_S = 90;
+  const STAGE_FAST_S = 60;
+  const ENDLESS_DURATION_S = 180; // 3 minutes
+
+  function oreIndexForValue(val) {
+    const n = Number(val) || 2;
+    if (n >= 2 && n <= 9) return n - 2;
+    return (((n - 2) % ORE_SPRITES.length) + ORE_SPRITES.length) % ORE_SPRITES.length;
+  }
+
+  function getEndlessComboWindowMs(solvedCount) {
+    const steps = Math.floor(Math.max(0, solvedCount) / 5);
+    const sec = Math.max(ENDLESS_MIN_COMBO_S, ENDLESS_BASE_COMBO_S - steps * 0.5);
+    return Math.round(sec * 1000);
+  }
+
+  /* ===== STUDENT IDENTITY (SSO URL PARAM OR LOCAL NICKNAME) ===== */
+  const urlParams = new URLSearchParams(window.location.search);
+  const yuboStudent = (urlParams.get('yubo_student') || '').trim();
+  const yuboGrade = (urlParams.get('yubo_grade') || '').trim();
+
+  function getPlayerName() {
+    if (yuboStudent) return yuboStudent;
+    const saved = (localStorage.getItem('yubo_math_mine_nick') || '').trim();
+    return saved || '蒸汽探矿员';
+  }
+
+  if (yuboStudent) {
+    document.getElementById('student-name-text').textContent = yuboGrade ? `${yuboStudent} (${yuboGrade})` : yuboStudent;
+  } else {
+    document.getElementById('student-name-text').textContent = getPlayerName();
+    const nickWrap = document.getElementById('nick-wrap');
+    const nickInput = document.getElementById('nick-input');
+    nickWrap.style.display = 'inline-flex';
+    nickInput.value = getPlayerName();
+    nickInput.addEventListener('input', () => {
+      const val = nickInput.value.trim() || '蒸汽探矿员';
+      localStorage.setItem('yubo_math_mine_nick', val);
+      document.getElementById('student-name-text').textContent = val;
+    });
+  }
+
+  /* ===== SETTINGS & SOUND ENGINE ===== */
+  const settings = { sfx: true, shake: true };
+  let audioCtx = null;
+  function ensureAudio() {
+    if (!settings.sfx) return null;
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+  function playTone(freq, dur, type = 'triangle', gainVal = 0.14, delay = 0, slideTo = null) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const t = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(gainVal, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(g); g.connect(ctx.destination);
+    osc.start(t); osc.stop(t + dur + 0.02);
+  }
+  function playNoise(dur, gainVal = 0.09, delay = 0, highpass = 900) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const t = ctx.currentTime + delay;
+    const bufSize = Math.max(1, Math.floor(ctx.sampleRate * dur));
+    const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.4));
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const flt = ctx.createBiquadFilter(); flt.type = 'highpass'; flt.frequency.value = highpass;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(gainVal, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(flt); flt.connect(g); g.connect(ctx.destination);
+    src.start(t);
+  }
+  const SFX = {
+    tap(hi = false) {
+      playTone(hi ? 660 : 520, 0.08, 'triangle', 0.13, 0, hi ? 820 : 610);
+      playNoise(0.03, 0.05, 0, 1800);
+    },
+    deselect() { playTone(420, 0.07, 'sine', 0.09, 0, 310); },
+    match(combo) {
+      const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5];
+      const base = scale[Math.min(Math.max(0, combo - 1), scale.length - 1)];
+      playTone(base, 0.14, 'triangle', 0.16, 0);
+      playTone(base * 1.25, 0.16, 'sine', 0.14, 0.055);
+      playNoise(0.09, 0.09, 0, 1200);
+    },
+    crit() {
+      playNoise(0.24, 0.15, 0, 700);
+      playTone(220, 0.16, 'sawtooth', 0.12, 0, 90);
+      playTone(659.25, 0.18, 'triangle', 0.18, 0.04);
+      playTone(880, 0.2, 'triangle', 0.18, 0.09);
+      playTone(1318.5, 0.28, 'sine', 0.18, 0.14);
+    },
+    wrong() {
+      playTone(210, 0.15, 'sawtooth', 0.11, 0, 145);
+      playTone(165, 0.18, 'triangle', 0.11, 0.08, 120);
+      playNoise(0.11, 0.06, 0.03, 500);
+    },
+    win() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => playTone(f, 0.24, 'triangle', 0.16, idx * 0.09));
+    },
+    lose() {
+      [392, 349.23, 311.13, 261.63].forEach((f, idx) => playTone(f, 0.22, 'triangle', 0.13, idx * 0.11));
+    },
+  };
+
+  /* ===== PARTICLES, SHOCKWAVE & TRAUMA SHAKE ===== */
+  const fxCanvas = document.getElementById('fx-canvas');
+  const fxCtx = fxCanvas.getContext('2d');
+  const particles = [], floats = [], rings = [], motes = [];
+  let trauma = 0, shakeTime = 0, shakeTargetEl = null;
+
+  function resizeFx() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    fxCanvas.width = Math.floor(window.innerWidth * dpr);
+    fxCanvas.height = Math.floor(window.innerHeight * dpr);
+    fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', () => { resizeFx(); layoutBoards(); });
+  resizeFx();
+
+  for (let i = 0; i < 22; i++) {
+    motes.push({
+      x: Math.random() * window.innerWidth,
+      y: Math.random() * window.innerHeight,
+      r: 1.2 + Math.random() * 2.4,
+      vy: -8 - Math.random() * 14,
+      vx: (Math.random() - 0.5) * 8,
+      a: 0.18 + Math.random() * 0.34,
+    });
+  }
+
+  function addTrauma(amount, el) {
+    if (!settings.shake) return;
+    trauma = Math.min(1, trauma + amount);
+    shakeTargetEl = el;
+  }
+
+  function spawnOreBurst(rect, colorIdx, count = 13, isCrit = false) {
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const col = ORE_COLORS[colorIdx % ORE_COLORS.length] || '#ffd060';
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
+      const spd = (isCrit ? 190 : 120) + Math.random() * (isCrit ? 220 : 140);
+      particles.push({
+        x: cx, y: cy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 65,
+        size: (isCrit ? 5 : 4) + Math.random() * 5,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 12,
+        color: i % 3 === 0 ? '#fff5c0' : col,
+        life: 0.48 + Math.random() * 0.25,
+        maxLife: 0.72,
+        shape: i % 2 === 0 ? 'diamond' : 'spark',
+      });
+    }
+    rings.push({
+      x: cx, y: cy,
+      r: rect.width * 0.24,
+      maxR: rect.width * (isCrit ? 1.85 : 1.15),
+      color: isCrit ? '#7ef5ff' : '#ffe484',
+      life: isCrit ? 0.42 : 0.28,
+      maxLife: isCrit ? 0.42 : 0.28,
+    });
+  }
+
+  function spawnFloatText(x, y, text, color = '#ffe98c', scale = 1) {
+    floats.push({ x, y, text, color, scale, life: 0.9, maxLife: 0.9 });
+  }
+
+  function triggerCritFlash(label = '⚡ 蒸汽钻暴击！') {
+    if (settings.shake) {
+      const fl = document.getElementById('crit-flash');
+      fl.classList.add('active');
+      setTimeout(() => fl.classList.remove('active'), 110);
+    }
+    const b = document.getElementById('crit-banner');
+    document.getElementById('crit-banner-text').textContent = label;
+    b.classList.add('show');
+    clearTimeout(triggerCritFlash._t);
+    triggerCritFlash._t = setTimeout(() => b.classList.remove('show'), 860);
+  }
+
+  /* ===== HELPERS ===== */
+  let nextTileUid = 1;
+  const randomInt = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
+  const pickOne = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const makeOre = (val, dropRows = 0) => ({
+    uid: nextTileUid++,
+    val,
+    colorIdx: oreIndexForValue(val),
+    dropRows,
+  });
+
+  function formatTablesBadge(tables) {
+    if (tables.length === 8) return '×2~9 全表';
+    if (tables.length === 1) return `×${tables[0]} 表`;
+    return `×${tables.join('·')}`;
+  }
+
+  function formatClock(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  }
+
+  /* ===== APP STATE ===== */
+  const appState = {
+    screen: 'title', // title | stage | endless
+    mode: 'stage',   // stage | endless
+    stageTable: 3,   // single table for Stage Mode (2..9)
+    endlessTables: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], // fixed 12 tables for Endless Mode
+    lbTab: 'combo',  // combo | solved
+  };
+
+  let st = null;  // Stage session
+  let end = null; // Endless session
+
+  /* ===== TITLE SCREEN LOGIC ===== */
+  const tableGridEl = document.getElementById('table-grid');
+  for (let n = 2; n <= 9; n++) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'table-chip';
+    btn.dataset.table = String(n);
+    btn.textContent = `×${n}`;
+    btn.addEventListener('click', () => {
+      SFX.tap(false);
+      appState.stageTable = n;
+      syncTitleUI();
+    });
+    tableGridEl.appendChild(btn);
+  }
+
+  function syncTitleUI() {
+    const isStage = appState.mode === 'stage';
+    document.getElementById('mode-btn-stage').classList.toggle('inactive', !isStage);
+    document.getElementById('mode-btn-endless').classList.toggle('inactive', isStage);
+    document.getElementById('table-selector-section').style.display = isStage ? 'block' : 'none';
+
+    document.querySelectorAll('.table-chip').forEach((el) => {
+      const n = Number(el.dataset.table);
+      el.classList.toggle('selected', appState.stageTable === n);
+    });
+
+    if (isStage) {
+      document.getElementById('rule-tip-text').innerHTML =
+        `⭐ <b>闯关模式（×${appState.stageTable} 关卡）</b>：点击 2 块乘积等于目标积的晶石，<b>其中 1 块必须是 ${appState.stageTable}</b>！10 秒内答对算连击，每 3 连击触发暴击！`;
+      document.getElementById('btn-start-game').textContent = `⛏️ 挑战 ×${appState.stageTable} 矿脉！`;
+    } else {
+      document.getElementById('rule-tip-text').innerHTML =
+        `♾️ <b>无尽模式（固定全含 1~12 乘法表 · 3分钟）</b>：点击右侧矿石填入空位，每用 1 块新掉 1 块！连击限时初始 10 秒，<b>每 5 题缩短 0.5 秒（最低 6 秒）</b>，所有人同池公平冲榜！`;
+      document.getElementById('btn-start-game').textContent = '♾️ 开始 3 分钟无尽！';
+    }
+  }
+
+  document.getElementById('mode-btn-stage').addEventListener('click', () => {
+    SFX.tap(true); appState.mode = 'stage'; syncTitleUI();
+  });
+  document.getElementById('mode-btn-endless').addEventListener('click', () => {
+    SFX.tap(true); appState.mode = 'endless'; syncTitleUI();
+  });
+
+  syncTitleUI();
+
+  /* ===== SCREEN SWITCH & LAYOUT ===== */
+  function showScreen(name) {
+    appState.screen = name;
+    document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));
+    document.getElementById(`screen-${name}`).classList.add('active');
+    document.getElementById('modal-result').classList.remove('active');
+    document.getElementById('modal-settings').classList.remove('active');
+    document.getElementById('modal-lb').classList.remove('active');
+    requestAnimationFrame(layoutBoards);
+  }
+
+  function layoutBoards() {
+    if (appState.screen === 'stage' && st) {
+      const body = document.getElementById('stage-body');
+      const consoleEl = body.querySelector('.mine-console');
+      const isRow = window.innerWidth >= 820 && window.innerHeight >= 520;
+      const availW = isRow ? Math.max(240, body.clientWidth - consoleEl.offsetWidth - 44) : Math.max(240, body.clientWidth - 16);
+      const availH = isRow ? Math.max(240, body.clientHeight - 24) : Math.max(220, body.clientHeight - consoleEl.offsetHeight - 28);
+      const sz = Math.floor(Math.min(availW, availH, 520));
+      const g = document.getElementById('st-ore-grid');
+      g.style.width = `${sz}px`;
+      g.style.height = `${sz}px`;
+      g.style.gridTemplateColumns = `repeat(${st.cols}, 1fr)`;
+      g.style.gridTemplateRows = `repeat(${st.rows}, 1fr)`;
+    } else if (appState.screen === 'endless' && end) {
+      const wrap = document.getElementById('chute-grid-wrap');
+      const g = document.getElementById('endless-chute-grid');
+      if (!wrap || !g) return;
+      const maxTileW = Math.floor((wrap.clientWidth - 14) / 2);
+      const maxTileH = Math.floor((wrap.clientHeight - 28) / 4);
+      const tileSz = Math.max(46, Math.min(maxTileW, maxTileH, 114));
+      g.style.width = `${tileSz * 2 + 10}px`;
+      g.style.height = `${tileSz * 4 + 28}px`;
+    }
+  }
+
+  /* ===== STAGE MODE ENGINE (Single-Table 5x5 Factor Pair) ===== */
+  function isValidStagePair(v1, v2, target, tableN) {
+    if (v1 * v2 !== target) return { ok: false, reason: 'product' };
+    if (v1 !== tableN && v2 !== tableN) return { ok: false, reason: 'table' };
+    return { ok: true };
+  }
+
+  function findValidStagePair(grid, target, tableN) {
+    for (let i = 0; i < grid.length; i++) {
+      for (let j = i + 1; j < grid.length; j++) {
+        if (isValidStagePair(grid[i].val, grid[j].val, target, tableN).ok) return [i, j];
+      }
+    }
+    return null;
+  }
+
+  function genStageTarget(tableN, prevProduct = null) {
+    const candidates = [];
+    for (let b = 2; b <= 9; b++) candidates.push({ a: tableN, b, product: tableN * b });
+    let pick = pickOne(candidates);
+    for (let t = 0; t < 8 && pick.product === prevProduct; t++) pick = pickOne(candidates);
+    return pick;
+  }
+
+  function ensureStageSolvable(grid, targetObj, tableN) {
+    if (findValidStagePair(grid, targetObj.product, tableN)) return;
+    const i1 = randomInt(0, grid.length - 1);
+    let i2 = randomInt(0, grid.length - 1);
+    while (i2 === i1) i2 = randomInt(0, grid.length - 1);
+    grid[i1] = makeOre(targetObj.a, grid[i1]?.dropRows || 1);
+    grid[i2] = makeOre(targetObj.b, grid[i2]?.dropRows || 1);
+  }
+
+  function startStageMode(tableN = appState.stageTable) {
+    appState.stageTable = tableN;
+    const cols = 5, rows = 5;
+    const targetObj = genStageTarget(tableN);
+    const grid = [];
+    for (let i = 0; i < cols * rows; i++) {
+      const val = Math.random() < 0.34 ? tableN : randomInt(2, 9);
+      grid.push(makeOre(val, rows));
+    }
+    ensureStageSolvable(grid, targetObj, tableN);
+
+    st = {
+      tableN, cols, rows, grid, targetObj,
+      selected: [],
+      solved: 0, mistakes: 0, attempts: 0, score: 0,
+      combo: 0, bestCombo: 0, comboDeadline: 0,
+      startedAt: performance.now(), elapsedSec: 0,
+      finished: false, locked: false, minerTimer: null,
+    };
+    end = null;
+
+    document.getElementById('st-table-badge').textContent = `必含 ×${tableN} 表`;
+    document.getElementById('chip-star-clear').classList.remove('lost');
+    document.getElementById('chip-star-acc').classList.remove('lost');
+    document.getElementById('chip-star-fast').classList.remove('lost');
+    document.getElementById('btn-finish-endless-now').style.display = 'none';
+
+    setMiner('st-miner-img', 'idle');
+    setToast('st-toast', `选 2 块晶石凑目标积，其中 1 块必须是 ${tableN}！`);
+    showScreen('stage');
+    renderStageHUD();
+    renderStageGrid(true);
+  }
+
+  function setMiner(imgId, pose, revertMs = 0) {
+    const img = document.getElementById(imgId);
+    if (!img) return;
+    img.src = MINER_SPRITES[pose] || MINER_SPRITES.idle;
+    img.classList.remove('pop', 'crit-pop');
+    if (pose === 'swing') img.classList.add('pop');
+    if (pose === 'crit') img.classList.add('crit-pop');
+    const holder = imgId === 'st-miner-img' ? st : end;
+    if (holder) {
+      clearTimeout(holder.minerTimer);
+      if (revertMs > 0) {
+        holder.minerTimer = setTimeout(() => {
+          if (holder && !holder.finished) setMiner(imgId, 'idle');
+        }, revertMs);
+      }
+    }
+  }
+
+  function setToast(id, text, cls = '') {
+    const el = document.getElementById(id);
+    el.textContent = text;
+    el.className = `feedback-toast ${cls}`;
+  }
+
+  function renderStageHUD() {
+    if (!st) return;
+    document.getElementById('st-score').textContent = String(st.score);
+    document.getElementById('st-progress').textContent = `${st.solved}/${STAGE_TARGET_COUNT}`;
+    document.getElementById('st-target').textContent = String(st.targetObj.product);
+
+    const s1 = document.getElementById('st-slot-1');
+    const s2 = document.getElementById('st-slot-2');
+    s1.textContent = st.selected[0] !== undefined ? String(st.grid[st.selected[0]].val) : '?';
+    s1.classList.toggle('filled', st.selected[0] !== undefined);
+    s2.textContent = st.selected[1] !== undefined ? String(st.grid[st.selected[1]].val) : '?';
+    s2.classList.toggle('filled', st.selected[1] !== undefined);
+
+    const cb = document.getElementById('st-combo-badge');
+    const nextCrit = st.combo > 0 && st.combo % 3 === 2;
+    cb.textContent = nextCrit ? `⚡ ${st.combo} 连击 · 下题暴击!` : `🔥 ${st.combo} 连击`;
+    cb.className = 'combo-badge' + (nextCrit ? ' crit-ready' : st.combo >= 1 ? ' hot' : '');
+
+    document.getElementById('chip-star-acc').classList.toggle('lost', st.mistakes > 0);
+    document.getElementById('chip-star-fast').classList.toggle('lost', st.elapsedSec > STAGE_FAST_S);
+  }
+
+  function renderStageGrid(animateDrops = false) {
+    if (!st) return;
+    const gridEl = document.getElementById('st-ore-grid');
+    gridEl.innerHTML = '';
+    const tileH = Math.max(48, Math.floor(gridEl.clientHeight / st.rows) || 68);
+
+    st.grid.forEach((tile, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ore-tile';
+      btn.dataset.idx = String(idx);
+      if (st.selected.includes(idx)) btn.classList.add('selected');
+      if (animateDrops && tile.dropRows > 0) {
+        btn.classList.add('dropping');
+        btn.style.setProperty('--drop-from', `${-Math.min(tile.dropRows, 4) * tileH * 0.72}px`);
+        btn.style.setProperty('--drop-dur', `${0.22 + Math.min(tile.dropRows, 4) * 0.045}s`);
+      }
+      const img = document.createElement('img');
+      img.className = 'ore-bg'; img.src = ORE_SPRITES[tile.colorIdx]; img.alt = '';
+      const num = document.createElement('span');
+      num.className = 'ore-num'; num.textContent = String(tile.val);
+      btn.appendChild(img); btn.appendChild(num);
+      btn.addEventListener('pointerdown', (e) => { e.preventDefault(); onStageTileTap(idx); });
+      gridEl.appendChild(btn);
+    });
+  }
+
+  function onStageTileTap(idx) {
+    if (!st || st.finished || st.locked) return;
+    ensureAudio();
+    const pos = st.selected.indexOf(idx);
+    if (pos >= 0) {
+      st.selected.splice(pos, 1);
+      SFX.deselect();
+      renderStageHUD();
+      syncStageSelection();
+      return;
+    }
+    st.selected.push(idx);
+    SFX.tap(st.selected.length === 2);
+    renderStageHUD();
+    syncStageSelection();
+    if (st.selected.length === 2) evaluateStagePair();
+  }
+
+  function syncStageSelection() {
+    document.querySelectorAll('#st-ore-grid .ore-tile').forEach((el) => {
+      el.classList.toggle('selected', st.selected.includes(Number(el.dataset.idx)));
+    });
+  }
+
+  function evaluateStagePair() {
+    const [i1, i2] = st.selected;
+    const t1 = st.grid[i1], t2 = st.grid[i2];
+    const gridEl = document.getElementById('st-ore-grid');
+    const el1 = gridEl.querySelector(`[data-idx="${i1}"]`);
+    const el2 = gridEl.querySelector(`[data-idx="${i2}"]`);
+
+    st.attempts++;
+    const check = isValidStagePair(t1.val, t2.val, st.targetObj.product, st.tableN);
+    if (check.ok) {
+      st.locked = true;
+      st.solved++;
+      const now = performance.now();
+      st.combo = now <= st.comboDeadline ? st.combo + 1 : 1;
+      if (st.combo > st.bestCombo) st.bestCombo = st.combo;
+      st.comboDeadline = now + STAGE_COMBO_WINDOW_MS;
+
+      const isCrit = st.combo > 0 && st.combo % 3 === 0;
+      const gained = (100 + st.combo * 20) * (isCrit ? 2 : 1);
+      st.score += gained;
+
+      const cleared = new Set([i1, i2]);
+      if (isCrit) {
+        const extras = [];
+        for (let k = 0; k < st.grid.length; k++) if (!cleared.has(k)) extras.push(k);
+        for (let n = 0; n < 2 && extras.length > 0; n++) {
+          cleared.add(extras.splice(Math.floor(Math.random() * extras.length), 1)[0]);
+        }
+      }
+
+      cleared.forEach((ci) => {
+        const cel = gridEl.querySelector(`[data-idx="${ci}"]`);
+        if (cel && st.grid[ci]) spawnOreBurst(cel.getBoundingClientRect(), st.grid[ci].colorIdx, isCrit ? 18 : 11, isCrit);
+      });
+      if (el1 && el2) {
+        const r1 = el1.getBoundingClientRect(), r2 = el2.getBoundingClientRect();
+        spawnFloatText(
+          (r1.left + r2.left + r1.width) / 2, (r1.top + r2.top) / 2,
+          isCrit ? `⚡暴击 ${t1.val}×${t2.val}=${st.targetObj.product} +${gained}` : `${t1.val}×${t2.val}=${st.targetObj.product} +${gained}`,
+          isCrit ? '#7ef5ff' : '#ffe878', isCrit ? 1.22 : 1.04
+        );
+      }
+
+      if (isCrit) {
+        SFX.crit();
+        addTrauma(0.75, document.getElementById('st-board-frame'));
+        triggerCritFlash(`⚡ ${st.combo} 连击 · 蒸汽钻暴击！`);
+        setMiner('st-miner-img', 'crit', 760);
+        setToast('st-toast', `⚡ 蒸汽钻暴击！${t1.val} × ${t2.val} = ${st.targetObj.product}，额外爆碎晶石！`, 'crit');
+      } else {
+        SFX.match(st.combo);
+        addTrauma(0.28, document.getElementById('st-board-frame'));
+        setMiner('st-miner-img', 'swing', 420);
+        setToast('st-toast', `⛏️ 精准开采！${t1.val} × ${t2.val} = ${st.targetObj.product}`);
+      }
+
+      const nextTarget = genStageTarget(st.tableN, st.targetObj.product);
+      setTimeout(() => {
+        if (!st) return;
+        st.selected = [];
+        if (st.solved >= STAGE_TARGET_COUNT) {
+          finishStage(true);
+          return;
+        }
+        // Collapse & refill 5x5
+        for (const ci of cleared) st.grid[ci] = null;
+        for (let c = 0; c < st.cols; c++) {
+          let w = st.rows - 1;
+          for (let r = st.rows - 1; r >= 0; r--) {
+            const cur = st.grid[r * st.cols + c];
+            if (cur !== null) {
+              st.grid[w * st.cols + c] = { ...cur, dropRows: w - r };
+              if (w !== r) st.grid[r * st.cols + c] = null;
+              w--;
+            }
+          }
+          const spCount = w + 1;
+          for (let r = w; r >= 0; r--) {
+            const val = Math.random() < 0.36 ? st.tableN : randomInt(2, 9);
+            st.grid[r * st.cols + c] = makeOre(val, spCount + 1);
+          }
+        }
+        st.targetObj = nextTarget;
+        ensureStageSolvable(st.grid, st.targetObj, st.tableN);
+        st.locked = false;
+        renderStageHUD();
+        renderStageGrid(true);
+      }, isCrit ? 150 : 95);
+    } else {
+      st.locked = true;
+      st.mistakes++;
+      st.combo = 0;
+      st.comboDeadline = 0;
+      SFX.wrong();
+      addTrauma(0.32, document.getElementById('st-board-frame'));
+      if (el1) el1.classList.add('wrong');
+      if (el2) el2.classList.add('wrong');
+      setToast('st-toast',
+        check.reason === 'table'
+          ? `⚠️ ${t1.val}×${t2.val}=${t1.val * t2.val}，但本关必须包含 ${st.tableN} 哦！`
+          : `❌ ${t1.val} × ${t2.val} = ${t1.val * t2.val}，不等于 ${st.targetObj.product}`,
+        'err'
+      );
+      renderStageHUD();
+      setTimeout(() => {
+        if (!st) return;
+        st.selected = [];
+        st.locked = false;
+        renderStageHUD();
+        syncStageSelection();
+        if (el1) el1.classList.remove('wrong');
+        if (el2) el2.classList.remove('wrong');
+      }, 360);
+    }
+  }
+
+  function finishStage(won) {
+    if (!st || st.finished) return;
+    st.finished = true;
+    const elapsed = Math.min(999, (performance.now() - st.startedAt) / 1000);
+    const acc = st.attempts > 0 ? Math.round((st.solved / st.attempts) * 100) : 100;
+    const starClear = won && elapsed <= STAGE_LIMIT_S;
+    const starAcc = won && st.mistakes === 0;
+    const starFast = won && elapsed <= STAGE_FAST_S;
+    const stars = (starClear ? 1 : 0) + (starAcc ? 1 : 0) + (starFast ? 1 : 0);
+
+    if (won) { SFX.win(); setMiner('st-miner-img', 'cheer'); }
+    else SFX.lose();
+
+    document.getElementById('result-miner-img').src = won ? MINER_SPRITES.cheer : MINER_SPRITES.idle;
+    document.getElementById('result-title').textContent = won
+      ? (stars === 3 ? `🏆 ×${st.tableN} 矿脉 · 三星全满！` : `⛏️ ×${st.tableN} 矿脉通关 · ${stars} 颗齿轮星`)
+      : `⏱ ×${st.tableN} 矿脉超时，再试一次！`;
+
+    document.getElementById('result-stars-row').style.display = 'flex';
+    document.getElementById('result-star-details').style.display = 'flex';
+    [starClear, starAcc, starFast].forEach((earned, i) => {
+      const img = document.getElementById(`res-star-${i + 1}`);
+      img.classList.remove('earned');
+      if (earned) setTimeout(() => img.classList.add('earned'), 180 + i * 180);
+    });
+    document.getElementById('result-star-details').innerHTML = `
+      <div>${starClear ? '✅' : '⬜'} 通关星：90 秒内完成 12 题（本次 ${elapsed.toFixed(1)} 秒）</div>
+      <div>${starAcc ? '✅' : '⬜'} 精准星：全程零失误（本次失误 ${st.mistakes} 次）</div>
+      <div>${starFast ? '✅' : '⬜'} 疾速星：60 秒内完成 12 题</div>
+    `;
+    document.getElementById('res-lbl-1').textContent = '总用时';
+    document.getElementById('res-stat-1').textContent = `${elapsed.toFixed(1)}s`;
+    document.getElementById('res-lbl-2').textContent = '最高连击';
+    document.getElementById('res-stat-2').textContent = String(st.bestCombo);
+    document.getElementById('res-lbl-3').textContent = '准确率';
+    document.getElementById('res-stat-3').textContent = `${acc}%`;
+
+    const extraBtn = document.getElementById('btn-res-extra');
+    if (won && st.tableN < 9) {
+      extraBtn.style.display = 'inline-flex';
+      extraBtn.textContent = `➡️ 下一关 ×${st.tableN + 1}`;
+      extraBtn.onclick = () => { SFX.tap(true); startStageMode(st.tableN + 1); };
+    } else {
+      extraBtn.style.display = 'none';
+    }
+    document.getElementById('modal-result').classList.add('active');
+  }
+
+  /* ===== ENDLESS MODE ENGINE (3-Min Fill-in, Fixed 1..12 Tables + Right 2x4 Chute) ===== */
+  function genEndlessQuestion(tables, prevKey = '') {
+    let q = null;
+    for (let tries = 0; tries < 10; tries++) {
+      // Cover all 12 tables (1..12), keeping ×1 light (~5%) so gameplay stays engaging
+      const a = Math.random() < 0.05 ? 1 : randomInt(2, 12);
+      const b = Math.random() < 0.05 ? 1 : randomInt(2, 12);
+      const prod = a * b;
+      const roll = Math.random();
+      const blankPos = roll < 0.4 ? 'a' : (roll < 0.8 ? 'b' : 'c');
+      const answer = blankPos === 'a' ? a : (blankPos === 'b' ? b : prod);
+      const key = `${a}x${b}_${blankPos}`;
+      q = { left: a, right: b, prod, blankPos, answer, key };
+      if (key !== prevKey) break;
+    }
+    return q;
+  }
+
+  function pickSmartDistractor(q, tables, existingVals) {
+    const pool = [];
+    if (q.blankPos === 'c') {
+      for (let t = 1; t <= 12; t++) {
+        for (let m = 2; m <= 12; m++) {
+          const p = t * m;
+          if (p !== q.answer) pool.push(p);
+        }
+      }
+      const near = pool.filter((v) => Math.abs(v - q.answer) <= 16 && !existingVals.has(v));
+      if (near.length > 0) return pickOne(near);
+      const fresh = pool.filter((v) => !existingVals.has(v));
+      if (fresh.length > 0) return pickOne(fresh);
+      return q.answer + pickOne([-2, 2, 3, -3, 4]);
+    } else {
+      for (let v = 1; v <= 12; v++) {
+        if (v !== q.answer && !existingVals.has(v)) pool.push(v);
+      }
+      if (pool.length > 0) return pickOne(pool);
+      let v = randomInt(1, 12);
+      if (v === q.answer) v = (v % 12) + 1;
+      return v;
+    }
+  }
+
+  function buildInitialChute(q, tables) {
+    // 2 columns x 4 rows = 8 tiles (index = row * 2 + col)
+    const tiles = new Array(8).fill(null);
+    const ansIdx = randomInt(0, 7);
+    const used = new Set([q.answer]);
+    tiles[ansIdx] = makeOre(q.answer, 4);
+    for (let i = 0; i < 8; i++) {
+      if (i === ansIdx) continue;
+      // Mix mostly factors 2..9 (5 slots) + a couple products if blank is c
+      const v = pickSmartDistractor(q, tables, used);
+      used.add(v);
+      tiles[i] = makeOre(v, 4);
+    }
+    return tiles;
+  }
+
+  function startEndlessMode() {
+    const tables = [...appState.endlessTables];
+    const q = genEndlessQuestion(tables);
+    const chute = buildInitialChute(q, tables);
+    end = {
+      tables,
+      chute, // 2 cols x 4 rows (8 items)
+      q,
+      solved: 0,
+      mistakes: 0,
+      attempts: 0,
+      combo: 0,
+      maxCombo: 0,
+      comboWindowMs: ENDLESS_BASE_COMBO_S * 1000,
+      comboDeadline: 0,
+      startedAt: performance.now(),
+      remainingSec: ENDLESS_DURATION_S,
+      finished: false,
+      locked: false,
+      minerTimer: null,
+    };
+    st = null;
+
+    document.getElementById('end-table-badge').textContent = '×1~12 全表';
+    document.getElementById('btn-finish-endless-now').style.display = 'inline-flex';
+    setMiner('end-miner-img', 'idle');
+    setToast('end-toast', '点右侧矿石填入发光空位，每用 1 块新掉 1 块！');
+    showScreen('endless');
+    renderEndlessHUD();
+    renderEndlessChute(true);
+  }
+
+  function renderEndlessHUD() {
+    if (!end) return;
+    document.getElementById('end-solved').textContent = String(end.solved);
+    document.getElementById('end-best-combo').textContent = String(end.maxCombo);
+    document.getElementById('end-stat-solved').textContent = String(end.solved);
+    document.getElementById('end-stat-maxcombo').textContent = String(end.maxCombo);
+
+    const sa = document.getElementById('end-slot-a');
+    const sb = document.getElementById('end-slot-b');
+    const sc = document.getElementById('end-slot-c');
+    const q = end.q;
+    sa.textContent = q.blankPos === 'a' ? '?' : String(q.left);
+    sb.textContent = q.blankPos === 'b' ? '?' : String(q.right);
+    sc.textContent = q.blankPos === 'c' ? '?' : String(q.prod);
+
+    sa.className = 'ui-slot' + (q.blankPos === 'a' ? ' blank-pulse' : ' filled');
+    sb.className = 'ui-slot' + (q.blankPos === 'b' ? ' blank-pulse' : ' filled');
+    sc.className = 'ui-slot' + (q.blankPos === 'c' ? ' blank-pulse' : ' filled');
+
+    const cb = document.getElementById('end-combo-badge');
+    const nextCrit = end.combo > 0 && end.combo % 3 === 2;
+    const winSec = (getEndlessComboWindowMs(end.solved) / 1000).toFixed(1).replace(/\.0$/, '');
+    cb.textContent = nextCrit ? `⚡ ${end.combo} 连击 · 下题暴击 (${winSec}s)` : `🔥 ${end.combo} 连击 (${winSec}s)`;
+    cb.className = 'combo-badge' + (nextCrit ? ' crit-ready' : end.combo >= 1 ? ' hot' : '');
+  }
+
+  function renderEndlessChute(animateDrops = false) {
+    if (!end) return;
+    const gridEl = document.getElementById('endless-chute-grid');
+    gridEl.innerHTML = '';
+    const tileH = Math.max(52, Math.floor(gridEl.clientHeight / 4) || 76);
+
+    end.chute.forEach((tile, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ore-tile';
+      btn.dataset.idx = String(idx);
+      if (animateDrops && tile.dropRows > 0) {
+        btn.classList.add('dropping');
+        btn.style.setProperty('--drop-from', `${-Math.min(tile.dropRows, 4) * tileH * 0.78}px`);
+        btn.style.setProperty('--drop-dur', `${0.2 + Math.min(tile.dropRows, 4) * 0.04}s`);
+      }
+      const img = document.createElement('img');
+      img.className = 'ore-bg'; img.src = ORE_SPRITES[tile.colorIdx]; img.alt = '';
+      const num = document.createElement('span');
+      num.className = 'ore-num'; num.textContent = String(tile.val);
+      btn.appendChild(img); btn.appendChild(num);
+      btn.addEventListener('pointerdown', (e) => { e.preventDefault(); onEndlessOreTap(idx); });
+      gridEl.appendChild(btn);
+    });
+  }
+
+  function onEndlessOreTap(idx) {
+    if (!end || end.finished || end.locked) return;
+    ensureAudio();
+    const tile = end.chute[idx];
+    const gridEl = document.getElementById('endless-chute-grid');
+    const tileEl = gridEl.querySelector(`[data-idx="${idx}"]`);
+    const q = end.q;
+    end.attempts++;
+
+    if (tile.val === q.answer) {
+      end.locked = true;
+      end.solved++;
+      const now = performance.now();
+      end.combo = now <= end.comboDeadline ? end.combo + 1 : 1;
+      if (end.combo > end.maxCombo) end.maxCombo = end.combo;
+      end.comboWindowMs = getEndlessComboWindowMs(end.solved);
+      end.comboDeadline = now + end.comboWindowMs;
+
+      const isCrit = end.combo > 0 && end.combo % 3 === 0;
+      if (tileEl) {
+        const rect = tileEl.getBoundingClientRect();
+        spawnOreBurst(rect, tile.colorIdx, isCrit ? 18 : 11, isCrit);
+        spawnFloatText(
+          rect.left + rect.width / 2, rect.top + rect.height / 2,
+          isCrit ? `⚡暴击 ${q.left}×${q.right}=${q.prod}` : `✓ ${q.left}×${q.right}=${q.prod}`,
+          isCrit ? '#7ef5ff' : '#ffe878', isCrit ? 1.18 : 1.02
+        );
+      }
+
+      // Flash filled blank slot briefly
+      const blankId = q.blankPos === 'a' ? 'end-slot-a' : (q.blankPos === 'b' ? 'end-slot-b' : 'end-slot-c');
+      const blankEl = document.getElementById(blankId);
+      blankEl.textContent = String(q.answer);
+      blankEl.className = 'ui-slot filled';
+
+      if (isCrit) {
+        SFX.crit();
+        addTrauma(0.68, document.getElementById('endless-chute-panel'));
+        triggerCritFlash(`⚡ ${end.combo} 连击 · 蒸汽钻暴击！`);
+        setMiner('end-miner-img', 'crit', 700);
+        setToast('end-toast', `⚡ ${end.combo} 连击暴击！${q.left} × ${q.right} = ${q.prod}`, 'crit');
+      } else {
+        SFX.match(end.combo);
+        addTrauma(0.22, document.getElementById('endless-chute-panel'));
+        setMiner('end-miner-img', 'swing', 380);
+        setToast('end-toast', `⛏️ 填对啦！${q.left} × ${q.right} = ${q.prod}`);
+      }
+
+      const nextQ = genEndlessQuestion(end.tables, q.key);
+
+      setTimeout(() => {
+        if (!end || end.finished) return;
+        // Drop ONLY the column where the consumed ore was, and spawn 1 new ore at top!
+        const col = idx % 2;
+        const row = Math.floor(idx / 2);
+        for (let i = 0; i < end.chute.length; i++) end.chute[i].dropRows = 0;
+        for (let r = row; r > 0; r--) {
+          const above = end.chute[(r - 1) * 2 + col];
+          end.chute[r * 2 + col] = { ...above, dropRows: 1 };
+        }
+        // Check if nextQ.answer already exists among the remaining 7 tiles
+        const remainingVals = new Set();
+        let hasAnswer = false;
+        for (let i = 0; i < 8; i++) {
+          if (i === col) continue; // top slot of this column is about to be spawned
+          remainingVals.add(end.chute[i].val);
+          if (end.chute[i].val === nextQ.answer) hasAnswer = true;
+        }
+        const newVal = hasAnswer ? pickSmartDistractor(nextQ, end.tables, remainingVals) : nextQ.answer;
+        end.chute[col] = makeOre(newVal, 2);
+
+        end.q = nextQ;
+        end.locked = false;
+        renderEndlessHUD();
+        renderEndlessChute(true);
+      }, isCrit ? 120 : 80);
+    } else {
+      end.mistakes++;
+      end.combo = 0;
+      end.comboDeadline = 0;
+      SFX.wrong();
+      addTrauma(0.28, document.getElementById('endless-chute-panel'));
+      if (tileEl) {
+        tileEl.classList.remove('wrong');
+        void tileEl.offsetWidth;
+        tileEl.classList.add('wrong');
+      }
+      setToast('end-toast', `❌ ${tile.val} 不对哦，再想想 ${q.blankPos === 'a' ? '?' : q.left} × ${q.blankPos === 'b' ? '?' : q.right} = ${q.blankPos === 'c' ? '?' : q.prod}`, 'err');
+      renderEndlessHUD();
+    }
+  }
+
+  async function finishEndless() {
+    if (!end || end.finished) return;
+    end.finished = true;
+    SFX.win();
+    setMiner('end-miner-img', 'cheer');
+
+    const acc = end.attempts > 0 ? Math.round((end.solved / end.attempts) * 100) : 100;
+    const entry = {
+      student_name: getPlayerName(),
+      student_grade: yuboGrade,
+      solved_count: end.solved,
+      max_combo: end.maxCombo,
+      tables_used: '×1~12 全表',
+      created_at: new Date().toISOString(),
+    };
+
+    let savedNote = '本局未答题，未计入排行榜';
+    if (end.solved > 0) {
+      const ok = await submitEndlessScore(entry);
+      savedNote = ok ? '✅ 成绩已上传至云端「连击榜」与「答题榜」！' : '✅ 成绩已保存在本地排行榜！';
+    }
+
+    document.getElementById('result-miner-img').src = MINER_SPRITES.cheer;
+    document.getElementById('result-title').textContent = '♾️ 3 分钟无尽开采结算！';
+    document.getElementById('result-stars-row').style.display = 'none';
+    document.getElementById('result-star-details').style.display = 'flex';
+    document.getElementById('result-star-details').innerHTML = `
+      <div>🎓 探矿员：<b>${escapeHtml(entry.student_name)}</b> ${entry.student_grade ? `(${escapeHtml(entry.student_grade)})` : ''}</div>
+      <div>🔩 挑战范围：${escapeHtml(entry.tables_used)}</div>
+      <div>${savedNote}</div>
+    `;
+
+    document.getElementById('res-lbl-1').textContent = '总答题数';
+    document.getElementById('res-stat-1').textContent = `${end.solved} 题`;
+    document.getElementById('res-lbl-2').textContent = '最高连击';
+    document.getElementById('res-stat-2').textContent = `${end.maxCombo} 连击`;
+    document.getElementById('res-lbl-3').textContent = '准确率';
+    document.getElementById('res-stat-3').textContent = `${acc}%`;
+
+    const extraBtn = document.getElementById('btn-res-extra');
+    extraBtn.style.display = 'inline-flex';
+    extraBtn.textContent = '🏆 查看排行榜';
+    extraBtn.onclick = () => {
+      SFX.tap(true);
+      document.getElementById('modal-result').classList.remove('active');
+      openLeaderboard('combo');
+    };
+    document.getElementById('modal-result').classList.add('active');
+  }
+
+  /* ===== SUPABASE + LOCAL DUAL LEADERBOARD ===== */
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function loadLocalLB() {
+    try { return JSON.parse(localStorage.getItem(LOCAL_LB_KEY) || '[]'); }
+    catch { return []; }
+  }
+
+  function saveLocalLB(entry) {
+    const arr = loadLocalLB();
+    arr.push(entry);
+    arr.sort((a, b) => (b.solved_count - a.solved_count) || (b.max_combo - a.max_combo));
+    localStorage.setItem(LOCAL_LB_KEY, JSON.stringify(arr.slice(0, 60)));
+  }
+
+  async function submitEndlessScore(entry) {
+    saveLocalLB(entry);
+    try {
+      const res = await fetch(`${SB_URL}/rest/v1/${LB_TABLE}`, {
+        method: 'POST',
+        headers: {
+          'apikey': SB_KEY,
+          'Authorization': `Bearer ${SB_KEY}`,
+          'Content-Type': 'application/json',
+          'Prefer': 'return=minimal',
+        },
+        body: JSON.stringify({
+          student_name: entry.student_name,
+          student_grade: entry.student_grade,
+          solved_count: entry.solved_count,
+          max_combo: entry.max_combo,
+          tables_used: entry.tables_used,
+        }),
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  async function fetchLeaderboard(tab) {
+    const order = tab === 'combo'
+      ? 'max_combo.desc,solved_count.desc,created_at.asc'
+      : 'solved_count.desc,max_combo.desc,created_at.asc';
+    try {
+      const res = await fetch(`${SB_URL}/rest/v1/${LB_TABLE}?select=student_name,student_grade,solved_count,max_combo,tables_used,created_at&order=${order}&limit=20`, {
+        headers: { 'apikey': SB_KEY, 'Authorization': `Bearer ${SB_KEY}` },
+      });
+      if (res.ok) {
+        const rows = await res.json();
+        return { rows, source: 'cloud' };
+      }
+    } catch {}
+    const local = loadLocalLB();
+    local.sort((a, b) => tab === 'combo'
+      ? (b.max_combo - a.max_combo) || (b.solved_count - a.solved_count)
+      : (b.solved_count - a.solved_count) || (b.max_combo - a.max_combo)
+    );
+    return { rows: local.slice(0, 20), source: 'local' };
+  }
+
+  async function openLeaderboard(tab = appState.lbTab) {
+    appState.lbTab = tab;
+    document.getElementById('modal-lb').classList.add('active');
+    syncLbTabButtons();
+    const listEl = document.getElementById('lb-list');
+    listEl.innerHTML = '<div class="lb-status">⚙️ 正在读取云端矿脉排名...</div>';
+    const { rows } = await fetchLeaderboard(tab);
+    if (!rows || rows.length === 0) {
+      listEl.innerHTML = '<div class="lb-status">⛏️ 还没有无尽模式记录，快去挑战 3 分钟冲榜成为第一名吧！</div>';
+      return;
+    }
+    const me = getPlayerName();
+    listEl.innerHTML = rows.map((r, i) => {
+      const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}`;
+      const isMe = r.student_name === me;
+      const primary = tab === 'combo' ? `🔥 ${r.max_combo} 连击` : `⛏️ ${r.solved_count} 题`;
+      const secondary = tab === 'combo'
+        ? `答题 ${r.solved_count} 题 · ${r.tables_used || '×2~9'}`
+        : `最高 ${r.max_combo} 连击 · ${r.tables_used || '×2~9'}`;
+      const gradeTag = r.student_grade ? ` (${escapeHtml(r.student_grade)})` : '';
+      return `
+        <div class="lb-row${isMe ? ' me' : ''}">
+          <div class="lb-rank">${medal}</div>
+          <div class="lb-name-wrap">
+            <div class="lb-name">${escapeHtml(r.student_name)}${gradeTag}</div>
+            <div class="lb-meta">${escapeHtml(secondary)}</div>
+          </div>
+          <div class="lb-primary-score">${primary}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function syncLbTabButtons() {
+    const isCombo = appState.lbTab === 'combo';
+    const tc = document.getElementById('lb-tab-combo');
+    const ts = document.getElementById('lb-tab-solved');
+    tc.className = `ui-btn ${isCombo ? 'ui-btn-gold' : 'ui-btn-wood'} ui-btn-sm`;
+    ts.className = `ui-btn ${!isCombo ? 'ui-btn-gold' : 'ui-btn-wood'} ui-btn-sm`;
+  }
+
+  /* ===== BUTTON WIRING ===== */
+  document.getElementById('btn-start-game').addEventListener('click', () => {
+    ensureAudio(); SFX.tap(true);
+    if (appState.mode === 'stage') startStageMode(appState.stageTable);
+    else startEndlessMode();
+  });
+
+  document.getElementById('btn-open-lb').addEventListener('click', () => { SFX.tap(true); openLeaderboard('combo'); });
+  document.getElementById('btn-end-lb').addEventListener('click', () => { SFX.tap(true); openLeaderboard('combo'); });
+  document.getElementById('lb-tab-combo').addEventListener('click', () => { SFX.tap(false); openLeaderboard('combo'); });
+  document.getElementById('lb-tab-solved').addEventListener('click', () => { SFX.tap(false); openLeaderboard('solved'); });
+  document.getElementById('btn-lb-refresh').addEventListener('click', () => { SFX.tap(false); openLeaderboard(appState.lbTab); });
+  document.getElementById('btn-lb-close').addEventListener('click', () => { SFX.tap(false); document.getElementById('modal-lb').classList.remove('active'); });
+
+  function syncSoundIcons() {
+    const icon = settings.sfx ? '🔊' : '🔇';
+    ['btn-title-sound', 'btn-stage-sound', 'btn-end-sound'].forEach((id) => {
+      document.getElementById(id).textContent = icon;
+    });
+    document.getElementById('btn-toggle-sfx').textContent = `🔊 音效：${settings.sfx ? '开启' : '关闭'}`;
+    document.getElementById('btn-toggle-shake').textContent = `💥 暴击震屏：${settings.shake ? '开启' : '关闭'}`;
+  }
+
+  ['btn-title-sound', 'btn-stage-sound', 'btn-end-sound', 'btn-toggle-sfx'].forEach((id) => {
+    document.getElementById(id).addEventListener('click', () => {
+      settings.sfx = !settings.sfx; syncSoundIcons();
+      if (settings.sfx) SFX.tap(false);
+    });
+  });
+
+  document.getElementById('btn-toggle-shake').addEventListener('click', () => {
+    settings.shake = !settings.shake; syncSoundIcons(); SFX.tap(false);
+  });
+
+  ['btn-stage-settings', 'btn-end-settings'].forEach((id) => {
+    document.getElementById(id).addEventListener('click', () => {
+      SFX.tap(false); syncSoundIcons();
+      document.getElementById('modal-settings').classList.add('active');
+    });
+  });
+  document.getElementById('btn-close-settings').addEventListener('click', () => {
+    SFX.tap(false); document.getElementById('modal-settings').classList.remove('active');
+  });
+  document.getElementById('btn-finish-endless-now').addEventListener('click', () => {
+    document.getElementById('modal-settings').classList.remove('active');
+    if (end && !end.finished) finishEndless();
+  });
+
+  function goHome() {
+    SFX.tap(false);
+    st = null; end = null;
+    showScreen('title');
+  }
+  document.getElementById('btn-stage-home').addEventListener('click', goHome);
+  document.getElementById('btn-end-home').addEventListener('click', goHome);
+  document.getElementById('btn-res-home').addEventListener('click', goHome);
+  document.getElementById('btn-res-retry').addEventListener('click', () => {
+    SFX.tap(true);
+    if (appState.mode === 'stage') startStageMode(appState.stageTable);
+    else startEndlessMode();
+  });
+
+  /* ===== MAIN ANIMATION & TIMER LOOP ===== */
+  let lastFrame = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastFrame) / 1000);
+    lastFrame = now;
+
+    // Stage Mode timer & combo bar
+    if (appState.screen === 'stage' && st && !st.finished) {
+      st.elapsedSec = (now - st.startedAt) / 1000;
+      const rem = Math.max(0, STAGE_LIMIT_S - st.elapsedSec);
+      document.getElementById('st-timer').textContent = formatClock(Math.ceil(rem));
+      document.getElementById('st-timer-pill').classList.toggle('timer-warn', rem <= 15);
+      if (st.elapsedSec > STAGE_FAST_S) document.getElementById('chip-star-fast').classList.add('lost');
+      if (rem <= 0) finishStage(false);
+
+      const bar = document.getElementById('st-combo-bar');
+      if (st.combo > 0 && st.comboDeadline > 0) {
+        const pct = Math.max(0, ((st.comboDeadline - now) / STAGE_COMBO_WINDOW_MS) * 100);
+        bar.style.width = `${pct}%`;
+        if (pct <= 0) { st.combo = 0; st.comboDeadline = 0; renderStageHUD(); }
+      } else bar.style.width = '0%';
+    }
+
+    // Endless Mode 3-minute countdown & combo bar
+    if (appState.screen === 'endless' && end && !end.finished) {
+      const elapsed = (now - end.startedAt) / 1000;
+      const rem = Math.max(0, ENDLESS_DURATION_S - elapsed);
+      end.remainingSec = rem;
+      document.getElementById('end-timer').textContent = formatClock(Math.ceil(rem));
+      document.getElementById('end-timer-pill').classList.toggle('timer-warn', rem <= 20);
+      if (rem <= 0) finishEndless();
+
+      const bar = document.getElementById('end-combo-bar');
+      if (end.combo > 0 && end.comboDeadline > 0) {
+        const pct = Math.max(0, ((end.comboDeadline - now) / (end.comboWindowMs || 10000)) * 100);
+        bar.style.width = `${pct}%`;
+        if (pct <= 0) { end.combo = 0; end.comboDeadline = 0; renderEndlessHUD(); }
+      } else bar.style.width = '0%';
+    }
+
+    // Trauma screen shake decay
+    if (trauma > 0 && shakeTargetEl) {
+      trauma = Math.max(0, trauma - 2.4 * dt);
+      shakeTime += dt * 36;
+      const mag = trauma * trauma * 11;
+      if (trauma > 0.001) {
+        shakeTargetEl.style.transform = `translate3d(${(Math.sin(shakeTime * 1.7) * mag).toFixed(1)}px, ${(Math.sin(shakeTime * 2.3) * mag * 0.75).toFixed(1)}px, 0)`;
+      } else {
+        shakeTargetEl.style.transform = '';
+      }
+    }
+
+    // Draw FX Canvas
+    const W = window.innerWidth, H = window.innerHeight;
+    fxCtx.clearRect(0, 0, W, H);
+    for (const m of motes) {
+      m.y += m.vy * dt; m.x += m.vx * dt;
+      if (m.y < -10) { m.y = H + 10; m.x = Math.random() * W; }
+      if (m.x < -10) m.x = W + 10; if (m.x > W + 10) m.x = -10;
+      fxCtx.fillStyle = `rgba(255, 224, 145, ${m.a})`;
+      fxCtx.beginPath(); fxCtx.arc(m.x, m.y, m.r, 0, Math.PI * 2); fxCtx.fill();
+    }
+    for (let i = rings.length - 1; i >= 0; i--) {
+      const rg = rings[i]; rg.life -= dt;
+      if (rg.life <= 0) { rings.splice(i, 1); continue; }
+      const p = 1 - rg.life / rg.maxLife;
+      const r = rg.r + (rg.maxR - rg.r) * (1 - Math.pow(1 - p, 3));
+      fxCtx.save(); fxCtx.strokeStyle = rg.color; fxCtx.globalAlpha = (1 - p) * 0.85;
+      fxCtx.lineWidth = 4 * (1 - p) + 1;
+      fxCtx.beginPath(); fxCtx.arc(rg.x, rg.y, r, 0, Math.PI * 2); fxCtx.stroke(); fxCtx.restore();
+    }
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i]; pt.life -= dt;
+      if (pt.life <= 0) { particles.splice(i, 1); continue; }
+      pt.vy += 520 * dt; pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.rot += pt.vrot * dt;
+      fxCtx.save(); fxCtx.translate(pt.x, pt.y); fxCtx.rotate(pt.rot);
+      fxCtx.globalAlpha = Math.max(0, pt.life / pt.maxLife); fxCtx.fillStyle = pt.color;
+      if (pt.shape === 'diamond') {
+        fxCtx.beginPath(); fxCtx.moveTo(0, -pt.size); fxCtx.lineTo(pt.size * 0.72, 0);
+        fxCtx.lineTo(0, pt.size); fxCtx.lineTo(-pt.size * 0.72, 0); fxCtx.closePath(); fxCtx.fill();
+      } else fxCtx.fillRect(-pt.size * 0.5, -pt.size * 0.5, pt.size, pt.size);
+      fxCtx.restore();
+    }
+    for (let i = floats.length - 1; i >= 0; i--) {
+      const fl = floats[i]; fl.life -= dt;
+      if (fl.life <= 0) { floats.splice(i, 1); continue; }
+      const p = 1 - fl.life / fl.maxLife; fl.y -= 48 * dt;
+      fxCtx.save(); fxCtx.globalAlpha = p < 0.7 ? 1 : (1 - p) / 0.3;
+      fxCtx.font = `900 ${Math.round(20 * fl.scale)}px "PingFang SC", "Microsoft YaHei", sans-serif`;
+      fxCtx.textAlign = 'center'; fxCtx.lineWidth = 5; fxCtx.strokeStyle = '#331909';
+      fxCtx.strokeText(fl.text, fl.x, fl.y); fxCtx.fillStyle = fl.color; fxCtx.fillText(fl.text, fl.x, fl.y);
+      fxCtx.restore();
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
