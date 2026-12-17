@@ -94,10 +94,10 @@
   .icon-btn:active { transform: translateY(2px); }
 
   /* ===== TOUCH CONTROLS ===== */
-  #touch-controls { position: absolute; inset: 0; pointer-events: none; z-index: 18; display: none; }
+  #touch-controls { position: absolute; inset: 0; pointer-events: none; z-index: 9999; display: none; }
   #touch-controls.active { display: block; }
   .touch-cluster {
-    position: absolute; bottom: calc(14px + var(--safe-bottom));
+    position: absolute; bottom: calc(78px + var(--safe-bottom));
     display: flex; gap: 11px; align-items: flex-end; pointer-events: auto;
   }
   .touch-left { left: calc(16px + var(--safe-left)); }
@@ -239,10 +239,10 @@
   }
   @media (max-height: 480px) {
     #hud-skill { display: none; }
-    .touch-cluster { bottom: calc(8px + var(--safe-bottom)); gap: 9px; }
-    .tbtn { width: 54px; height: 54px; font-size: 20px; border-width: 2.5px; }
-    .tbtn.jump { width: 64px; height: 64px; font-size: 15px; }
-    .tbtn.skill { width: 54px; height: 54px; font-size: 13px; }
+    .touch-cluster { bottom: calc(66px + var(--safe-bottom)); gap: 10px; }
+    .tbtn { width: 52px; height: 52px; font-size: 20px; border-width: 2.5px; }
+    .tbtn.jump { width: 62px; height: 62px; font-size: 15px; }
+    .tbtn.skill { width: 52px; height: 52px; font-size: 13px; }
     .card { padding: 10px 14px; border-radius: 18px; }
     .title-header { margin-bottom: 6px; }
     .title-main img { width: 38px !important; height: 38px !important; }
@@ -1692,10 +1692,10 @@
     // Anchor the world vertically so the ground sits cleanly above bottom touch controls on both portrait & short landscape phones!
     const drawnWorldH = WORLD_H * scaleFactor;
     if (viewH > drawnWorldH) {
-      const bottomReserve = forceTouchUI ? 96 : 0;
+      const bottomReserve = forceTouchUI ? 156 : 0;
       worldOffsetY = Math.max(0, (viewH - bottomReserve - drawnWorldH) / scaleFactor);
-    } else if (viewH <= 460 && forceTouchUI) {
-      worldOffsetY = -52; // Lift ground slightly above compact bottom touch buttons on short phone landscape
+    } else if (viewH <= 480 && forceTouchUI) {
+      worldOffsetY = -74; // Lift ground above raised touch buttons (which clear bottom-right floating badges)
     } else {
       worldOffsetY = 0;
     }
