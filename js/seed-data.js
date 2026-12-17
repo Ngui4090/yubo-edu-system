@@ -164,6 +164,7 @@ export function createInitialSeedData() {
 
   const gamesAndTools = [
     // 学生游戏（外链 + 本地 HTML）
+    { id: 'g_hanzi_spin', title: '汉字陀螺对决', icon: '🌀', coverUrl: 'games/hanzi-spin-duel/cover.webp', url: 'games/hanzi-spin-duel/index.html', desc: '原创国风物理汉字陀螺：手写任意汉字铸造晶石陀螺，笔画决定攻防与转速！支持单人无尽连胜擂台榜 + 2–4 人同屏混战！', grades: ['Y1', 'Y2', 'Y3', 'Y4', 'Y5', 'Y6'], subject: '华文', audience: 'student', toolboxCategory: 'classroom_game', enabled: true },
     { id: 'g_math_mine', title: '数学掘金 · 蒸汽矿脉', icon: '⛏️', coverUrl: 'games/math-mine-quest/cover.webp', url: 'games/math-mine-quest/index.html', desc: '原创蒸汽朋克乘法掘金：单表闯关 5×5 因数配对三星挑战 + 3 分钟全 12 表无尽填空冲刺连击榜与答题榜！', grades: ['Y1', 'Y2', 'Y3', 'Y4', 'Y5', 'Y6'], subject: '数学', audience: 'student', toolboxCategory: 'classroom_game', enabled: true },
     { id: 'g_starlight_mult', title: '星梦精灵 · 乘法奇旅', icon: '🐉', coverUrl: 'games/starlight-multiplication/cover.webp', url: 'games/starlight-multiplication/index.html', desc: '原创奇幻横版跳跃乘法冒险：顶开孤岛宝箱 1 变 3 选答案，4 位技能萌宠 + 互动马里奥机关与道具！', grades: ['Y1', 'Y2', 'Y3', 'Y4', 'Y5', 'Y6'], subject: '数学', audience: 'student', toolboxCategory: 'classroom_game', enabled: true },
     { id: 'g_delta', title: 'Delta Scholar Ops', icon: '🚀', url: 'https://delta-scholar-ops.netlify.app', desc: '星际学者行动：跨学科闯关挑战，锻炼逻辑与反应。', grades: ['Y4', 'Y5', 'Y6', 'F1', 'F2'], subject: '科学', audience: 'student', toolboxCategory: 'classroom_game', enabled: true },
