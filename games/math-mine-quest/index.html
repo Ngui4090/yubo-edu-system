@@ -1728,68 +1728,106 @@
   }
 
   /* ===== ENDLESS MODE ENGINE (3-Min Fill-in, Fixed 1..12 Tables + Right 2x4 Chute) ===== */
-  function genEndlessQuestion(tables, prevKey = '') {
+  // Precompute all valid products > 12 from 1..12 multiplication tables and their factor pairs
+  const ENDLESS_PRODUCT_PAIRS = (() => {
+    const map = new Map();
+    for (let a = 2; a <= 12; a++) {
+      for (let b = 2; b <= 12; b++) {
+        const p = a * b;
+        if (p > 12) {
+          if (!map.has(p)) map.set(p, []);
+          map.get(p).push([a, b]);
+        }
+      }
+    }
+    return map;
+  })();
+  const ENDLESS_PRODUCTS_GT12 = Array.from(ENDLESS_PRODUCT_PAIRS.keys());
+
+  function spawnBalancedChuteVal(existingVals) {
+    let prodCount = 0;
+    existingVals.forEach((v) => { if (v > 12) prodCount++; });
+    const wantProduct = prodCount < 2 || (prodCount === 2 && Math.random() < 0.25);
+
+    if (wantProduct) {
+      const availProds = ENDLESS_PRODUCTS_GT12.filter((p) => !existingVals.has(p));
+      if (availProds.length > 0) return pickOne(availProds);
+    }
+
+    // Spawn a factor from 1..12 (keep 1 light ~5%)
+    const availFactors = [];
+    for (let v = 2; v <= 12; v++) {
+      if (!existingVals.has(v)) availFactors.push(v);
+    }
+    if (!existingVals.has(1) && (availFactors.length === 0 || Math.random() < 0.05)) {
+      return 1;
+    }
+    if (availFactors.length > 0) return pickOne(availFactors);
+
+    // Fallback to any unused product > 12
+    const availProds = ENDLESS_PRODUCTS_GT12.filter((p) => !existingVals.has(p));
+    return availProds.length > 0 ? pickOne(availProds) : randomInt(2, 12);
+  }
+
+  function buildQuestionForValue(answerVal, prevKey = '') {
     let q = null;
     for (let tries = 0; tries < 10; tries++) {
-      // Cover all 12 tables (1..12), keeping ×1 light (~5%) so gameplay stays engaging
-      const a = Math.random() < 0.05 ? 1 : randomInt(2, 12);
-      const b = Math.random() < 0.05 ? 1 : randomInt(2, 12);
-      const prod = a * b;
-      const roll = Math.random();
-      const blankPos = roll < 0.4 ? 'a' : (roll < 0.8 ? 'b' : 'c');
-      const answer = blankPos === 'a' ? a : (blankPos === 'b' ? b : prod);
-      const key = `${a}x${b}_${blankPos}`;
-      q = { left: a, right: b, prod, blankPos, answer, key };
+      if (answerVal > 12 && ENDLESS_PRODUCT_PAIRS.has(answerVal)) {
+        const [a, b] = pickOne(ENDLESS_PRODUCT_PAIRS.get(answerVal));
+        const key = `${a}x${b}_c`;
+        q = { left: a, right: b, prod: answerVal, blankPos: 'c', answer: answerVal, key };
+      } else {
+        const blankPos = Math.random() < 0.5 ? 'a' : 'b';
+        const other = Math.random() < 0.05 ? 1 : randomInt(2, 12);
+        const a = blankPos === 'a' ? answerVal : other;
+        const b = blankPos === 'b' ? answerVal : other;
+        const prod = a * b;
+        const key = `${a}x${b}_${blankPos}`;
+        q = { left: a, right: b, prod, blankPos, answer: answerVal, key };
+      }
       if (key !== prevKey) break;
     }
     return q;
   }
 
-  function pickSmartDistractor(q, tables, existingVals) {
-    const pool = [];
-    if (q.blankPos === 'c') {
-      for (let t = 1; t <= 12; t++) {
-        for (let m = 2; m <= 12; m++) {
-          const p = t * m;
-          if (p !== q.answer) pool.push(p);
-        }
-      }
-      const near = pool.filter((v) => Math.abs(v - q.answer) <= 16 && !existingVals.has(v));
-      if (near.length > 0) return pickOne(near);
-      const fresh = pool.filter((v) => !existingVals.has(v));
-      if (fresh.length > 0) return pickOne(fresh);
-      return q.answer + pickOne([-2, 2, 3, -3, 4]);
-    } else {
-      for (let v = 1; v <= 12; v++) {
-        if (v !== q.answer && !existingVals.has(v)) pool.push(v);
-      }
-      if (pool.length > 0) return pickOne(pool);
-      let v = randomInt(1, 12);
-      if (v === q.answer) v = (v % 12) + 1;
-      return v;
+  function pickQuestionFromChute(chute, avoidIdx = -1, prevKey = '') {
+    // Pick uniformly among all 8 slots, excluding avoidIdx so the answer never stays stuck in one corner
+    const candidates = [];
+    for (let i = 0; i < chute.length; i++) {
+      if (i !== avoidIdx) candidates.push(i);
     }
+    const targetIdx = pickOne(candidates.length > 0 ? candidates : [0]);
+    return buildQuestionForValue(chute[targetIdx].val, prevKey);
   }
 
-  function buildInitialChute(q, tables) {
-    // 2 columns x 4 rows = 8 tiles (index = row * 2 + col)
-    const tiles = new Array(8).fill(null);
-    const ansIdx = randomInt(0, 7);
-    const used = new Set([q.answer]);
-    tiles[ansIdx] = makeOre(q.answer, 4);
-    for (let i = 0; i < 8; i++) {
-      if (i === ansIdx) continue;
-      // Mix mostly factors 2..9 (5 slots) + a couple products if blank is c
-      const v = pickSmartDistractor(q, tables, used);
-      used.add(v);
-      tiles[i] = makeOre(v, 4);
+  function buildInitialChute() {
+    // 2 columns x 4 rows = 8 distinct tiles: 6 factors (1..12) + 2 products (>12), shuffled randomly
+    const used = new Set();
+    const vals = [];
+    for (let i = 0; i < 2; i++) {
+      const p = pickOne(ENDLESS_PRODUCTS_GT12.filter((v) => !used.has(v)));
+      used.add(p);
+      vals.push(p);
     }
-    return tiles;
+    for (let i = 0; i < 6; i++) {
+      const fPool = [];
+      for (let v = 2; v <= 12; v++) if (!used.has(v)) fPool.push(v);
+      const v = (!used.has(1) && Math.random() < 0.05) ? 1 : pickOne(fPool);
+      used.add(v);
+      vals.push(v);
+    }
+    // Fisher-Yates shuffle
+    for (let i = vals.length - 1; i > 0; i--) {
+      const j = randomInt(0, i);
+      [vals[i], vals[j]] = [vals[j], vals[i]];
+    }
+    return vals.map((v) => makeOre(v, 4));
   }
 
   function startEndlessMode() {
     const tables = [...appState.endlessTables];
-    const q = genEndlessQuestion(tables);
-    const chute = buildInitialChute(q, tables);
+    const chute = buildInitialChute();
+    const q = pickQuestionFromChute(chute);
     end = {
       tables,
       chute, // 2 cols x 4 rows (8 items)
@@ -1918,11 +1956,9 @@
         setToast('end-toast', `⛏️ 填对啦！${q.left} × ${q.right} = ${q.prod}`);
       }
 
-      const nextQ = genEndlessQuestion(end.tables, q.key);
-
       setTimeout(() => {
         if (!end || end.finished) return;
-        // Drop ONLY the column where the consumed ore was, and spawn 1 new ore at top!
+        // Drop ONLY the column where the consumed ore was, and spawn 1 balanced new ore at top!
         const col = idx % 2;
         const row = Math.floor(idx / 2);
         for (let i = 0; i < end.chute.length; i++) end.chute[i].dropRows = 0;
@@ -1930,18 +1966,17 @@
           const above = end.chute[(r - 1) * 2 + col];
           end.chute[r * 2 + col] = { ...above, dropRows: 1 };
         }
-        // Check if nextQ.answer already exists among the remaining 7 tiles
         const remainingVals = new Set();
-        let hasAnswer = false;
         for (let i = 0; i < 8; i++) {
           if (i === col) continue; // top slot of this column is about to be spawned
           remainingVals.add(end.chute[i].val);
-          if (end.chute[i].val === nextQ.answer) hasAnswer = true;
         }
-        const newVal = hasAnswer ? pickSmartDistractor(nextQ, end.tables, remainingVals) : nextQ.answer;
+        const newVal = spawnBalancedChuteVal(remainingVals);
         end.chute[col] = makeOre(newVal, 2);
 
-        end.q = nextQ;
+        // Pick next question from ANY of the 8 tiles (excluding the just-tapped slot idx)
+        // so the answer is evenly distributed across the entire 2x4 chute!
+        end.q = pickQuestionFromChute(end.chute, idx, q.key);
         end.locked = false;
         renderEndlessHUD();
         renderEndlessChute(true);
