@@ -1785,7 +1785,7 @@
         const key = `${a}x${b}_${blankPos}`;
         q = { left: a, right: b, prod, blankPos, answer: answerVal, key };
       }
-      if (key !== prevKey) break;
+      if (q.key !== prevKey) break;
     }
     return q;
   }
