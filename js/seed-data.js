@@ -164,6 +164,7 @@ export function createInitialSeedData() {
 
   const gamesAndTools = [
     // 学生游戏（外链 + 本地 HTML）
+    { id: 'g_pinyin_sky_striker', title: '星际拼音战机', icon: '🚀', coverUrl: 'games/pinyin-sky-striker/cover.webp', url: 'games/pinyin-sky-striker/index.html', desc: '原创卡通机甲竖屏飞机大战：5 阶炫酷战机形态进化 + 满经验三选一超武构筑，瞄准正确汉语拼音小弟轰碎精英与巨型 Boss 护盾！（内置马来西亚华小 1–3 年级 372 词真实听写库）', grades: ['Y1', 'Y2', 'Y3'], subject: '华文', audience: 'student', toolboxCategory: 'classroom_game', enabled: true },
     { id: 'g_hanzi_spin', title: '汉字陀螺对决', icon: '🌀', coverUrl: 'games/hanzi-spin-duel/cover.webp', url: 'games/hanzi-spin-duel/index.html', desc: '原创国风物理汉字陀螺：手写任意汉字铸造晶石陀螺，笔画决定攻防与转速！支持单人无尽连胜擂台榜 + 2–4 人同屏混战！', grades: ['Y1', 'Y2', 'Y3', 'Y4', 'Y5', 'Y6'], subject: '华文', audience: 'student', toolboxCategory: 'classroom_game', enabled: true },
     { id: 'g_math_mine', title: '数学掘金 · 蒸汽矿脉', icon: '⛏️', coverUrl: 'games/math-mine-quest/cover.webp', url: 'games/math-mine-quest/index.html', desc: '原创蒸汽朋克乘法掘金：单表闯关 5×5 因数配对三星挑战 + 3 分钟全 12 表无尽填空冲刺连击榜与答题榜！', grades: ['Y1', 'Y2', 'Y3', 'Y4', 'Y5', 'Y6'], subject: '数学', audience: 'student', toolboxCategory: 'classroom_game', enabled: true },
     { id: 'g_starlight_mult', title: '星梦精灵 · 乘法奇旅', icon: '🐉', coverUrl: 'games/starlight-multiplication/cover.webp', url: 'games/starlight-multiplication/index.html', desc: '原创奇幻横版跳跃乘法冒险：顶开孤岛宝箱 1 变 3 选答案，4 位技能萌宠 + 互动马里奥机关与道具！', grades: ['Y1', 'Y2', 'Y3', 'Y4', 'Y5', 'Y6'], subject: '数学', audience: 'student', toolboxCategory: 'classroom_game', enabled: true },
