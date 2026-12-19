@@ -733,60 +733,51 @@
       return;
     }
 
-    // Police also "think about the word" — can hesitate and stay put!
+    // Move 1 police officer by 1 step (alternate when there are 2 cops)
+    const idx = state.copNodes.length > 1 ? state.copMoveTurn % state.copNodes.length : 0;
+    const cur = state.copNodes[idx];
+    const canCatchNext = state.adj[cur].includes(state.thiefNode);
+
+    if (canCatchNext) {
+      // Skip normal "thinking pause" when 1 step from catching the thief!
+      // Instead, police have a dramatic 50% chance to answer wrong and fail to move.
+      state.copMoveTurn++;
+      if (Math.random() < 0.5) {
+        GameAudio.playWrong();
+        popFx(cur, '警察答错啦！无法移动', '#2563eb');
+        state.phase = 'play';
+        updateAll();
+        setToast('👮 警察抢答出错，无法移动！趁现在快逃！');
+        return;
+      }
+      // Police answered right -> step straight onto thief!
+      const next = state.thiefNode;
+      state.copNodes[idx] = next;
+      GameAudio.playStep(true);
+      updateAll();
+      popFx(next, '警察答对了!', '#dc2626');
+      handlePoliceCatch(next);
+      return;
+    }
+
+    // Normal distance: police also "think about the word" — can hesitate and stay put!
     const ai = AI_PROFILE[config.diff] || AI_PROFILE.normal;
     if (Math.random() > ai.moveChance) {
-      const idxWait = state.copNodes.length > 1 ? state.copMoveTurn % state.copNodes.length : 0;
-      popFx(state.copNodes[idxWait], '💭 思考中…', '#2563eb');
+      popFx(cur, '💭 思考中…', '#2563eb');
       state.phase = 'play';
       updateAll();
       setToast(`👮 警察没答出来，原地发呆！趁机再吃宝石（剩 ${state.gemsLeft.size} 颗）`);
       return;
     }
 
-    // Move 1 police officer by 1 step (alternate when there are 2 cops)
-    const idx = state.copNodes.length > 1 ? state.copMoveTurn % state.copNodes.length : 0;
     state.copMoveTurn++;
-
-    const cur = state.copNodes[idx];
     const next = pickCopNext(cur);
     state.copNodes[idx] = next;
     GameAudio.playStep(true);
     updateAll();
 
     if (next === state.thiefNode) {
-      if (state.hasShield) {
-        // Smoke shield saves the player without losing a heart!
-        state.hasShield = false;
-        shakeScreen();
-        GameAudio.playAlert();
-        popFx(next, '💨 烟雾逃脱!', '#475569');
-        state.thiefNode = pickFarthestSafeNode(next);
-        state.phase = 'play';
-        updateAll();
-        setToast('💨 烟雾盾无伤救了你！你瞬移到了安全位置！');
-        return;
-      }
-
-      if (state.lives > 1) {
-        // Lose 1 heart and auto-escape to safety with 1-turn police freeze
-        state.lives--;
-        state.freezeTurns = Math.max(state.freezeTurns, 1);
-        shakeScreen();
-        GameAudio.playCaught();
-        popFx(next, '❤️ -1 脱身!', '#ef4444');
-        state.thiefNode = pickFarthestSafeNode(next);
-        state.phase = 'play';
-        updateAll();
-        setToast(`被蹭到啦！生命 -1（剩 ${state.lives} 颗心），已自动弹射脱身！`, 'danger');
-        return;
-      }
-
-      state.lives = 0;
-      updateHUD();
-      shakeScreen();
-      popFx(next, '抓住了！', '#ef4444');
-      later(() => endGame(false), 480);
+      handlePoliceCatch(next);
       return;
     }
 
@@ -802,6 +793,41 @@
     } else {
       setToast(`还剩 ${state.gemsLeft.size} 颗宝石 · 距最近警察 ${dist} 步`);
     }
+  }
+
+  function handlePoliceCatch(nodeId) {
+    if (state.hasShield) {
+      // Smoke shield saves the player without losing a heart!
+      state.hasShield = false;
+      shakeScreen();
+      GameAudio.playAlert();
+      popFx(nodeId, '💨 烟雾逃脱!', '#475569');
+      state.thiefNode = pickFarthestSafeNode(nodeId);
+      state.phase = 'play';
+      updateAll();
+      setToast('💨 烟雾盾无伤救了你！你瞬移到了安全位置！');
+      return;
+    }
+
+    if (state.lives > 1) {
+      // Lose 1 heart and auto-escape to safety with 1-turn police freeze
+      state.lives--;
+      state.freezeTurns = Math.max(state.freezeTurns, 1);
+      shakeScreen();
+      GameAudio.playCaught();
+      popFx(nodeId, '❤️ -1 脱身!', '#ef4444');
+      state.thiefNode = pickFarthestSafeNode(nodeId);
+      state.phase = 'play';
+      updateAll();
+      setToast(`被蹭到啦！生命 -1（剩 ${state.lives} 颗心），已自动弹射脱身！`, 'danger');
+      return;
+    }
+
+    state.lives = 0;
+    updateHUD();
+    shakeScreen();
+    popFx(nodeId, '抓住了！', '#ef4444');
+    later(() => endGame(false), 480);
   }
 
   function pickCopNext(copNode) {
