@@ -164,6 +164,7 @@ export function createInitialSeedData() {
 
   const gamesAndTools = [
     // 学生游戏（外链 + 本地 HTML）
+    { id: 'g_word_escape_chase', title: '单词大逃亡', icon: '🕵️', coverUrl: 'games/word-escape-chase/cover.webp', url: 'games/word-escape-chase/index.html', desc: '绘本风警察抓小偷英语连线追逐：你走一步、警察追一步，答对 4 选 1 英文词义吃光宝石连闯 8 大主题地图！内置马来西亚华小 1–3 年级 293 个精选听写词、3 条生命与 5 种战术道具。', grades: ['Y1', 'Y2', 'Y3'], subject: '英文', audience: 'student', toolboxCategory: 'classroom_game', enabled: true },
     { id: 'g_malay_whack_a_mole', title: '马来文打地鼠', icon: '🔨', coverUrl: 'games/malay-whack-a-mole/cover.webp', url: 'games/malay-whack-a-mole/index.html', desc: '原创绘本风马来文填空打地鼠：看华文词意，按顺序敲中空位字母的小地鼠！（内置马来西亚华小 KSSR 1–3 年级 388 词听写库，60/90 秒限时冲分 + 连击音效）', grades: ['Y1', 'Y2', 'Y3'], subject: '马来文', audience: 'student', toolboxCategory: 'classroom_game', enabled: true },
     { id: 'g_pinyin_sky_striker', title: '星际拼音战机', icon: '🚀', coverUrl: 'games/pinyin-sky-striker/cover.webp', url: 'games/pinyin-sky-striker/index.html', desc: '原创卡通机甲竖屏飞机大战：5 阶炫酷战机形态进化 + 满经验三选一超武构筑，瞄准正确汉语拼音小弟轰碎精英与巨型 Boss 护盾！（内置马来西亚华小 1–3 年级 372 词真实听写库）', grades: ['Y1', 'Y2', 'Y3'], subject: '华文', audience: 'student', toolboxCategory: 'classroom_game', enabled: true },
     { id: 'g_hanzi_spin', title: '汉字陀螺对决', icon: '🌀', coverUrl: 'games/hanzi-spin-duel/cover.webp', url: 'games/hanzi-spin-duel/index.html', desc: '原创国风物理汉字陀螺：手写任意汉字铸造晶石陀螺，笔画决定攻防与转速！支持单人无尽连胜擂台榜 + 2–4 人同屏混战！', grades: ['Y1', 'Y2', 'Y3', 'Y4', 'Y5', 'Y6'], subject: '华文', audience: 'student', toolboxCategory: 'classroom_game', enabled: true },

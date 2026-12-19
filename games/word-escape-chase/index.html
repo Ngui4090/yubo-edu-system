@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>单词大逃亡</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="viewport-app">
+    <!-- Full-Bleed Atmospheric Map Backdrop (fills Desktop / iPad / Phone edge-to-edge) -->
+    <div id="map-bg-layer" class="map-bg-layer"></div>
+    <div id="map-wash-layer" class="map-wash-layer"></div>
+
+    <!-- Interactive Graph Layer (xMidYMid meet ensures ALL nodes stay 100% visible on every aspect ratio) -->
+    <svg id="game-svg" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid meet" role="img" aria-label="追逐地图">
+      <defs>
+        <filter id="soft-shadow" x="-30%" y="-30%" width="160%" height="160%">
+          <feDropShadow dx="0" dy="3" stdDeviation="3.5" flood-color="#1e293b" flood-opacity="0.2" />
+        </filter>
+        <filter id="token-shadow" x="-40%" y="-40%" width="180%" height="180%">
+          <feDropShadow dx="0" dy="5" stdDeviation="4.5" flood-color="#0f172a" flood-opacity="0.3" />
+        </filter>
+        <filter id="path-shadow" x="-10%" y="-10%" width="120%" height="120%">
+          <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#334155" flood-opacity="0.16" />
+        </filter>
+      </defs>
+
+      <g id="layer-edges"></g>
+      <g id="layer-nodes"></g>
+      <g id="layer-tokens"></g>
+      <g id="layer-fx"></g>
+    </svg>
+
+    <!-- Floating Minimal Top HUD (No bulky bars or cheap boxes) -->
+    <header class="hud-float" aria-label="游戏状态">
+      <div class="hud-left">
+        <div class="stage-pill">
+          <img class="pill-avatar" src="assets/icon-thief.png" alt="" />
+          <div class="stage-meta">
+            <span id="hud-stage" class="stage-num">第 1 / 8 关</span>
+            <span id="hud-map-name" class="stage-name">阳光小镇</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div class="glass-pill lives-pill" title="剩余生命">
+          <span id="hud-lives" aria-label="生命值">❤️❤️❤️</span>
+        </div>
+        <div class="glass-pill gem-pill" title="剩余宝石">
+          <img class="pill-icon" src="assets/icon-gem.png" alt="" />
+          <span id="hud-gems">0</span>
+        </div>
+        <div class="glass-pill score-pill" title="累计得分">
+          <img class="pill-icon" src="assets/icon-trophy.png" alt="" />
+          <span id="hud-score">0</span>
+        </div>
+        <div id="buff-freeze" class="glass-pill buff-freeze hidden" title="警察被冰冻">
+          <img class="pill-icon" src="assets/icon-freeze.png" alt="" />
+          <span id="buff-freeze-n">3</span>
+        </div>
+        <div id="buff-smoke" class="glass-pill buff-smoke hidden" title="烟雾护盾生效中">
+          <img class="pill-icon" src="assets/icon-smoke.png" alt="" />
+          <span>盾</span>
+        </div>
+        <div id="buff-dash" class="glass-pill buff-dash hidden" title="闪电加速免费步">
+          <img class="pill-icon" src="assets/icon-dash.png" alt="" />
+          <span id="buff-dash-n">2</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button id="btn-voice" class="circle-btn" type="button" title="朗读开关" aria-label="朗读开关">🔊</button>
+        <button id="btn-sound" class="circle-btn" type="button" title="音效开关" aria-label="音效开关">🎵</button>
+        <button id="btn-menu" class="circle-btn" type="button" title="返回首页" aria-label="返回首页">🏠</button>
+      </div>
+    </header>
+
+    <!-- Floating Bottom Guidance Pill -->
+    <div id="status-toast" class="status-toast" role="status" aria-live="polite">
+      点击闪烁的相邻格子，答对单词即可移动一步！
+    </div>
+
+    <!-- Subtle Floating Power-up Legend Strip (bottom corner, collapses on small screens) -->
+    <div class="power-legend" aria-label="道具图例">
+      <span><img src="assets/icon-portal.png" alt="" />传送</span>
+      <span><img src="assets/icon-freeze.png" alt="" />冰冻</span>
+      <span><img src="assets/icon-smoke.png" alt="" />护盾</span>
+      <span><img src="assets/icon-dash.png" alt="" />加速</span>
+      <span><img src="assets/icon-magnet.png" alt="" />磁铁</span>
+    </div>
+
+    <!-- Redesigned Full-Bleed Atmospheric Home Screen (Zero Cheap Boxes!) -->
+    <section id="start-screen" class="start-screen" aria-label="游戏首页">
+      <div class="start-backdrop-blur"></div>
+      <div class="start-stage">
+        <div class="hero-emblem" aria-hidden="true">
+          <img class="emblem-char emblem-thief" src="assets/icon-thief.png" alt="" />
+          <img class="emblem-gem" src="assets/icon-gem.png" alt="" />
+          <img class="emblem-char emblem-cop" src="assets/icon-cop.png" alt="" />
+        </div>
+
+        <h1 class="hero-title">单词大逃亡</h1>
+        <p class="hero-tagline">你走一步 · 警察追一步 · 答词义吃光 8 大地图宝石</p>
+
+        <div class="pill-selector" aria-label="选择年级">
+          <div id="grade-pills" class="seg-row">
+            <button type="button" class="seg-pill active" data-grade="1">一年级</button>
+            <button type="button" class="seg-pill" data-grade="2">二年级</button>
+            <button type="button" class="seg-pill" data-grade="3">三年级</button>
+            <button type="button" class="seg-pill" data-grade="all">1–3 混合</button>
+          </div>
+          <div id="word-count-hint" class="hero-word-count">正在加载题库…</div>
+        </div>
+
+        <div class="pill-selector diff-selector" aria-label="警察难度">
+          <div id="diff-pills" class="seg-row seg-row-sm">
+            <button type="button" class="seg-pill" data-diff="easy">轻松警察</button>
+            <button type="button" class="seg-pill active" data-diff="normal">标准警察</button>
+            <button type="button" class="seg-pill" data-diff="hard">神探警察</button>
+          </div>
+        </div>
+
+        <button id="btn-start" class="cta-play" type="button">
+          开始闯关
+        </button>
+
+        <div class="hero-power-strip" aria-hidden="true">
+          <span><img src="assets/icon-portal.png" alt="" />传送门</span>
+          <span><img src="assets/icon-freeze.png" alt="" />冰冻警察</span>
+          <span><img src="assets/icon-smoke.png" alt="" />烟雾盾</span>
+          <span><img src="assets/icon-dash.png" alt="" />免费加速</span>
+          <span><img src="assets/icon-magnet.png" alt="" />磁铁吸宝</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quiz Modal (clean frosted sheet, 4-choice) -->
+    <div id="quiz-modal" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="quiz-word">
+      <div class="quiz-sheet">
+        <div class="quiz-head">
+          <span id="quiz-target-tag" class="quiz-chip">移动到下一格</span>
+          <span id="quiz-grade" class="quiz-chip chip-grade">一年级</span>
+          <button id="btn-speak-word" class="speak-circle" type="button" title="听发音" aria-label="听发音">🔊</button>
+        </div>
+
+        <div id="quiz-word" class="quiz-word">apple</div>
+
+        <div id="quiz-options" class="quiz-grid"></div>
+
+        <div id="quiz-feedback" class="quiz-feedback hidden" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <!-- Stage Clear Interstitial -->
+    <div id="stageclear-modal" class="overlay hidden" role="dialog" aria-modal="true">
+      <div class="result-sheet">
+        <img class="result-icon" src="assets/icon-trophy.png" alt="" />
+        <h2 id="stageclear-title" class="result-title">关卡完成！</h2>
+        <p id="stageclear-sub" class="result-sub">宝石全部收集完毕，准备进入下一张地图！</p>
+        <button id="btn-next-stage" class="cta-play cta-sm" type="button">
+          前往下一关 →
+        </button>
+      </div>
+    </div>
+
+    <!-- Game Over / Grand Victory Overlay -->
+    <div id="gameover-modal" class="overlay hidden" role="dialog" aria-modal="true">
+      <div class="result-sheet">
+        <img id="gameover-img" class="result-icon" src="assets/icon-trophy.png" alt="" />
+        <h2 id="gameover-title" class="result-title">通关大胜利！</h2>
+        <p id="gameover-sub" class="result-sub">你征服了全部 8 张地图！</p>
+
+        <div class="result-metrics">
+          <div class="metric"><strong id="sum-stage">1/8</strong><span>关卡</span></div>
+          <div class="metric"><strong id="sum-acc">0%</strong><span>正确率</span></div>
+          <div class="metric"><strong id="sum-score">0</strong><span>总得分</span></div>
+        </div>
+
+        <div id="wrong-review" class="wrong-box hidden">
+          <div class="wrong-head">错题本（点击听发音）</div>
+          <div id="wrong-list" class="wrong-tags"></div>
+        </div>
+
+        <div class="result-actions">
+          <button id="btn-restart" class="cta-play cta-sm" type="button">再挑战一次</button>
+          <button id="btn-back-setup" class="seg-pill btn-alt" type="button">返回首页</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/audio.js"></script>
+  <script src="js/maps.js"></script>
+  <script src="js/words.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
