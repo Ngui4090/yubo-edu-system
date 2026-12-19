@@ -10,9 +10,9 @@
   const SVG_NS = 'http://www.w3.org/2000/svg';
 
   const AI_PROFILE = {
-    easy: { moveChance: 0.50, randomChance: 0.42 },
-    normal: { moveChance: 0.65, randomChance: 0.28 },
-    hard: { moveChance: 0.80, randomChance: 0.10 },
+    easy: { moveChance: 0.70, randomChance: 0.42 },
+    normal: { moveChance: 0.70, randomChance: 0.28 },
+    hard: { moveChance: 0.70, randomChance: 0.10 },
   };
 
   const config = {
@@ -740,9 +740,9 @@
 
     if (canCatchNext) {
       // Skip normal "thinking pause" when 1 step from catching the thief!
-      // Instead, police have a dramatic 50% chance to answer wrong and fail to move.
+      // Instead, police have a 30% chance to answer wrong and fail to move.
       state.copMoveTurn++;
-      if (Math.random() < 0.5) {
+      if (Math.random() < 0.3) {
         GameAudio.playWrong();
         popFx(cur, '警察答错啦！无法移动', '#2563eb');
         state.phase = 'play';
