@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>新春推罐子 · 趣味点名</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Top HUD -->
+    <header class="hud-top">
+      <div class="brand-card">
+        <div class="brand-lantern" aria-hidden="true">福</div>
+        <div class="brand-text">
+          <h1>新春推罐子</h1>
+          <p class="subtitle">点按蓄力 · 滚到谁就是谁</p>
+        </div>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat-pill" title="布条上的学生总数">
+          <span class="stat-label">共</span>
+          <strong id="totalCount">30</strong>
+          <span class="stat-label">人</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="skinBtn" class="hud-btn" title="切换罐子外观">
+          <span class="btn-dot" id="skinDot"></span>
+          <span id="skinLabel">红福罐</span>
+        </button>
+        <button id="shuffleBtn" class="hud-btn" title="打乱布条顺序">🔀 洗牌</button>
+        <button id="rosterBtn" class="hud-btn primary-outline" title="编辑学生名单">📋 名单</button>
+        <button id="motionBtn" class="hud-btn icon-btn" title="切换减弱晃动" aria-label="切换减弱晃动">✨</button>
+        <button id="muteBtn" class="hud-btn icon-btn" title="静音开关" aria-label="静音开关">🔊</button>
+      </div>
+    </header>
+
+    <!-- Live Status Banner (subtle floating prompt when idle/rolling) -->
+    <div id="statusToast" class="status-toast" aria-live="polite">
+      按住下方按钮或 <strong>空格键</strong> 蓄力，松手推出罐子！
+    </div>
+
+    <!-- Bottom Controls -->
+    <footer class="hud-bottom">
+      <div class="minimap-wrap">
+        <div class="minimap-label">全长布条预览</div>
+        <div id="minimap" class="minimap">
+          <div id="minimapViewport" class="minimap-viewport"></div>
+          <div id="minimapTicks" class="minimap-ticks"></div>
+          <div id="minimapCan" class="minimap-can"></div>
+        </div>
+      </div>
+
+      <div class="charge-zone">
+        <div class="power-bar-shell">
+          <div class="power-bar-track">
+            <div id="powerBarFill" class="power-bar-fill"></div>
+            <div class="power-zone-mark mark-low">轻推</div>
+            <div class="power-zone-mark mark-mid">刚好</div>
+            <div class="power-zone-mark mark-high">猛推</div>
+          </div>
+          <div class="power-readout">
+            <span>力度</span>
+            <strong id="powerValue">0%</strong>
+          </div>
+        </div>
+
+        <button id="pushBtn" class="push-btn" type="button">
+          <span class="push-btn-glow"></span>
+          <span class="push-btn-text" id="pushBtnText">按住蓄力</span>
+          <span class="push-btn-sub" id="pushBtnSub">松手推罐 · 也可按空格</span>
+        </button>
+
+        <button id="resetCanBtn" class="hud-btn secondary-action" type="button" title="罐子回到起点">
+          ↺ 回起点
+        </button>
+      </div>
+    </footer>
+
+    <!-- Winner Reveal Modal (click anywhere to dismiss & push next) -->
+    <div id="winnerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="winnerName">
+      <div class="winner-card">
+        <div class="winner-ribbon">恭喜抽中</div>
+        <div class="winner-decoration top-left">✦</div>
+        <div class="winner-decoration top-right">✦</div>
+        <div class="winner-slot-badge" id="winnerSlotBadge">第 01 格</div>
+        <div class="winner-name" id="winnerName">林小满</div>
+        <p class="winner-cheer" id="winnerCheer">新春好运来，请这位同学回答问题！</p>
+        <p class="winner-tap-hint">点击画面任意位置，继续推下一位</p>
+      </div>
+    </div>
+
+    <!-- Roster Editor Modal -->
+    <div id="rosterModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rosterModalTitle">
+      <div class="roster-card">
+        <div class="roster-header">
+          <div>
+            <h2 id="rosterModalTitle">📋 育博点名名单</h2>
+            <p class="roster-hint" id="rosterHint">选择班级并勾选本轮学生，或临时添加姓名（只读连接育博名单）。</p>
+          </div>
+          <button id="closeRosterBtn" class="close-btn" type="button" aria-label="关闭">×</button>
+        </div>
+
+        <!-- Yubo unified read-only roster checklist (mounts automatically inside Yubo) -->
+        <div id="yuboRosterMount" style="display:none;"></div>
+        <div id="yuboRosterActions" class="roster-footer-btns" style="display:none;justify-content:flex-end;">
+          <button id="cancelYuboRosterBtn" class="btn-ghost" type="button">关闭</button>
+          <button id="applyYuboRosterBtn" class="btn-gold" type="button">应用已选名单</button>
+        </div>
+
+        <!-- Fallback manual editor when opened standalone outside Yubo -->
+        <div id="legacyRosterBox" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="roster-tools">
+            <button id="genNumbersBtn" class="hud-btn" type="button">生成 1–30 号</button>
+            <button id="loadDemoBtn" class="hud-btn" type="button">恢复示例名单</button>
+          </div>
+
+          <textarea id="rosterTextarea" class="roster-textarea" spellcheck="false" placeholder="请输入学生姓名，每行一个..."></textarea>
+
+          <div class="roster-footer">
+            <div class="roster-summary" id="rosterSummary">共 30 人</div>
+            <div class="roster-footer-btns">
+              <button id="cancelRosterBtn" class="btn-ghost" type="button">取消</button>
+              <button id="saveRosterBtn" class="btn-gold" type="button">保存并更新布条</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../yubo-rollcall-roster.js"></script>
+  <script src="audio.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
