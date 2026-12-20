@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>书院摇签 · 课堂学生抽签</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- 背景层（优先加载即梦生成的书院宣纸背景） -->
+    <div class="stage-bg" aria-hidden="true">
+      <img id="bgImage" class="stage-bg-img" alt="" />
+      <div class="stage-bg-overlay"></div>
+      <div class="paper-grain"></div>
+    </div>
+
+    <!-- 粒子画布 -->
+    <canvas id="particleCanvas" class="particle-canvas" aria-hidden="true"></canvas>
+
+    <!-- 顶部极简栏 -->
+    <header class="top-bar">
+      <div class="brand-group">
+        <div class="brand-seal" aria-hidden="true">签</div>
+        <div class="brand-text">
+          <h1 class="brand-title">书院摇签</h1>
+          <div class="brand-meta">
+            <span id="activeClassLabel" class="meta-pill">示例班级（一班）</span>
+            <span id="poolCountBadge" class="meta-pill meta-pill-accent">待抽 12 / 12</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button id="soundToggleBtn" class="icon-btn" type="button" title="音效开关" aria-label="切换音效">
+          <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
+            <path id="soundWavePath" d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+        </button>
+        <button id="fullscreenBtn" class="icon-btn" type="button" title="全屏投影" aria-label="切换全屏">
+          <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path>
+          </svg>
+        </button>
+        <button id="rosterToggleBtn" class="pill-btn" type="button">
+          <svg class="icon-svg-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+            <circle cx="9" cy="7" r="4"></circle>
+            <line x1="19" y1="8" x2="19" y2="14"></line>
+            <line x1="22" y1="11" x2="16" y2="11"></line>
+          </svg>
+          <span>名单与设置</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 中央大舞台 -->
+    <main id="stage" class="stage">
+      <!-- 顶部轻量提示语 -->
+      <div id="stageHint" class="stage-hint">点击下方「摇签」或按空格键摇晃签筒</div>
+
+      <!-- 签筒容器 -->
+      <section class="cup-zone" aria-label="签筒">
+        <div id="cupShadow" class="cup-shadow"></div>
+        <div id="cupRig" class="cup-rig" role="button" tabindex="0" aria-label="点击或长按摇签">
+          <!-- 筒内露出的一束示意竹签 -->
+          <div id="cupBundle" class="cup-bundle" aria-hidden="true">
+            <span class="bundle-stick bs-1"></span>
+            <span class="bundle-stick bs-2"></span>
+            <span class="bundle-stick bs-3"></span>
+            <span class="bundle-stick bs-4"></span>
+            <span class="bundle-stick bs-5"></span>
+            <span class="bundle-stick bs-6"></span>
+            <span class="bundle-stick bs-7"></span>
+            <span class="bundle-stick bs-8"></span>
+          </div>
+
+          <!-- 筒身：优先即梦 PNG，无图时自动呈现精致 SVG -->
+          <img id="cupAssetImg" class="cup-asset-img" alt="朱红描金竹签筒" />
+          <span class="cup-plaque-glyph" aria-hidden="true">签</span>
+          <svg class="cup-svg-fallback" viewBox="0 0 220 270" aria-hidden="true">
+            <defs>
+              <linearGradient id="cupBodyGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#6e1917" />
+                <stop offset="22%" stop-color="#a82c24" />
+                <stop offset="46%" stop-color="#c93e31" />
+                <stop offset="72%" stop-color="#9e261f" />
+                <stop offset="100%" stop-color="#5d1412" />
+              </linearGradient>
+              <linearGradient id="goldBandGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#8b6623" />
+                <stop offset="25%" stop-color="#e5c16c" />
+                <stop offset="50%" stop-color="#f7e2a0" />
+                <stop offset="75%" stop-color="#d4a648" />
+                <stop offset="100%" stop-color="#7c5a1e" />
+              </linearGradient>
+              <linearGradient id="cupRimGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#4d100e" />
+                <stop offset="100%" stop-color="#2b0807" />
+              </linearGradient>
+            </defs>
+            <!-- 筒口暗腔 -->
+            <ellipse cx="110" cy="48" rx="68" ry="18" fill="url(#cupRimGrad)" />
+            <!-- 筒身梯形 -->
+            <path d="M40 48 L48 232 C48 248 172 248 172 232 L180 48 C180 62 40 62 40 48 Z" fill="url(#cupBodyGrad)" />
+            <!-- 筒口金边 -->
+            <ellipse cx="110" cy="48" rx="70" ry="19" fill="none" stroke="url(#goldBandGrad)" stroke-width="5.5" />
+            <!-- 上金箍 -->
+            <path d="M42 74 C42 88 178 88 178 74 L177 83 C177 97 43 97 43 83 Z" fill="url(#goldBandGrad)" />
+            <!-- 下金箍 -->
+            <path d="M47 210 C47 224 173 224 173 210 L172 219 C172 233 48 233 48 219 Z" fill="url(#goldBandGrad)" />
+            <!-- 中央朱砂金框牌 -->
+            <rect x="78" y="106" width="64" height="84" rx="8" fill="#efe2c4" stroke="url(#goldBandGrad)" stroke-width="3.2" />
+            <rect x="83" y="111" width="54" height="74" rx="5" fill="none" stroke="#a63128" stroke-width="1.4" opacity="0.7" />
+            <text x="110" y="160" text-anchor="middle" fill="#8f2018" font-size="38" font-weight="700" font-family="'KaiTi','STKaiti','Noto Serif SC',serif">签</text>
+            <!-- 高光反射 -->
+            <path d="M68 68 L74 220" stroke="#ffffff" stroke-opacity="0.14" stroke-width="8" stroke-linecap="round" />
+            <path d="M152 68 L148 218" stroke="#000000" stroke-opacity="0.18" stroke-width="10" stroke-linecap="round" />
+          </svg>
+        </div>
+      </section>
+
+      <!-- 掉落签子的桌面舞台层 -->
+      <section id="sticksLayer" class="sticks-layer" aria-label="已摇出的签子"></section>
+    </main>
+
+    <!-- 底部悬浮控制坞 -->
+    <footer class="control-dock">
+      <div class="dock-inner">
+        <!-- 抽取数量选择 -->
+        <div class="count-control" aria-label="同时抽取数量">
+          <span class="control-label">同抽</span>
+          <button id="countMinusBtn" class="stepper-btn" type="button" aria-label="减少抽取数量">−</button>
+          <span id="drawCountValue" class="count-value">1</span>
+          <button id="countPlusBtn" class="stepper-btn" type="button" aria-label="增加抽取数量">+</button>
+          <div class="quick-counts">
+            <button class="quick-chip is-active" type="button" data-count="1">1</button>
+            <button class="quick-chip" type="button" data-count="2">2</button>
+            <button class="quick-chip" type="button" data-count="3">3</button>
+            <button class="quick-chip" type="button" data-count="5">5</button>
+          </div>
+        </div>
+
+        <!-- 主按钮：摇签 -->
+        <button id="shakeBtn" class="shake-btn" type="button">
+          <span class="shake-btn-glow" aria-hidden="true"></span>
+          <span class="shake-btn-label" id="shakeBtnLabel">摇 签</span>
+          <span class="shake-btn-sub" id="shakeBtnSub">点击或按住蓄力</span>
+        </button>
+
+        <!-- 次要动作：全部翻开 / 放回 -->
+        <div class="secondary-actions">
+          <button id="revealAllBtn" class="dock-action-btn" type="button" disabled>一键全翻</button>
+          <button id="resetRoundBtn" class="dock-action-btn dock-action-subtle" type="button" disabled>放回重摇</button>
+        </div>
+      </div>
+    </footer>
+
+    <!-- 单签拿起特写放大层 -->
+    <div id="inspectModal" class="inspect-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-label="签子特写">
+      <div id="inspectBackdrop" class="inspect-backdrop"></div>
+      <div class="inspect-content">
+        <div id="inspectStickCard" class="inspect-stick-card">
+          <img class="inspect-stick-bg" id="inspectStickBg" alt="" />
+          <div class="inspect-cap">中 选</div>
+          <div class="inspect-order" id="inspectOrder">第 1 签</div>
+          <div class="inspect-name" id="inspectName">林知夏</div>
+          <div class="inspect-seal">吉</div>
+          <div class="inspect-tip">点击空白处或按 Esc 放下</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右侧名单与设置抽屉 -->
+    <div id="drawerBackdrop" class="drawer-backdrop" aria-hidden="true"></div>
+    <aside id="rosterDrawer" class="roster-drawer" aria-label="名单与设置" aria-hidden="true">
+      <div class="drawer-header">
+        <h2>名单与设置</h2>
+        <button id="closeDrawerBtn" class="icon-btn icon-btn-sm" type="button" aria-label="关闭抽屉">✕</button>
+      </div>
+
+      <div class="drawer-body">
+        <!-- 班级分组 -->
+        <div class="drawer-section">
+          <div class="section-head">
+            <label for="classSelect" class="section-title">当前班级</label>
+            <div class="inline-actions">
+              <button id="addClassBtn" class="text-btn" type="button">+ 新建</button>
+              <button id="renameClassBtn" class="text-btn" type="button">重命名</button>
+              <button id="deleteClassBtn" class="text-btn text-btn-danger" type="button">删除</button>
+            </div>
+          </div>
+          <select id="classSelect" class="form-select"></select>
+        </div>
+
+        <!-- 规则开关 -->
+        <div class="drawer-section">
+          <div class="section-title">抽签规则</div>
+          <label class="switch-row">
+            <span>不重复抽取（去重模式）</span>
+            <input id="noRepeatSwitch" type="checkbox" checked />
+          </label>
+          <label class="switch-row">
+            <span>掉出后自动依次翻开亮名</span>
+            <input id="autoRevealSwitch" type="checkbox" />
+          </label>
+          <div class="pool-status-bar">
+            <span id="drawerPoolSummary">共 12 人 · 待抽 12 人 · 已抽 0 人</span>
+            <button id="resetPoolBtn" class="text-btn text-btn-danger" type="button">重置本轮</button>
+          </div>
+        </div>
+
+        <!-- 名单编辑 -->
+        <div class="drawer-section">
+          <div class="section-head">
+            <label for="rosterTextarea" class="section-title">学生名单</label>
+            <label class="text-btn file-label">
+              导入 TXT/CSV
+              <input id="importFileInput" type="file" accept=".txt,.csv" hidden />
+            </label>
+          </div>
+          <textarea id="rosterTextarea" class="form-textarea" rows="8" placeholder="每行一个学生姓名，也支持逗号、分号分隔……"></textarea>
+          <div class="drawer-btn-row">
+            <button id="saveRosterBtn" class="primary-btn" type="button">保存名单</button>
+            <button id="loadDemoBtn" class="ghost-btn" type="button">填入示例</button>
+          </div>
+        </div>
+
+        <!-- 抽中记录 -->
+        <div class="drawer-section">
+          <div class="section-head">
+            <span class="section-title">本班抽中记录</span>
+            <div class="inline-actions">
+              <button id="exportHistoryBtn" class="text-btn" type="button">导出 CSV</button>
+              <button id="clearHistoryBtn" class="text-btn text-btn-danger" type="button">清空</button>
+            </div>
+          </div>
+          <div id="historyList" class="history-list">
+            <div class="history-empty">暂无抽签记录</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 池空 / 人数不足确认框 -->
+    <div id="poolDialog" class="dialog-modal" aria-hidden="true" role="dialog" aria-modal="true">
+      <div class="dialog-card">
+        <h3 id="poolDialogTitle">待抽人数不足</h3>
+        <p id="poolDialogDesc"></p>
+        <div class="dialog-actions">
+          <button id="poolDrawRestBtn" class="primary-btn" type="button">仅抽剩余</button>
+          <button id="poolResetAndDrawBtn" class="ghost-btn" type="button">重置本轮并重抽</button>
+          <button id="poolCancelBtn" class="text-btn" type="button">取消</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 轻量 Toast -->
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="js/storage.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/particles.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
