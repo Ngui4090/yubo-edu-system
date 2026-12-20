@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>幸运刮刮乐 · 课堂点名</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Cozy classroom desk background -->
+  <div class="bg-layer" aria-hidden="true"></div>
+  <div class="bg-vignette" aria-hidden="true"></div>
+
+  <!-- Full-viewport confetti & scratch particle canvas -->
+  <canvas id="fx-canvas" class="fx-canvas" aria-hidden="true"></canvas>
+
+  <div class="app-shell">
+    <!-- Compact Top Toolbar -->
+    <header class="topbar">
+      <div class="brand-group">
+        <img id="brand-sticker" class="brand-sticker" src="assets/sticker-1.png" alt="" onerror="this.style.display='none'" />
+        <div class="brand-text">
+          <h1 class="brand-title">幸运刮刮乐</h1>
+          <div class="brand-sub">
+            <span id="class-name-badge" class="pill pill-class">三年一班</span>
+            <span id="progress-badge" class="pill pill-progress">已刮 0 / 16</span>
+          </div>
+        </div>
+      </div>
+
+      <nav class="toolbar-actions" aria-label="游戏操作">
+        <button id="btn-shuffle" class="btn btn-warm" title="打乱所有学生位置并重新盖上涂层">
+          <span class="btn-icon">🔀</span>
+          <span>洗牌重开</span>
+        </button>
+        <button id="btn-roster" class="btn btn-accent" title="编辑学生名单或切换班级">
+          <span class="btn-icon">📋</span>
+          <span>名单管理</span>
+        </button>
+        <button id="btn-sound" class="btn btn-icon-only" title="开关音效" aria-label="开关音效" aria-pressed="true">
+          <span id="sound-icon">🔊</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- Dynamic Scratch-Off Card Grid Stage -->
+    <main id="stage" class="stage" aria-label="刮刮乐抽选区">
+      <div id="card-grid" class="card-grid" role="list"></div>
+      <div id="empty-state" class="empty-state hidden">
+        <div class="empty-emoji">📝</div>
+        <h2>还没有学生名单哦</h2>
+        <p>点击右上角「名单管理」添加学生姓名，放多少人就会出现多少张刮刮乐！</p>
+        <button id="btn-empty-add" class="btn btn-primary btn-lg">去添加名单</button>
+      </div>
+    </main>
+
+    <!-- Subtle bottom hint bar -->
+    <footer class="hintbar">
+      <span>💡 按住鼠标或手指在卡片上轻轻涂抹即可刮开 · 单张右上角 ↺ 可单独重盖</span>
+    </footer>
+  </div>
+
+  <!-- Roster Manager Modal -->
+  <div id="roster-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <div>
+          <h2 id="modal-title">📋 名单管理</h2>
+          <p class="modal-desc">放多少个学生，桌面就自动出现多少张刮刮乐</p>
+        </div>
+        <button id="btn-modal-close" class="modal-close" aria-label="关闭">✕</button>
+      </div>
+
+      <!-- Class Preset Bar -->
+      <div class="class-bar">
+        <label class="field-label" for="class-select">当前班级</label>
+        <div class="class-controls">
+          <select id="class-select" class="input-select"></select>
+          <button id="btn-new-class" class="btn btn-soft btn-sm">＋ 新建</button>
+          <button id="btn-rename-class" class="btn btn-soft btn-sm">改名</button>
+          <button id="btn-delete-class" class="btn btn-danger-soft btn-sm">删除</button>
+        </div>
+      </div>
+
+      <!-- Names Textarea -->
+      <div class="roster-editor">
+        <div class="editor-head">
+          <label class="field-label" for="roster-textarea">学生名单（支持每行一个、逗号或空格分隔）</label>
+          <span id="parsed-count" class="pill pill-count">已识别 0 人</span>
+        </div>
+        <textarea
+          id="roster-textarea"
+          class="roster-textarea"
+          placeholder="例如：&#10;林小雨&#10;陈思远&#10;张子轩&#10;王若曦&#10;也可直接从 Excel 复制粘贴到这里"
+          spellcheck="false"
+        ></textarea>
+        <div class="editor-tools">
+          <button id="btn-dedupe" class="btn btn-soft btn-sm">去重</button>
+          <button id="btn-sample" class="btn btn-soft btn-sm">载入示例 (16人)</button>
+          <button id="btn-sample-big" class="btn btn-soft btn-sm">大班示例 (40人)</button>
+          <button id="btn-clear-names" class="btn btn-danger-soft btn-sm">清空</button>
+        </div>
+        <div id="dedupe-note" class="dedupe-note hidden"></div>
+      </div>
+
+      <div class="modal-footer">
+        <label class="toggle-row">
+          <input type="checkbox" id="chk-show-numbers" checked />
+          <span>卡面显示编号（如 01、02）方便点号</span>
+        </label>
+        <div class="modal-buttons">
+          <button id="btn-modal-cancel" class="btn btn-soft">取消</button>
+          <button id="btn-modal-apply" class="btn btn-primary btn-lg">保存并生成刮刮乐</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick inline toast -->
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

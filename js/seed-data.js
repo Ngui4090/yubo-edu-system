@@ -182,6 +182,7 @@ export function createInitialSeedData() {
     { id: 't_blindbox', title: '黑金盲盒点名系统', icon: '👑', url: 'tools/tool_blindbox_picker.html', desc: '酷炫爆炸粒子盲盒抽签点名，支持多教师账号与一键重置。', grades: ['Y1', 'Y2', 'Y3', 'Y4', 'Y5', 'Y6', 'F1', 'F2'], subject: '课堂工具', audience: 'teacher', toolboxCategory: 'rollcall_tool', enabled: true },
     { id: 't_spotlight', title: '小怪兽课堂探照灯', icon: '👾', url: 'tools/tool_spotlight_picker.html', desc: '全屏暗场探照灯随机扫描怪兽卡片锁定回答同学，空格一键触发。', grades: ['Y1', 'Y2', 'Y3', 'Y4', 'Y5', 'Y6', 'F1', 'F2'], subject: '课堂工具', audience: 'teacher', toolboxCategory: 'rollcall_tool', enabled: true },
     { id: 't_lucky_sticks', title: '书院摇签点名', icon: '🎋', url: 'tools/lucky-draw-sticks/index.html', desc: '东方书院风朱红竹签筒摇签点名，支持 1~10 支同时倾筒滑出、拿起 3D 翻面亮名、多班级名单与去重抽签。', grades: ['Y1', 'Y2', 'Y3', 'Y4', 'Y5', 'Y6', 'F1', 'F2'], subject: '课堂工具', audience: 'teacher', toolboxCategory: 'rollcall_tool', enabled: true },
+    { id: 't_scratch_off', title: '幸运刮刮乐点名', icon: '🎫', url: 'tools/student-scratch-off/index.html', desc: '暖萌手账风仿真刮刮乐点名：名单放多少人就出现多少张刮刮卡，支持真实刮开银灰涂层、编号点号、多班级名单与一键洗牌重开。', grades: ['Y1', 'Y2', 'Y3', 'Y4', 'Y5', 'Y6', 'F1', 'F2'], subject: '课堂工具', audience: 'teacher', toolboxCategory: 'rollcall_tool', enabled: true },
     { id: 't_bomb', title: '终极数字炸弹 1-50', icon: '💣', url: 'tools/tool_number_bomb.html', desc: '1-50 范围收缩猜数字炸弹，热场破冰与惩罚互动神器。', grades: ['Y1', 'Y2', 'Y3', 'Y4', 'Y5', 'Y6', 'F1', 'F2'], subject: '课堂工具', audience: 'teacher', toolboxCategory: 'classroom_game', enabled: true }
   ];
 
