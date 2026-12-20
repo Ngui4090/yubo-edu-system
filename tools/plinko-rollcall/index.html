@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>嘉年华弹珠点名机 · 抽学生回答</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="backdropLayer" class="backdrop-layer"></div>
+
+  <div class="app-shell">
+    <!-- Top compact bar -->
+    <header class="top-bar">
+      <div class="brand-group">
+        <div class="brand-badge">
+          <img src="./assets/star_medal.png" alt="Logo" />
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">嘉年华弹珠点名机</span>
+          <span class="progress-pill">机关 <strong id="layoutBadge">#01 经典嘉年华</strong></span>
+          <span class="progress-pill">名单 <strong id="remainingCount">0</strong> 人</span>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button id="openSettingsBtn" class="top-pill-btn" title="打开设定">⚙ 设定</button>
+        <button id="manageRosterBtn" class="top-pill-btn" title="编辑学生名单">📋 名单</button>
+        <button id="soundToggleBtn" class="icon-btn" title="音效开关">🔊</button>
+        <button id="fxToggleBtn" class="icon-btn" title="粒子光效开关">✨</button>
+        <button id="fullscreenBtn" class="icon-btn" title="全屏演示">⛶</button>
+      </div>
+    </header>
+
+    <!-- Full-stage centered Plinko cabinet -->
+    <main class="stage-wrap">
+      <div id="cabinetFrame" class="cabinet-frame">
+        <canvas id="plinkoCanvas" width="900" height="720"></canvas>
+        <div id="hintPill" class="hint-pill">点击弹珠台或按 Space 从正中间投珠</div>
+      </div>
+    </main>
+
+    <!-- Bottom action bar (always visible, zero scrolling) -->
+    <footer class="bottom-bar">
+      <button id="modeQuickBadge" class="status-chip" title="点击修改弹珠数">🎱 <span id="modeBadge">1 珠单抽</span></button>
+      <button id="dropBtn" class="btn-primary start-btn">▶ 开始投珠 (Space)</button>
+      <button id="slotQuickBadge" class="status-chip" title="点击修改洞口数">🧺 <span id="slotQuickLabel">8 个洞口</span></button>
+    </footer>
+  </div>
+
+  <!-- Settings Modal (opens only when clicking ⚙ 设定) -->
+  <div id="settingsModal" class="modal-overlay" role="dialog" aria-modal="true">
+    <div class="modal-card settings-card">
+      <div class="modal-header">
+        <div class="modal-title">⚙ 游戏设定</div>
+        <button id="closeSettingsBtn" class="icon-btn" style="width:32px;height:32px;font-size:15px;">✕</button>
+      </div>
+
+      <div class="setting-block">
+        <div class="card-title"><span>弹珠数量（全部落稳统一结算）</span></div>
+        <div class="segmented" id="ballModeGroup">
+          <button class="seg-btn active" data-balls="1">1 珠单抽</button>
+          <button class="seg-btn" data-balls="3">3 珠同抽</button>
+          <button class="seg-btn" data-balls="5">5 珠同抽</button>
+        </div>
+      </div>
+
+      <div class="setting-block">
+        <div class="card-title">
+          <span>下方学生洞口（6–15 个）</span>
+          <strong id="slotCountLabel" style="color:var(--cream);">8 个</strong>
+        </div>
+        <div class="slot-slider-row">
+          <button id="slotMinusBtn" class="mini-step-btn" title="减少一个洞口">−</button>
+          <input id="slotRangeInput" class="slot-range" type="range" min="6" max="15" step="1" value="8" />
+          <button id="slotPlusBtn" class="mini-step-btn" title="增加一个洞口">+</button>
+        </div>
+        <div class="segmented segmented-4" id="slotCountGroup">
+          <button class="seg-btn" data-slots="6">6 个</button>
+          <button class="seg-btn active" data-slots="8">8 个</button>
+          <button class="seg-btn" data-slots="12">12 个</button>
+          <button class="seg-btn" data-slots="15">15 个</button>
+        </div>
+      </div>
+
+      <div class="setting-block">
+        <div class="card-title"><span>机关与候选名单</span></div>
+        <p class="modal-tip">每次投珠都是独立一轮，结算后自动切换下一款地图（共 20 款含斜坡滑道、传送门、弹力跳板、旋转风车与蘑菇保险杠）。同一轮多珠必落不同格。</p>
+        <div class="btn-row">
+          <button id="shuffleSlotsBtn" class="btn-secondary">🔀 换一批候选</button>
+          <button id="nextLayoutBtn" class="btn-secondary">🎡 换一款地图</button>
+        </div>
+      </div>
+
+      <div class="setting-block">
+        <div class="card-title">
+          <span>抽中记录</span>
+          <button id="clearHistoryBtn" class="btn-secondary" style="padding:3px 9px;font-size:11.5px;">清空</button>
+        </div>
+        <div id="historyList" class="history-list">
+          <span class="history-empty">还没有学生被抽中</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Winner Modal -->
+  <div id="winnerModal" class="modal-overlay" role="dialog" aria-modal="true">
+    <div class="modal-card winner-card">
+      <div class="winner-medal">
+        <img src="./assets/star_medal.png" alt="Winner" />
+      </div>
+      <div class="winner-label">恭喜被弹珠选中！</div>
+      <div id="winnerName" class="winner-name">林小雨</div>
+      <div id="winnerMeta" class="winner-meta">第 3 号洞口 · 撞击 14 次</div>
+      <div class="winner-actions">
+        <button id="winnerNextBtn" class="btn-primary" style="font-size:14.5px;padding:11px 12px;width:100%;">确认并继续下一轮</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Roster Modal -->
+  <div id="rosterModal" class="modal-overlay" role="dialog" aria-modal="true">
+    <div class="modal-card" style="max-width:540px;">
+      <div class="modal-header">
+        <div class="modal-title">📋 育博点名名单</div>
+        <button id="closeRosterBtn" class="icon-btn" style="width:32px;height:32px;font-size:15px;">✕</button>
+      </div>
+      <!-- Yubo unified read-only roster checklist mounts here automatically when inside Yubo -->
+      <div id="yuboRosterMount" style="display:none;"></div>
+      <div id="yuboRosterActions" class="btn-row" style="display:none;">
+        <button id="applyYuboRosterBtn" class="btn-primary" style="font-size:14px;padding:10px;">应用已选名单</button>
+        <button id="cancelYuboRosterBtn" class="btn-secondary">关闭</button>
+      </div>
+      <!-- Fallback manual editor when opened standalone outside Yubo -->
+      <div id="legacyRosterBox" style="display:flex;flex-direction:column;gap:10px;">
+        <p class="modal-tip">每行输入一个姓名，也支持用逗号、空格或从 Excel 直接粘贴。修改会自动保存在本机浏览器。</p>
+        <textarea id="rosterTextarea" class="roster-textarea" placeholder="张三&#10;李四&#10;王五"></textarea>
+        <div class="stat-row">
+          <span>当前共 <strong id="rosterPreviewCount">0</strong> 位学生</span>
+          <button id="loadDemoRosterBtn" class="btn-secondary" style="padding:4px 10px;font-size:11.5px;">载入示例名单</button>
+        </div>
+        <div class="btn-row">
+          <button id="saveRosterBtn" class="btn-primary" style="font-size:14px;padding:10px;">保存并重置名单</button>
+          <button id="cancelRosterBtn" class="btn-secondary">取消</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../yubo-rollcall-roster.js"></script>
+  <script src="./audio.js"></script>
+  <script src="./physics.js"></script>
+  <script src="./game.js"></script>
+</body>
+</html>
