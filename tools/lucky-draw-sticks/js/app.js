@@ -6,6 +6,21 @@
   var Particles = global.LuckyParticles;
 
   var state = Storage.loadState();
+  var yuboData = (global.YuboRollcallRoster && typeof global.YuboRollcallRoster.loadYuboClasses === 'function')
+    ? global.YuboRollcallRoster.loadYuboClasses()
+    : null;
+  var yuboStore = (yuboData && yuboData.classes && yuboData.classes.length)
+    ? global.YuboRollcallRoster.createSessionStore(yuboData)
+    : null;
+  if (yuboStore) {
+    state.classes = yuboStore.classes.map(function (c) {
+      return { id: c.id, name: c.name, students: [], drawnNames: [], history: [] };
+    });
+    state.activeClassId = yuboStore.getActiveClassId();
+  }
+  function persistState() {
+    if (!yuboStore) Storage.saveState(state);
+  }
   var phase = 'IDLE'; // IDLE | SHAKING | EJECTING | LANDED
   var activeSticks = []; // [{ id, name, order, revealed, el, slotPos }]
   var shakeRaf = null;
@@ -67,6 +82,8 @@
     el.drawerPoolSummary = $('drawerPoolSummary');
     el.resetPoolBtn = $('resetPoolBtn');
     el.rosterTextarea = $('rosterTextarea');
+    el.yuboRosterMount = $('yuboRosterMount');
+    el.importFileLabel = $('importFileLabel');
     el.importFileInput = $('importFileInput');
     el.saveRosterBtn = $('saveRosterBtn');
     el.loadDemoBtn = $('loadDemoBtn');
@@ -172,7 +189,12 @@
     state.classes.forEach(function (c) {
       var opt = document.createElement('option');
       opt.value = c.id;
-      opt.textContent = c.name + '（' + c.students.length + '人）';
+      if (yuboStore) {
+        var cnt = yuboStore.getCounts(c.id);
+        opt.textContent = c.name + '（已选 ' + cnt.totalSelected + '/' + cnt.totalAvailable + '）';
+      } else {
+        opt.textContent = c.name + '（' + c.students.length + '人）';
+      }
       if (c.id === cls.id) opt.selected = true;
       el.classSelect.appendChild(opt);
     });
@@ -757,9 +779,45 @@
     el.inspectModal.setAttribute('aria-hidden', 'true');
   }
 
+  function renderYuboRosterPanel() {
+    if (!yuboStore || !el.yuboRosterMount) return;
+    global.YuboRollcallRoster.renderChecklistPanel(el.yuboRosterMount, {
+      store: yuboStore,
+      theme: 'paper',
+      showClassSelect: false,
+      maxHeight: '240px',
+      onChange: function () {
+        applyYuboSelection(false);
+      }
+    });
+  }
+
+  function applyYuboSelection(showNotice) {
+    if (!yuboStore) return;
+    var cls = Storage.getActiveClass(state);
+    cls.students = yuboStore.getSelectedNames();
+    var validSet = Object.create(null);
+    cls.students.forEach(function (s) { validSet[s] = true; });
+    cls.drawnNames = cls.drawnNames.filter(function (s) { return validSet[s]; });
+    updateHeaderAndDrawer();
+    if (showNotice) showToast('已应用 ' + cls.students.length + ' 名学生');
+  }
+
   function openDrawer() {
     var cls = Storage.getActiveClass(state);
-    el.rosterTextarea.value = cls.students.join('\n');
+    if (yuboStore) {
+      el.rosterTextarea.style.display = 'none';
+      if (el.importFileLabel) el.importFileLabel.style.display = 'none';
+      el.loadDemoBtn.style.display = 'none';
+      el.addClassBtn.style.display = 'none';
+      el.renameClassBtn.style.display = 'none';
+      el.deleteClassBtn.style.display = 'none';
+      el.saveRosterBtn.textContent = '应用勾选名单';
+      el.yuboRosterMount.style.display = 'block';
+      renderYuboRosterPanel();
+    } else {
+      el.rosterTextarea.value = cls.students.join('\n');
+    }
     updateHeaderAndDrawer();
     el.drawerBackdrop.classList.add('is-open');
     el.rosterDrawer.classList.add('is-open');
@@ -773,13 +831,18 @@
   }
 
   function saveRosterFromTextarea() {
+    if (yuboStore) {
+      applyYuboSelection(true);
+      closeDrawer();
+      return;
+    }
     var parsed = Storage.parseStudentList(el.rosterTextarea.value);
     var cls = Storage.getActiveClass(state);
     cls.students = parsed.students;
     var validSet = Object.create(null);
     cls.students.forEach(function (s) { validSet[s] = true; });
     cls.drawnNames = cls.drawnNames.filter(function (s) { return validSet[s]; });
-    Storage.saveState(state);
+    persistState();
     el.rosterTextarea.value = cls.students.join('\n');
     updateHeaderAndDrawer();
     if (parsed.duplicateCount > 0) {
@@ -873,7 +936,14 @@
     // 抽屉事件
     el.classSelect.addEventListener('change', function () {
       state.activeClassId = el.classSelect.value;
-      Storage.saveState(state);
+      if (yuboStore) {
+        yuboStore.setActiveClass(state.activeClassId);
+        clearSticks();
+        renderYuboRosterPanel();
+        applyYuboSelection(false);
+        return;
+      }
+      persistState();
       clearSticks();
       el.rosterTextarea.value = Storage.getActiveClass(state).students.join('\n');
       updateHeaderAndDrawer();

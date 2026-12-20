@@ -43,14 +43,16 @@
   <header>
     <div class="brand"><span>👾</span><span>SPOTLIGHT PRO</span></div>
     <div class="class-selector-group"><label style="font-size:0.85rem;color:#94a3b8;">当前班级：</label><select id="classSelect" onchange="handleClassChange(this.value)"></select></div>
-    <div class="btn-group"><button class="btn-secondary" onclick="openClassModal()">⚙️ 编辑当前班级</button><button class="btn-primary" id="startBtn" onclick="startSpotlight()">🔦 开始探照 (Space)</button></div>
+    <div class="btn-group"><button class="btn-secondary" onclick="openClassModal()">📋 选择名单</button><button class="btn-primary" id="startBtn" onclick="startSpotlight()">🔦 开始探照 (Space)</button></div>
   </header>
   <div class="grid-container" id="grid"></div><div class="spotlight-mask" id="mask"></div>
   <div class="modal-backdrop" id="winnerModal"><div class="winner-box"><div class="winner-title">🎯 锁定回答同学</div><div id="modalMonsterBox"></div><div class="winner-name" id="modalWinnerName"></div><button class="btn-secondary" onclick="closeWinnerModal()">好的，准备回答 (Space)</button></div></div>
-  <div class="modal-backdrop" id="classModal"><div class="edit-box"><h2 style="color:#facc15;">📚 班级名册管理</h2><div class="form-item"><label>班级名称</label><input type="text" id="classNameInput" placeholder="例如：三年二班"></div><div class="form-item"><label>学生名单（换行、空格或逗号隔开）</label><textarea id="classNamesInput"></textarea></div><div class="edit-actions"><button class="btn-danger" onclick="deleteCurrentClass()">删除此班级</button><div style="display:flex;gap:8px;"><button class="btn-secondary" onclick="closeClassModal()">取消</button><button class="btn-primary" onclick="saveClassData()">保存修改</button></div></div></div></div>
+  <div class="modal-backdrop" id="classModal"><div class="edit-box" style="max-width:600px;"><h2 style="color:#facc15;" id="classModalTitle">📚 班级名册管理</h2><div id="yuboRosterMount" style="display:none;"></div><div id="legacyClassForm"><div class="form-item"><label>班级名称</label><input type="text" id="classNameInput" placeholder="例如：三年二班"></div><div class="form-item"><label>学生名单（换行、空格或逗号隔开）</label><textarea id="classNamesInput"></textarea></div></div><div class="edit-actions"><button class="btn-danger" id="btnDeleteClass" onclick="deleteCurrentClass()">删除此班级</button><div style="display:flex;gap:8px;margin-left:auto;"><button class="btn-secondary" onclick="closeClassModal()">取消</button><button class="btn-primary" onclick="saveClassData()">✅ 应用名单</button></div></div></div></div>
+  <script src="yubo-rollcall-roster.js"></script>
   <script>
     const STORAGE_CLASSES_KEY = 'SPOTLIGHT_CLASSES_MAP_V4', STORAGE_ACTIVE_ID_KEY = 'SPOTLIGHT_ACTIVE_ID_V4';
     let classesMap = { class_default: { name: "默认示范班级", students: ["张伟","王芳","李伟","李秀英","李强","王秀英","张敏","李军","张丽","王静","王丽","李杰","张磊","王磊","刘伟","张艳"] } }, activeClassId = "class_default";
+    let yuboStore = null;
     const monsterTemplates = [
       c => `<svg class="monster-svg" viewBox="0 0 100 100"><rect x="20" y="25" width="60" height="60" rx="30" fill="${c}"/><circle cx="50" cy="45" r="16" fill="#fff"/><circle cx="50" cy="45" r="7" fill="#1e1b4b"/><rect x="42" y="66" width="16" height="4" rx="2" fill="#1e1b4b"/></svg>`,
       c => `<svg class="monster-svg" viewBox="0 0 100 100"><polygon points="25,30 35,10 45,30" fill="#f43f5e"/><polygon points="55,30 65,10 75,30" fill="#f43f5e"/><circle cx="50" cy="55" r="32" fill="${c}"/><circle cx="40" cy="48" r="6" fill="#fff"/><circle cx="60" cy="48" r="6" fill="#fff"/><circle cx="40" cy="48" r="3" fill="#000"/><circle cx="60" cy="48" r="3" fill="#000"/></svg>`,
@@ -61,20 +63,53 @@
     const grid = document.getElementById('grid'), startBtn = document.getElementById('startBtn'), classSelect = document.getElementById('classSelect'), winnerModal = document.getElementById('winnerModal'), classModal = document.getElementById('classModal'), classNameInput = document.getElementById('classNameInput'), classNamesInput = document.getElementById('classNamesInput');
     let cardElements = [], isRunning = false, audioCtx = null, studentMonsterData = [], isCreatingNew = false;
     function initStorage() {
+      const yuboData = window.YuboRollcallRoster ? window.YuboRollcallRoster.loadYuboClasses() : null;
+      if (yuboData && yuboData.classes.length) {
+        yuboStore = window.YuboRollcallRoster.createSessionStore(yuboData);
+        document.getElementById('btnDeleteClass').style.display = 'none';
+        updateClassSelectOptions();
+        return;
+      }
       try { const p = JSON.parse(localStorage.getItem(STORAGE_CLASSES_KEY)); if (p && Object.keys(p).length) classesMap = p; } catch {}
       const sa = localStorage.getItem(STORAGE_ACTIVE_ID_KEY); activeClassId = (sa && classesMap[sa]) ? sa : Object.keys(classesMap)[0];
       updateClassSelectOptions();
     }
     function updateClassSelectOptions() {
       classSelect.innerHTML = '';
+      if (yuboStore) {
+        const curId = yuboStore.getActiveClassId();
+        yuboStore.classes.forEach(c => {
+          const cnt = yuboStore.getCounts(c.id);
+          const o = document.createElement('option');
+          o.value = c.id;
+          o.textContent = `${c.name} (${cnt.totalSelected}/${cnt.totalAvailable}人)`;
+          if (c.id === curId) o.selected = true;
+          classSelect.appendChild(o);
+        });
+        renderCurrentGrid();
+        return;
+      }
       Object.keys(classesMap).forEach(id => { const o = document.createElement('option'); o.value = id; o.textContent = `${classesMap[id].name} (${classesMap[id].students.length}人)`; if (id === activeClassId) o.selected = true; classSelect.appendChild(o); });
       const co = document.createElement('option'); co.value = "__CREATE_NEW__"; co.textContent = "+ 新建班级..."; classSelect.appendChild(co);
       renderCurrentGrid();
     }
-    function handleClassChange(v) { if (v === "__CREATE_NEW__") { isCreatingNew = true; classNameInput.value = ''; classNamesInput.value = ''; classModal.classList.add('show'); classSelect.value = activeClassId; return; } activeClassId = v; localStorage.setItem(STORAGE_ACTIVE_ID_KEY, activeClassId); renderCurrentGrid(); }
+    function handleClassChange(v) {
+      if (yuboStore) {
+        yuboStore.setActiveClass(v);
+        updateClassSelectOptions();
+        return;
+      }
+      if (v === "__CREATE_NEW__") { isCreatingNew = true; classNameInput.value = ''; classNamesInput.value = ''; classModal.classList.add('show'); classSelect.value = activeClassId; return; } activeClassId = v; localStorage.setItem(STORAGE_ACTIVE_ID_KEY, activeClassId); renderCurrentGrid();
+    }
     function renderCurrentGrid() {
-      grid.innerHTML = ''; studentMonsterData = []; const list = classesMap[activeClassId]?.students || [];
+      grid.innerHTML = ''; studentMonsterData = [];
+      const list = yuboStore ? yuboStore.getSelectedNames() : (classesMap[activeClassId]?.students || []);
       startBtn.disabled = !list.length;
+      if (!list.length) {
+        grid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:48px 20px;color:#cbd5e1;"><div style="font-size:20px;font-weight:800;color:#facc15;margin-bottom:8px;">📋 ${yuboStore ? '尚未勾选本轮学生' : '当前班级暂无学生'}</div><p style="margin-bottom:14px;font-size:14px;">${yuboStore ? '默认不勾选，请点击下方按钮选择学生或一键全选。' : '请点击右上角选择名单。'}</p><button class="btn-primary" onclick="openClassModal()">📋 去勾选学生名单</button></div>`;
+        cardElements = [];
+        return;
+      }
       list.forEach((name, i) => {
         const svg = monsterTemplates[i % monsterTemplates.length](colors[i % colors.length]);
         studentMonsterData.push({ name, svg });
@@ -82,9 +117,29 @@
       });
       cardElements = Array.from(document.querySelectorAll('.monster-card'));
     }
-    function openClassModal() { if (isRunning) return; isCreatingNew = false; classNameInput.value = classesMap[activeClassId]?.name || ''; classNamesInput.value = (classesMap[activeClassId]?.students || []).join('\n'); classModal.classList.add('show'); }
+    function openClassModal() {
+      if (isRunning) return;
+      if (yuboStore) {
+        document.getElementById('classModalTitle').textContent = '📋 选择本轮点名学生（默认不勾选）';
+        document.getElementById('legacyClassForm').style.display = 'none';
+        const mount = document.getElementById('yuboRosterMount');
+        mount.style.display = 'block';
+        window.YuboRollcallRoster.renderChecklistPanel(mount, {
+          store: yuboStore,
+          theme: 'spotlight',
+          showClassSelect: true,
+          maxHeight: '250px'
+        });
+        classModal.classList.add('show');
+        return;
+      }
+      document.getElementById('yuboRosterMount').style.display = 'none';
+      document.getElementById('legacyClassForm').style.display = 'block';
+      isCreatingNew = false; classNameInput.value = classesMap[activeClassId]?.name || ''; classNamesInput.value = (classesMap[activeClassId]?.students || []).join('\n'); classModal.classList.add('show');
+    }
     function closeClassModal() { classModal.classList.remove('show'); }
     function saveClassData() {
+      if (yuboStore) { updateClassSelectOptions(); closeClassModal(); return; }
       const name = classNameInput.value.trim(), list = classNamesInput.value.split(/[\n,，;；\s]+/).map(s => s.trim()).filter(Boolean);
       if (!name || !list.length) return alert('班级名和学生名单不能为空！');
       const id = isCreatingNew ? 'class_' + Date.now() : activeClassId;

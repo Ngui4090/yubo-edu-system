@@ -215,11 +215,12 @@
         <div class="drawer-section">
           <div class="section-head">
             <label for="rosterTextarea" class="section-title">学生名单</label>
-            <label class="text-btn file-label">
+            <label id="importFileLabel" class="text-btn file-label">
               导入 TXT/CSV
               <input id="importFileInput" type="file" accept=".txt,.csv" hidden />
             </label>
           </div>
+          <div id="yuboRosterMount" style="display:none;"></div>
           <textarea id="rosterTextarea" class="form-textarea" rows="8" placeholder="每行一个学生姓名，也支持逗号、分号分隔……"></textarea>
           <div class="drawer-btn-row">
             <button id="saveRosterBtn" class="primary-btn" type="button">保存名单</button>
@@ -260,6 +261,7 @@
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
   </div>
 
+  <script src="../yubo-rollcall-roster.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/particles.js"></script>

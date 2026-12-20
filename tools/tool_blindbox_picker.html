@@ -52,11 +52,11 @@
   <header>
     <div class="brand-title"><span>👑</span> 盲盒点名系统</div>
     <div class="account-controls">
-      <span style="color:#d1b88a;font-size:15px;">教师账号:</span>
+      <span id="accountLabel" style="color:#d1b88a;font-size:15px;">当前班级:</span>
       <select id="teacherSelect" onchange="switchTeacher()"></select>
-      <button class="btn" onclick="addTeacher()">+ 新建</button>
-      <button class="btn" style="border-color:#7a1d1d;" onclick="deleteTeacher()">删除</button>
-      <button class="btn btn-gold" onclick="toggleDrawer(true)">📜 名单管理</button>
+      <button class="btn" id="btnAddTeacher" onclick="addTeacher()">+ 新建</button>
+      <button class="btn" id="btnDeleteTeacher" style="border-color:#7a1d1d;" onclick="deleteTeacher()">删除</button>
+      <button class="btn btn-gold" onclick="toggleDrawer(true)">📜 选择名单</button>
     </div>
   </header>
   <main>
@@ -67,10 +67,11 @@
     <div id="auctionGrid" class="auction-grid"></div>
   </main>
   <div class="drawer" id="drawer">
-    <div class="drawer-header"><div class="drawer-title">📜 学生名单管理</div><button class="drawer-close" onclick="toggleDrawer(false)">✕</button></div>
-    <p style="font-size:14px;color:#b89761;">每行一个学生姓名（或逗号、空格隔开）：</p>
+    <div class="drawer-header"><div class="drawer-title">📜 学生名单勾选</div><button class="drawer-close" onclick="toggleDrawer(false)">✕</button></div>
+    <div id="yuboRosterMount" style="display:none;flex:1;overflow-y:auto;"></div>
+    <p id="legacyHint" style="font-size:14px;color:#b89761;">每行一个学生姓名（或逗号、空格隔开）：</p>
     <textarea id="nameInput" style="flex:1;font-size:16px;"></textarea>
-    <button class="btn btn-gold" style="padding:12px;" onclick="saveNamesAndReload()">💾 保存名单并打乱装盒</button>
+    <button class="btn btn-gold" style="padding:12px;" onclick="saveNamesAndReload()">💾 应用勾选名单并装盒</button>
   </div>
   <div class="modal-backdrop" id="revealModal" onclick="closeModal()">
     <div class="reveal-card" onclick="event.stopPropagation()">
@@ -78,6 +79,7 @@
       <button class="btn btn-gold" style="padding:12px 48px;font-size:18px;" onclick="closeModal()">确定</button>
     </div>
   </div>
+  <script src="yubo-rollcall-roster.js"></script>
   <script>
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     function playGavelSound() { try { if (audioCtx.state === 'suspended') audioCtx.resume(); const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(140, audioCtx.currentTime); o.frequency.exponentialRampToValueAtTime(30, audioCtx.currentTime + 0.25); g.gain.setValueAtTime(0.8, audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.3); o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + 0.3); } catch{} }
@@ -91,24 +93,80 @@
     }
     (function loop() { ctx.clearRect(0, 0, width, height); for (let i = explosionParticles.length - 1; i >= 0; i--) { const p = explosionParticles[i]; p.x += p.vx; p.y += p.vy; p.vy += p.gravity; p.vx *= 0.96; p.alpha -= p.decay; if (p.alpha <= 0) { explosionParticles.splice(i, 1); continue; } ctx.save(); ctx.globalAlpha = p.alpha; ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, p.size, p.size); ctx.restore(); } requestAnimationFrame(loop); })();
     const STORAGE_KEY = 'blind_system_teachers_v2', CURRENT_KEY = 'blind_system_current_v2'; let appData = {}, currentTeacher = '', boxList = [];
+    let yuboStore = null;
     window.onload = () => {
+      const yuboData = window.YuboRollcallRoster ? window.YuboRollcallRoster.loadYuboClasses() : null;
+      if (yuboData && yuboData.classes.length) {
+        yuboStore = window.YuboRollcallRoster.createSessionStore(yuboData);
+        document.getElementById('btnAddTeacher').style.display = 'none';
+        document.getElementById('btnDeleteTeacher').style.display = 'none';
+        document.getElementById('legacyHint').style.display = 'none';
+        document.getElementById('nameInput').style.display = 'none';
+        document.getElementById('yuboRosterMount').style.display = 'block';
+        refreshTeacherSelect();
+        renderYuboChecklist();
+        buildBoxes();
+        return;
+      }
       try { appData = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; currentTeacher = localStorage.getItem(CURRENT_KEY) || ''; } catch { appData = {}; }
       if (!Object.keys(appData).length) { appData['主讲老师'] = ['令狐冲','东方不败','任盈盈','风清扬','林平之','岳灵珊','左冷禅','莫大先生']; currentTeacher = '主讲老师'; }
       if (!appData[currentTeacher]) currentTeacher = Object.keys(appData)[0];
       saveLocalStorage(); refreshTeacherSelect(); loadCurrentTeacherNames(); buildBoxes();
     };
-    function saveLocalStorage() { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); localStorage.setItem(CURRENT_KEY, currentTeacher); }
-    function refreshTeacherSelect() { const s = document.getElementById('teacherSelect'); s.innerHTML = ''; Object.keys(appData).forEach(t => { const o = document.createElement('option'); o.value = t; o.textContent = t; if (t === currentTeacher) o.selected = true; s.appendChild(o); }); }
-    function addTeacher() { const n = prompt('请输入新教师姓名或班级：'); if (!n || !n.trim() || appData[n.trim()]) return; appData[n.trim()] = []; currentTeacher = n.trim(); saveLocalStorage(); refreshTeacherSelect(); loadCurrentTeacherNames(); buildBoxes(); }
-    function deleteTeacher() { if (Object.keys(appData).length <= 1) return alert('至少保留一个账号！'); if (!confirm(`删除【${currentTeacher}】？`)) return; delete appData[currentTeacher]; currentTeacher = Object.keys(appData)[0]; saveLocalStorage(); refreshTeacherSelect(); loadCurrentTeacherNames(); buildBoxes(); }
-    function switchTeacher() { currentTeacher = document.getElementById('teacherSelect').value; saveLocalStorage(); loadCurrentTeacherNames(); buildBoxes(); }
-    function loadCurrentTeacherNames() { document.getElementById('nameInput').value = (appData[currentTeacher] || []).join('\n'); }
-    function saveNamesAndReload() { appData[currentTeacher] = document.getElementById('nameInput').value.split(/[\n,，\s]+/).map(s => s.trim()).filter(Boolean); saveLocalStorage(); toggleDrawer(false); buildBoxes(); }
-    function toggleDrawer(o) { document.getElementById('drawer').classList.toggle('open', o); }
+    function getCurrentNames() { return yuboStore ? yuboStore.getSelectedNames() : (appData[currentTeacher] || []); }
+    function renderYuboChecklist() {
+      if (!yuboStore) return;
+      window.YuboRollcallRoster.renderChecklistPanel(document.getElementById('yuboRosterMount'), {
+        store: yuboStore,
+        theme: 'gold',
+        showClassSelect: false,
+        maxHeight: 'calc(100vh - 300px)',
+        onChange: () => { refreshTeacherSelect(); }
+      });
+    }
+    function saveLocalStorage() { if (yuboStore) return; localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); localStorage.setItem(CURRENT_KEY, currentTeacher); }
+    function refreshTeacherSelect() {
+      const s = document.getElementById('teacherSelect'); s.innerHTML = '';
+      if (yuboStore) {
+        const curId = yuboStore.getActiveClassId();
+        yuboStore.classes.forEach(c => {
+          const cnt = yuboStore.getCounts(c.id);
+          const o = document.createElement('option');
+          o.value = c.id;
+          o.textContent = `${c.name} (${cnt.totalSelected}/${cnt.totalAvailable})`;
+          if (c.id === curId) o.selected = true;
+          s.appendChild(o);
+        });
+        return;
+      }
+      Object.keys(appData).forEach(t => { const o = document.createElement('option'); o.value = t; o.textContent = t; if (t === currentTeacher) o.selected = true; s.appendChild(o); });
+    }
+    function addTeacher() { if (yuboStore) return; const n = prompt('请输入新教师姓名或班级：'); if (!n || !n.trim() || appData[n.trim()]) return; appData[n.trim()] = []; currentTeacher = n.trim(); saveLocalStorage(); refreshTeacherSelect(); loadCurrentTeacherNames(); buildBoxes(); }
+    function deleteTeacher() { if (yuboStore) return; if (Object.keys(appData).length <= 1) return alert('至少保留一个账号！'); if (!confirm(`删除【${currentTeacher}】？`)) return; delete appData[currentTeacher]; currentTeacher = Object.keys(appData)[0]; saveLocalStorage(); refreshTeacherSelect(); loadCurrentTeacherNames(); buildBoxes(); }
+    function switchTeacher() {
+      if (yuboStore) {
+        yuboStore.setActiveClass(document.getElementById('teacherSelect').value);
+        refreshTeacherSelect();
+        renderYuboChecklist();
+        buildBoxes();
+        return;
+      }
+      currentTeacher = document.getElementById('teacherSelect').value; saveLocalStorage(); loadCurrentTeacherNames(); buildBoxes();
+    }
+    function loadCurrentTeacherNames() { if (yuboStore) { renderYuboChecklist(); return; } document.getElementById('nameInput').value = (appData[currentTeacher] || []).join('\n'); }
+    function saveNamesAndReload() {
+      if (yuboStore) { refreshTeacherSelect(); toggleDrawer(false); buildBoxes(); return; }
+      appData[currentTeacher] = document.getElementById('nameInput').value.split(/[\n,，\s]+/).map(s => s.trim()).filter(Boolean); saveLocalStorage(); toggleDrawer(false); buildBoxes();
+    }
+    function toggleDrawer(o) { if (o && yuboStore) renderYuboChecklist(); document.getElementById('drawer').classList.toggle('open', o); }
     function shuffleArray(a) { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; }
     function buildBoxes() {
-      const names = appData[currentTeacher] || [], c = document.getElementById('auctionGrid'); c.innerHTML = '';
-      if (!names.length) { c.innerHTML = `<div class="empty-state">暂无名单，请点击右上角【📜 名单管理】录入学生姓名。</div>`; updateStats(); return; }
+      const names = getCurrentNames(), c = document.getElementById('auctionGrid'); c.innerHTML = '';
+      boxList = [];
+      if (!names.length) {
+        c.innerHTML = `<div class="empty-state">${yuboStore ? '默认未勾选学生，请点击右上角【📜 选择名单】勾选或点「全选」。' : '暂无名单，请点击右上角【📜 选择名单】录入学生姓名。'}</div>`;
+        updateStats(); return;
+      }
       boxList = shuffleArray(names).map((name, idx) => ({ id: idx + 1, name, opened: false }));
       boxList.forEach((b, i) => {
         const el = document.createElement('div'); el.className = 'lot-box'; el.id = `lot-box-${i}`; el.onclick = () => triggerOpenBox(i);

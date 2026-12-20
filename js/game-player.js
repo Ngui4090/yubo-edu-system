@@ -4,11 +4,34 @@ import { formatDuration } from './config.js';
 
 let activeSession = null;
 
+function syncRollcallRosterSnapshot() {
+  try {
+    const db = window.classroomDatabase;
+    if (!db || !Array.isArray(db.classesList)) return;
+    const snapshot = {
+      updatedAt: Date.now(),
+      currentClass: db.currentClass || (db.classesList[0] && db.classesList[0].id) || '',
+      classesList: db.classesList.map(c => ({ id: c.id, name: c.name })),
+      classes: {}
+    };
+    db.classesList.forEach(c => {
+      const list = Array.isArray(db[c.id]) ? db[c.id] : [];
+      snapshot.classes[c.id] = list
+        .filter(s => s && s.name)
+        .map(s => ({ uid: s.uid || '', name: String(s.name).trim(), grade: s.grade || '' }));
+    });
+    localStorage.setItem('yubo_rollcall_roster_cache_v1', JSON.stringify(snapshot));
+  } catch {}
+}
+
 export function launchGameOrTool(item, currentUser, onCloseCallback) {
   closePlayer();
 
   const isStudent = currentUser && currentUser.role === 'student';
   const isStudentTracking = isStudent && !item.noTrack;
+  if (!isStudent && item.url && String(item.url).includes('tools/')) {
+    syncRollcallRosterSnapshot();
+  }
   let launchUrl = item.url;
   if (isStudent && launchUrl && (launchUrl.includes('delta-scholar-ops') || launchUrl.includes('shopkeeper-math-2026') || launchUrl.includes('starlight-multiplication') || launchUrl.includes('math-mine-quest') || launchUrl.includes('malay-whack-a-mole') || launchUrl.includes('word-escape-chase'))) {
     try {

@@ -70,8 +70,8 @@
 </head>
 <body>
   <header>
-    <div class="title-area"><div class="title">🛸 星际点名器</div><div class="current-class-badge" id="current-class-label" onclick="openClassManager()">📁 默认班级</div><div class="status-badge" id="status-info">空中悬浮: 0 / 3 人</div></div>
-    <div class="btn-group"><button class="btn-setting" onclick="openClassManager()">🏫 班级管理</button><button class="btn-setting" onclick="openSettings()">📝 编辑学生名单</button><button id="start-btn" onclick="startAlienAttack()">🚀 召唤飞船点名！</button></div>
+    <div class="title-area"><div class="title">🛸 星际点名器</div><div class="current-class-badge" id="current-class-label" onclick="openSettings()">📁 读取班级中...</div><div class="status-badge" id="status-info">空中悬浮: 0 / 3 人</div></div>
+    <div class="btn-group"><button class="btn-setting" id="btn-class-mgr" onclick="openClassManager()">🏫 班级管理</button><button class="btn-setting" onclick="openSettings()">📋 选择名单</button><button id="start-btn" onclick="startAlienAttack()">🚀 召唤飞船点名！</button></div>
   </header>
   <main id="world">
     <div class="moon"></div><div class="city-layer" id="city-layer"></div><div class="ground"><div class="ground-line"></div></div>
@@ -80,21 +80,40 @@
       <div id="tractor-beam"></div>
     </div>
     <div id="winner-modal"><div class="tagline">🎯 目标已被光束捕获</div><div class="lucky-name" id="winner-name">学生名字</div></div>
+    <div id="empty-roster-hint" style="display:none;position:absolute;top:42%;left:50%;transform:translate(-50%,-50%);z-index:25;background:rgba(10,16,30,0.86);border:2px dashed #00ffcc;border-radius:18px;padding:22px 32px;text-align:center;color:#e2e8f0;max-width:440px;">
+      <div style="font-size:18px;font-weight:800;color:#00ffcc;margin-bottom:8px;">📋 尚未勾选本轮学生</div>
+      <div style="font-size:14px;margin-bottom:14px;color:#cbd5e1;">默认不勾选，请点击下方按钮选择要参与点名的学生（也可一键全选或临时添加）。</div>
+      <button onclick="openSettings()">📋 去勾选学生名单</button>
+    </div>
   </main>
-  <div class="modal-overlay" id="settings-modal"><div class="modal-box"><h3 style="color:#00ffcc;" id="edit-modal-title">📝 编辑当前班级名单</h3><textarea id="name-input-area" placeholder="张伟 李华 王芳 赵敏..."></textarea><div style="display:flex;justify-content:flex-end;gap:10px;"><button class="btn-setting" onclick="closeModal('settings-modal')">取消</button><button onclick="saveCurrentClassNames()">保存到本地</button></div></div></div>
+  <div class="modal-overlay" id="settings-modal"><div class="modal-box" style="max-width:600px;"><h3 style="color:#00ffcc;margin-bottom:12px;" id="edit-modal-title">📋 选择本轮点名学生</h3><div id="yubo-roster-mount" style="margin-bottom:14px;"></div><textarea id="name-input-area" placeholder="张伟 李华 王芳 赵敏..." style="display:none;"></textarea><div style="display:flex;justify-content:flex-end;gap:10px;"><button class="btn-setting" onclick="closeModal('settings-modal')">取消</button><button onclick="saveCurrentClassNames()">✅ 应用勾选名单</button></div></div></div>
   <div class="modal-overlay" id="class-modal"><div class="modal-box" style="max-width:580px;"><h3 style="color:#00ffcc;margin-bottom:12px;">🏫 本地班级/账号管理</h3><div id="class-list-container" style="max-height:220px;overflow-y:auto;margin-bottom:15px;"></div><div style="background:#090e18;padding:15px;border-radius:12px;border:1px dashed rgba(0,255,204,0.3);"><h4 style="font-size:14px;margin-bottom:8px;">➕ 创建新班级</h4><input type="text" id="new-class-name" placeholder="例如：六年级二班" style="margin:0 0 10px 0;"><button onclick="createNewClass()" style="width:100%;">确认创建并切换</button></div><div style="display:flex;justify-content:flex-end;margin-top:15px;"><button class="btn-setting" onclick="closeModal('class-modal')">关闭面板</button></div></div></div>
+  <script src="yubo-rollcall-roster.js"></script>
   <script>
     const STORAGE_KEY_CLASSES = "ufo_picker_classes_v1", STORAGE_KEY_CURRENT = "ufo_picker_current_class_v1";
     let classesData = {}, currentClassName = "默认班级", students = [], characters = [], capturedQueue = [], isAttacking = false, audioCtx = null;
+    let yuboStore = null, yuboPanel = null;
     const shirtColors = ['#ff4757','#2ed573','#1e90ff','#ffa502','#9b59b6','#00d2d3','#ff6b81','#e056fd'], panicEmotions = ['😱','⚡','💦','🏃','❗'], chillEmotions = ['🫠','😴','🍵','🕶️','✨'];
     function initLocalStorage() {
+      const yuboData = window.YuboRollcallRoster ? window.YuboRollcallRoster.loadYuboClasses() : null;
+      if (yuboData && yuboData.classes.length) {
+        yuboStore = window.YuboRollcallRoster.createSessionStore(yuboData);
+        document.getElementById('btn-class-mgr').style.display = 'none';
+        students = yuboStore.getSelectedNames();
+        updateYuboBadge();
+        return;
+      }
       try { classesData = JSON.parse(localStorage.getItem(STORAGE_KEY_CLASSES)) || {}; } catch { classesData = {}; }
       if (!Object.keys(classesData).length) classesData["默认班级"] = ["张伟","王芳","李强","赵敏","刘洋","陈静","杨光","周杰","黄勇","吴桐","小明","小红"];
       const sc = localStorage.getItem(STORAGE_KEY_CURRENT);
       currentClassName = (sc && classesData[sc]) ? sc : Object.keys(classesData)[0];
       students = classesData[currentClassName]; persistData();
     }
-    function persistData() { localStorage.setItem(STORAGE_KEY_CLASSES, JSON.stringify(classesData)); localStorage.setItem(STORAGE_KEY_CURRENT, currentClassName); document.getElementById('current-class-label').innerText = `📁 ${currentClassName}`; }
+    function updateYuboBadge() {
+      if (!yuboStore) return;
+      document.getElementById('current-class-label').innerText = `📁 ${yuboStore.getActiveLabel()}`;
+    }
+    function persistData() { if (yuboStore) { updateYuboBadge(); return; } localStorage.setItem(STORAGE_KEY_CLASSES, JSON.stringify(classesData)); localStorage.setItem(STORAGE_KEY_CURRENT, currentClassName); document.getElementById('current-class-label').innerText = `📁 ${currentClassName}`; }
     function initAudio() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
     function playSound(type) {
       if (!audioCtx) return; const now = audioCtx.currentTime;
@@ -118,6 +137,8 @@
     }
     function createCharacters() {
       const world = document.getElementById('world'); document.querySelectorAll('.character').forEach(el => el.remove()); characters = []; capturedQueue = []; updateStatus();
+      const emptyHint = document.getElementById('empty-roster-hint');
+      if (emptyHint) emptyHint.style.display = students.length ? 'none' : 'block';
       students.forEach((name, idx) => {
         const el = document.createElement('div'); el.className = 'character walk'; el.style.setProperty('--shirt-color', shirtColors[idx % shirtColors.length]);
         const x = Math.random() * (window.innerWidth - 120) + 30, speed = (Math.random() * 0.7 + 0.6) * (Math.random() > 0.5 ? 1 : -1);
@@ -140,7 +161,7 @@
       setTimeout(() => { rc.el.classList.remove('released-falling'); rc.el.classList.add('walk'); rc.isAbducted = false; rc.speed = rc.normalSpeed; rc.el.querySelector('.emotion-icon').style.opacity = '0'; }, 1400);
     }
     function startAlienAttack() {
-      if (isAttacking) return; const avail = characters.filter(c => !c.isAbducted && !c.isFloating); if (!avail.length) return alert("地面上没有学生啦！");
+      if (isAttacking) return; const avail = characters.filter(c => !c.isAbducted && !c.isFloating); if (!avail.length) { openSettings(); return; }
       isAttacking = true; initAudio(); const startBtn = document.getElementById('start-btn'), ufo = document.getElementById('ufo-wrapper'), beam = document.getElementById('tractor-beam'), wm = document.getElementById('winner-modal');
       startBtn.disabled = true; wm.classList.remove('active'); beam.classList.remove('beaming');
       characters.forEach(c => { if (!c.isFloating) { c.isPanicking = true; c.speed = (c.speed > 0 ? 1 : -1) * (Math.random() * 3 + 3.8); c.el.classList.remove('walk'); c.el.classList.add('panic'); } });
@@ -169,7 +190,7 @@
       }
     }
     function realignFloatingStudents() { [0.25, 0.5, 0.75].forEach((s, i) => { if (capturedQueue[i]) capturedQueue[i].el.style.left = (window.innerWidth * s - 35) + 'px'; }); }
-    function openClassManager() { if (!isAttacking) { renderClassList(); document.getElementById('class-modal').classList.add('active'); } }
+    function openClassManager() { if (yuboStore) { openSettings(); return; } if (!isAttacking) { renderClassList(); document.getElementById('class-modal').classList.add('active'); } }
     function renderClassList() {
       const c = document.getElementById('class-list-container'); c.innerHTML = '';
       Object.keys(classesData).forEach(cn => {
@@ -181,8 +202,40 @@
     function switchClass(cn) { if (classesData[cn]) { currentClassName = cn; students = classesData[cn]; persistData(); closeModal('class-modal'); createCharacters(); document.getElementById('ufo-wrapper').style.top = '-200px'; document.getElementById('winner-modal').classList.remove('active'); } }
     function createNewClass() { const n = document.getElementById('new-class-name').value.trim(); if (!n || classesData[n]) return alert('名称无效或已存在！'); classesData[n] = ["同学A","同学B","同学C","同学D"]; document.getElementById('new-class-name').value = ''; switchClass(n); }
     function deleteClass(cn) { if (Object.keys(classesData).length <= 1) return; if (confirm(`删除班级 "${cn}"？`)) { delete classesData[cn]; if (currentClassName === cn) { currentClassName = Object.keys(classesData)[0]; students = classesData[currentClassName]; } persistData(); renderClassList(); createCharacters(); } }
-    function openSettings() { if (!isAttacking) { document.getElementById('edit-modal-title').innerText = `📝 编辑【${currentClassName}】学生名单`; document.getElementById('name-input-area').value = students.join(' '); document.getElementById('settings-modal').classList.add('active'); } }
-    function saveCurrentClassNames() { const p = document.getElementById('name-input-area').value.split(/[\n,，\s]+/).map(s => s.trim()).filter(Boolean); if (!p.length) return alert('名单不能为空！'); students = p; classesData[currentClassName] = students; persistData(); closeModal('settings-modal'); createCharacters(); }
+    function openSettings() {
+      if (isAttacking) return;
+      if (yuboStore) {
+        document.getElementById('edit-modal-title').innerText = '📋 选择本轮点名学生（默认不勾选）';
+        document.getElementById('name-input-area').style.display = 'none';
+        const mount = document.getElementById('yubo-roster-mount');
+        mount.style.display = 'block';
+        yuboPanel = window.YuboRollcallRoster.renderChecklistPanel(mount, {
+          store: yuboStore,
+          theme: 'neon',
+          showClassSelect: true,
+          maxHeight: '250px'
+        });
+        document.getElementById('settings-modal').classList.add('active');
+        return;
+      }
+      document.getElementById('yubo-roster-mount').style.display = 'none';
+      document.getElementById('name-input-area').style.display = 'block';
+      document.getElementById('edit-modal-title').innerText = `📝 编辑【${currentClassName}】学生名单`;
+      document.getElementById('name-input-area').value = students.join(' ');
+      document.getElementById('settings-modal').classList.add('active');
+    }
+    function saveCurrentClassNames() {
+      if (yuboStore) {
+        students = yuboStore.getSelectedNames();
+        updateYuboBadge();
+        closeModal('settings-modal');
+        createCharacters();
+        document.getElementById('ufo-wrapper').style.top = '-200px';
+        document.getElementById('winner-modal').classList.remove('active');
+        return;
+      }
+      const p = document.getElementById('name-input-area').value.split(/[\n,，\s]+/).map(s => s.trim()).filter(Boolean); if (!p.length) return alert('名单不能为空！'); students = p; classesData[currentClassName] = students; persistData(); closeModal('settings-modal'); createCharacters();
+    }
     function closeModal(id) { document.getElementById(id).classList.remove('active'); }
     window.addEventListener('resize', () => { buildCity(); realignFloatingStudents(); });
     window.onload = () => { initLocalStorage(); buildCity(); createCharacters(); gameLoop(); };

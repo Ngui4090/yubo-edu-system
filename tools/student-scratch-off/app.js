@@ -118,6 +118,7 @@
   }
 
   function saveState() {
+    if (yuboStore) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
@@ -765,13 +766,42 @@
     if (playAudio) playShuffleSound();
   }
 
+  // ---------------- Yubo Roster Bridge ----------------
+  const yuboData = (window.YuboRollcallRoster && typeof window.YuboRollcallRoster.loadYuboClasses === "function")
+    ? window.YuboRollcallRoster.loadYuboClasses()
+    : null;
+  const yuboStore = (yuboData && Array.isArray(yuboData.classes) && yuboData.classes.length)
+    ? window.YuboRollcallRoster.createSessionStore(yuboData)
+    : null;
+  const yuboRosterMount = document.getElementById("yubo-roster-mount");
+  const legacyEditorHead = document.getElementById("legacy-editor-head");
+  const legacyEditorTools = document.getElementById("legacy-editor-tools");
+
+  function renderYuboChecklist() {
+    if (!yuboStore || !yuboRosterMount) return;
+    window.YuboRollcallRoster.renderChecklistPanel(yuboRosterMount, {
+      store: yuboStore,
+      theme: "cream",
+      showClassSelect: false,
+      maxHeight: "260px",
+      onChange: () => {
+        refreshClassSelect();
+      },
+    });
+  }
+
   // ---------------- Roster Modal ----------------
   function refreshClassSelect() {
     classSelect.innerHTML = "";
     state.classes.forEach((cls) => {
       const opt = document.createElement("option");
       opt.value = cls.id;
-      opt.textContent = `${cls.name} (${cls.names.length}人)`;
+      if (yuboStore) {
+        const cnt = yuboStore.getCounts(cls.id);
+        opt.textContent = `${cls.name} (已选 ${cnt.totalSelected}/${cnt.totalAvailable})`;
+      } else {
+        opt.textContent = `${cls.name} (${cls.names.length}人)`;
+      }
       if (cls.id === state.activeClassId) opt.selected = true;
       classSelect.appendChild(opt);
     });
@@ -794,9 +824,21 @@
   function openRosterModal() {
     const cls = getActiveClass();
     refreshClassSelect();
-    rosterTextarea.value = cls ? cls.names.join("\n") : "";
+    if (yuboStore) {
+      if (legacyEditorHead) legacyEditorHead.style.display = "none";
+      if (legacyEditorTools) legacyEditorTools.style.display = "none";
+      rosterTextarea.style.display = "none";
+      dedupeNoteEl.classList.add("hidden");
+      btnNewClass.style.display = "none";
+      btnRenameClass.style.display = "none";
+      btnDeleteClass.style.display = "none";
+      if (yuboRosterMount) yuboRosterMount.style.display = "block";
+      renderYuboChecklist();
+    } else {
+      rosterTextarea.value = cls ? cls.names.join("\n") : "";
+      updateParsedCount();
+    }
     chkShowNumbers.checked = !!state.settings.showNumbers;
-    updateParsedCount();
     modalEl.classList.remove("hidden");
   }
 
@@ -806,7 +848,7 @@
 
   function applyRosterModal() {
     const cls = getActiveClass();
-    const list = parseNames(rosterTextarea.value);
+    const list = yuboStore ? yuboStore.getSelectedNames() : parseNames(rosterTextarea.value);
     cls.names = list;
     state.settings.showNumbers = chkShowNumbers.checked;
     saveState();
@@ -879,6 +921,13 @@
     });
 
     classSelect.addEventListener("change", () => {
+      if (yuboStore) {
+        state.activeClassId = classSelect.value;
+        yuboStore.setActiveClass(state.activeClassId);
+        renderYuboChecklist();
+        refreshClassSelect();
+        return;
+      }
       const prev = getActiveClass();
       if (prev) prev.names = parseNames(rosterTextarea.value);
       state.activeClassId = classSelect.value;
@@ -928,6 +977,14 @@
 
   // ---------------- Init ----------------
   function init() {
+    if (yuboStore) {
+      state.classes = yuboStore.classes.map((c) => ({ id: c.id, name: c.name, names: [] }));
+      state.activeClassId = yuboStore.getActiveClassId();
+      const emptyTitle = document.getElementById("empty-title");
+      const emptyDesc = document.getElementById("empty-desc");
+      if (emptyTitle) emptyTitle.textContent = "尚未勾选本轮学生";
+      if (emptyDesc) emptyDesc.textContent = "默认不勾选，请点击「去勾选学生名单」选择学生（支持一键全选或临时添加）！";
+    }
     soundIcon.textContent = state.settings.sound ? "🔊" : "🔇";
     btnSound.setAttribute("aria-pressed", String(state.settings.sound));
     resizeFxCanvas();

@@ -29,8 +29,8 @@
 </head>
 <body>
   <div class="toolbar">
-    <div class="toolbar-group"><label style="font-size:14px;font-weight:bold;color:#ffeaa7;">当前班级:</label><select id="accountSelect" onchange="changeAccount(this.value)"></select><button class="btn btn-secondary" onclick="openModal('newAccountModal')">+ 新建班级</button><button class="btn btn-danger" onclick="deleteAccount()">删除</button></div>
-    <div class="toolbar-group"><button class="sound-toggle" onclick="toggleAudio()" id="soundBtn">🔊</button><button class="btn btn-secondary" onclick="openRosterModal()">📝 名单设置</button><button class="btn" onclick="resetGame()">🔄 重置矿洞</button></div>
+    <div class="toolbar-group"><label style="font-size:14px;font-weight:bold;color:#ffeaa7;">当前班级:</label><select id="accountSelect" onchange="changeAccount(this.value)"></select><button class="btn btn-secondary" id="btnNewClass" onclick="openModal('newAccountModal')">+ 新建班级</button><button class="btn btn-danger" id="btnDeleteClass" onclick="deleteAccount()">删除</button></div>
+    <div class="toolbar-group"><button class="sound-toggle" onclick="toggleAudio()" id="soundBtn">🔊</button><button class="btn btn-secondary" onclick="openRosterModal()">📋 名单设置</button><button class="btn" onclick="resetGame()">🔄 重置矿洞</button></div>
   </div>
   <div class="game-box" id="gameBox">
     <canvas id="canvas" width="1000" height="640"></canvas>
@@ -38,35 +38,85 @@
   </div>
   <p style="margin-top:10px;font-size:14px;color:#94a3b8;">🎮 按 <b>【空格键】</b> 或 <b>【点击画面】</b> 抓取正在移动的学生矿石！</p>
   <div class="dialog-overlay" id="newAccountModal"><div class="dialog-box"><h3>新建班级</h3><input type="text" id="newAccountName" placeholder="例如：高二(1)班" maxlength="15"><div class="dialog-actions"><button class="btn btn-secondary" onclick="closeModal('newAccountModal')">取消</button><button class="btn" onclick="createAccount()">创建</button></div></div></div>
-  <div class="dialog-overlay" id="editRosterModal"><div class="dialog-box"><h3>编辑学生名单</h3><textarea id="rosterTextarea" placeholder="张三&#10;李四"></textarea><div class="dialog-actions"><button class="btn btn-secondary" onclick="closeModal('editRosterModal')">取消</button><button class="btn" onclick="saveRoster()">保存</button></div></div></div>
+  <div class="dialog-overlay" id="editRosterModal"><div class="dialog-box" style="width:580px;max-width:94vw;"><h3 id="rosterModalTitle">📋 选择本轮点名学生</h3><div id="yuboRosterMount" style="display:none;"></div><textarea id="rosterTextarea" placeholder="张三&#10;李四"></textarea><div class="dialog-actions"><button class="btn btn-secondary" onclick="closeModal('editRosterModal')">取消</button><button class="btn" onclick="saveRoster()">✅ 应用勾选并重置矿洞</button></div></div></div>
+  <script src="yubo-rollcall-roster.js"></script>
   <script>
     const AudioSys = { ctx: null, muted: false, init() { if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)(); }, tone(f, t, d, v = 0.2) { if (this.muted) return; this.init(); try { const o = this.ctx.createOscillator(), g = this.ctx.createGain(); o.type = t; o.frequency.setValueAtTime(f, this.ctx.currentTime); g.gain.setValueAtTime(v, this.ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + d); o.connect(g); g.connect(this.ctx.destination); o.start(); o.stop(this.ctx.currentTime + d); } catch{} }, launch() { this.tone(240, 'sawtooth', 0.25, 0.15); }, hit() { this.tone(550, 'triangle', 0.15, 0.3); }, win() { [330,392,493,659,784].forEach((f,i)=>setTimeout(()=>this.tone(f,'sine',0.25,0.2),i*90)); } };
     function toggleAudio() { AudioSys.muted = !AudioSys.muted; document.getElementById('soundBtn').innerText = AudioSys.muted ? '🔇' : '🔊'; }
     const STORAGE_KEY = 'GOLD_MINER_DYNAMIC_DB'; let appData = { current: '初二(3)班', classes: { '初二(3)班': ['陈伟','林静','张子豪','王雨桐','刘博文','杨乐乐','孙泽','赵子萱','周雨','吴天宇','郑浩','冯晓','郭嘉','韩梅梅','李雷'] } };
-    function loadData() { try { const d = JSON.parse(localStorage.getItem(STORAGE_KEY)); if (d && d.classes) appData = d; } catch {} renderSelect(); }
-    function saveData() { localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); }
-    function renderSelect() { const s = document.getElementById('accountSelect'); s.innerHTML = ''; Object.keys(appData.classes).forEach(c => { const o = document.createElement('option'); o.value = c; o.innerText = c; if (c === appData.current) o.selected = true; s.appendChild(o); }); }
-    function changeAccount(v) { appData.current = v; saveData(); resetGame(); }
+    let yuboStore = null;
+    function getCurrentRoster() { return yuboStore ? yuboStore.getSelectedNames() : (appData.classes[appData.current] || []); }
+    function loadData() {
+      const yuboData = window.YuboRollcallRoster ? window.YuboRollcallRoster.loadYuboClasses() : null;
+      if (yuboData && yuboData.classes.length) {
+        yuboStore = window.YuboRollcallRoster.createSessionStore(yuboData);
+        document.getElementById('btnNewClass').style.display = 'none';
+        document.getElementById('btnDeleteClass').style.display = 'none';
+        renderSelect();
+        return;
+      }
+      try { const d = JSON.parse(localStorage.getItem(STORAGE_KEY)); if (d && d.classes) appData = d; } catch {} renderSelect();
+    }
+    function saveData() { if (yuboStore) return; localStorage.setItem(STORAGE_KEY, JSON.stringify(appData)); }
+    function renderSelect() {
+      const s = document.getElementById('accountSelect'); s.innerHTML = '';
+      if (yuboStore) {
+        const curId = yuboStore.getActiveClassId();
+        yuboStore.classes.forEach(c => {
+          const cnt = yuboStore.getCounts(c.id);
+          const o = document.createElement('option');
+          o.value = c.id;
+          o.innerText = `${c.name} (${cnt.totalSelected}/${cnt.totalAvailable})`;
+          if (c.id === curId) o.selected = true;
+          s.appendChild(o);
+        });
+        return;
+      }
+      Object.keys(appData.classes).forEach(c => { const o = document.createElement('option'); o.value = c; o.innerText = c; if (c === appData.current) o.selected = true; s.appendChild(o); });
+    }
+    function changeAccount(v) { if (yuboStore) { yuboStore.setActiveClass(v); renderSelect(); resetGame(); return; } appData.current = v; saveData(); resetGame(); }
     function openModal(id) { document.getElementById(id).style.display = 'flex'; }
     function closeModal(id) { document.getElementById(id).style.display = 'none'; }
-    function createAccount() { const v = document.getElementById('newAccountName').value.trim(); if (!v || appData.classes[v]) return alert('名称无效或已存在'); appData.classes[v] = ['学生A','学生B','学生C']; appData.current = v; saveData(); renderSelect(); closeModal('newAccountModal'); resetGame(); }
-    function deleteAccount() { if (Object.keys(appData.classes).length <= 1) return alert('至少保留一个班级！'); if (confirm(`删除 ${appData.current}？`)) { delete appData.classes[appData.current]; appData.current = Object.keys(appData.classes)[0]; saveData(); renderSelect(); resetGame(); } }
-    function openRosterModal() { document.getElementById('rosterTextarea').value = (appData.classes[appData.current] || []).join('\n'); openModal('editRosterModal'); }
-    function saveRoster() { const a = document.getElementById('rosterTextarea').value.split(/[\n,，\s]+/).filter(x => x.trim()); if (!a.length) return alert('名单不能为空'); appData.classes[appData.current] = a; saveData(); closeModal('editRosterModal'); resetGame(); }
+    function createAccount() { if (yuboStore) return; const v = document.getElementById('newAccountName').value.trim(); if (!v || appData.classes[v]) return alert('名称无效或已存在'); appData.classes[v] = ['学生A','学生B','学生C']; appData.current = v; saveData(); renderSelect(); closeModal('newAccountModal'); resetGame(); }
+    function deleteAccount() { if (yuboStore) return; if (Object.keys(appData).length <= 1 && Object.keys(appData.classes).length <= 1) return alert('至少保留一个班级！'); if (confirm(`删除 ${appData.current}？`)) { delete appData.classes[appData.current]; appData.current = Object.keys(appData.classes)[0]; saveData(); renderSelect(); resetGame(); } }
+    function openRosterModal() {
+      if (yuboStore) {
+        document.getElementById('rosterModalTitle').textContent = '📋 选择本轮点名学生（默认不勾选）';
+        document.getElementById('rosterTextarea').style.display = 'none';
+        const mount = document.getElementById('yuboRosterMount');
+        mount.style.display = 'block';
+        window.YuboRollcallRoster.renderChecklistPanel(mount, {
+          store: yuboStore,
+          theme: 'wood',
+          showClassSelect: true,
+          maxHeight: '240px'
+        });
+        openModal('editRosterModal');
+        return;
+      }
+      document.getElementById('yuboRosterMount').style.display = 'none';
+      document.getElementById('rosterTextarea').style.display = 'block';
+      document.getElementById('rosterTextarea').value = (appData.classes[appData.current] || []).join('\n');
+      openModal('editRosterModal');
+    }
+    function saveRoster() {
+      if (yuboStore) { renderSelect(); closeModal('editRosterModal'); resetGame(); return; }
+      const a = document.getElementById('rosterTextarea').value.split(/[\n,，\s]+/).filter(x => x.trim()); if (!a.length) return alert('名单不能为空'); appData.classes[appData.current] = a; saveData(); closeModal('editRosterModal'); resetGame();
+    }
     const canvas = document.getElementById('canvas'), ctx = canvas.getContext('2d');
     const ORIGIN_X = 500, ORIGIN_Y = 85, MIN_LEN = 50, MAX_LEN = 680, GROUND_TOP = 100, SPAWN_MIN_Y = GROUND_TOP + (canvas.height - GROUND_TOP) * 0.25, SPAWN_MAX_Y = canvas.height - 35, SPAWN_MIN_X = 40, SPAWN_MAX_X = canvas.width - 40;
     let hook = { angle: 0, angleSpeed: 0.022, angleDir: 1, maxAngle: Math.PI / 2.25, length: MIN_LEN, state: 'SWING', baseSpeed: 13, target: null }, minerals = [], particles = [], isModalShowing = false;
     const TYPE_CONFIGS = { smallGold: { type: 'gold', r: 24, weight: 1.0, speedRange: [1.2, 2.0], color1: '#ffea00', color2: '#d48806', stroke: '#873800' }, medGold: { type: 'gold', r: 32, weight: 1.4, speedRange: [0.8, 1.4], color1: '#ffd700', color2: '#b86200', stroke: '#663000' }, bigGold: { type: 'gold', r: 42, weight: 2.2, speedRange: [0.4, 0.8], color1: '#e5a50a', color2: '#994400', stroke: '#4d1e00' }, diamond: { type: 'diamond', r: 22, weight: 0.6, speedRange: [2.0, 3.0], color1: '#9df9ff', color2: '#0077b6', stroke: '#023e8a' }, tntBag: { type: 'bag', r: 26, weight: 0.9, speedRange: [1.2, 2.2], color1: '#ff4d6d', color2: '#a4133c', stroke: '#590d22' } };
     function makeIrregularPolygon(r, n) { return Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2, rr = r * (0.85 + Math.random() * 0.3); return { x: Math.cos(a) * rr, y: Math.sin(a) * rr }; }); }
     function resetGame() {
-      const students = appData.classes[appData.current] || []; minerals = []; particles = []; hook.state = 'SWING'; hook.length = MIN_LEN; hook.target = null; isModalShowing = false; document.getElementById('resultModal').style.display = 'none';
+      const students = getCurrentRoster(); minerals = []; particles = []; hook.state = 'SWING'; hook.length = MIN_LEN; hook.target = null; isModalShowing = false; document.getElementById('resultModal').style.display = 'none';
       const keys = Object.keys(TYPE_CONFIGS);
       students.forEach((name, i) => {
         const cfg = TYPE_CONFIGS[keys[Math.floor(Math.random() * keys.length)]], sp = cfg.speedRange[0] + Math.random() * (cfg.speedRange[1] - cfg.speedRange[0]), ang = Math.random() * Math.PI * 2;
         minerals.push({ id: i, name, x: SPAWN_MIN_X + Math.random() * (SPAWN_MAX_X - SPAWN_MIN_X), y: SPAWN_MIN_Y + Math.random() * (SPAWN_MAX_Y - SPAWN_MIN_Y), vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, radius: cfg.r, weight: cfg.weight, type: cfg.type, color1: cfg.color1, color2: cfg.color2, stroke: cfg.stroke, polygon: makeIrregularPolygon(cfg.r, 8), active: true });
       });
     }
-    function shootHook() { if (hook.state === 'SWING' && !isModalShowing) { hook.state = 'SHOOT'; AudioSys.launch(); } }
+    function shootHook() { if (!minerals.some(m => m.active) && yuboStore) { openRosterModal(); return; } if (hook.state === 'SWING' && !isModalShowing) { hook.state = 'SHOOT'; AudioSys.launch(); } }
     function closeResultModal() { document.getElementById('resultModal').style.display = 'none'; isModalShowing = false; if (!minerals.some(m => m.active)) setTimeout(() => { alert('本轮所有同学都已点完！'); resetGame(); }, 200); }
     function drawLoop() {
       if (!isModalShowing) {
@@ -93,6 +143,12 @@
       ctx.beginPath(); ctx.moveTo(ORIGIN_X, ORIGIN_Y); ctx.lineTo(hx, hy); ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = 3; ctx.stroke();
       ctx.fillStyle = '#ffb703'; ctx.beginPath(); ctx.arc(ORIGIN_X, 65, 18, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#ffd166'; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'left'; ctx.fillText(`剩余学生: ${minerals.filter(m => m.active).length} 人`, 20, 32);
+      if (!minerals.length && yuboStore) {
+        ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(230, 290, 540, 82);
+        ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2; ctx.strokeRect(230, 290, 540, 82);
+        ctx.fillStyle = '#fff8e7'; ctx.font = 'bold 18px "Microsoft YaHei", sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('默认未勾选学生，请点击右上角【📋 名单设置】勾选或点「全选」', 500, 338);
+      }
       requestAnimationFrame(drawLoop);
     }
     window.addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); if (isModalShowing) closeResultModal(); else shootHook(); } });

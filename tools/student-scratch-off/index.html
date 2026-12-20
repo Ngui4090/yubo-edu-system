@@ -48,9 +48,9 @@
       <div id="card-grid" class="card-grid" role="list"></div>
       <div id="empty-state" class="empty-state hidden">
         <div class="empty-emoji">📝</div>
-        <h2>还没有学生名单哦</h2>
-        <p>点击右上角「名单管理」添加学生姓名，放多少人就会出现多少张刮刮乐！</p>
-        <button id="btn-empty-add" class="btn btn-primary btn-lg">去添加名单</button>
+        <h2 id="empty-title">还没有学生名单哦</h2>
+        <p id="empty-desc">点击右上角「名单管理」添加学生姓名，放多少人就会出现多少张刮刮乐！</p>
+        <button id="btn-empty-add" class="btn btn-primary btn-lg">去勾选学生名单</button>
       </div>
     </main>
 
@@ -84,7 +84,8 @@
 
       <!-- Names Textarea -->
       <div class="roster-editor">
-        <div class="editor-head">
+        <div id="yubo-roster-mount" style="display:none;"></div>
+        <div class="editor-head" id="legacy-editor-head">
           <label class="field-label" for="roster-textarea">学生名单（支持每行一个、逗号或空格分隔）</label>
           <span id="parsed-count" class="pill pill-count">已识别 0 人</span>
         </div>
@@ -94,7 +95,7 @@
           placeholder="例如：&#10;林小雨&#10;陈思远&#10;张子轩&#10;王若曦&#10;也可直接从 Excel 复制粘贴到这里"
           spellcheck="false"
         ></textarea>
-        <div class="editor-tools">
+        <div class="editor-tools" id="legacy-editor-tools">
           <button id="btn-dedupe" class="btn btn-soft btn-sm">去重</button>
           <button id="btn-sample" class="btn btn-soft btn-sm">载入示例 (16人)</button>
           <button id="btn-sample-big" class="btn btn-soft btn-sm">大班示例 (40人)</button>
@@ -119,6 +120,7 @@
   <!-- Quick inline toast -->
   <div id="toast" class="toast hidden" role="status"></div>
 
+  <script src="../yubo-rollcall-roster.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
