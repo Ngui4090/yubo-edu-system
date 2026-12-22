@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>课堂幸运扭蛋抓娃娃机</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <div class="bg-decor" aria-hidden="true">
+    <div class="bg-cloud cloud-1"></div>
+    <div class="bg-cloud cloud-2"></div>
+    <div class="bg-cloud cloud-3"></div>
+    <span class="bg-dot dot-1">✦</span>
+    <span class="bg-dot dot-2">●</span>
+    <span class="bg-dot dot-3">✦</span>
+    <span class="bg-dot dot-4">✧</span>
+  </div>
+
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-badge">🎮 课堂点名</span>
+        <h1>幸运扭蛋抓娃娃机</h1>
+      </div>
+
+      <div class="top-actions">
+        <div class="history-wrap">
+          <button class="status-pill" id="btn-history-toggle" type="button" title="查看本轮已抽中名单">
+            <span class="pill-dot"></span>
+            <span>剩余 <strong id="remaining-count">0</strong> / <span id="total-count">0</span> 人</span>
+            <span class="pill-picked" id="picked-pill-count">已答 0</span>
+          </button>
+
+          <div class="history-popover" id="history-popover" hidden>
+            <div class="popover-head">
+              <strong>✨ 本轮已抽中名单</strong>
+              <button class="link-btn" id="btn-reset-round" type="button">重置本轮</button>
+            </div>
+            <div class="picked-list" id="picked-list">
+              <p class="empty-tip">还没有抽中同学～</p>
+            </div>
+          </div>
+        </div>
+
+        <button class="icon-btn" id="btn-mute" type="button" aria-label="切换静音" title="开启/关闭音效">
+          <span id="mute-icon">🔊</span>
+          <span id="mute-label">音效开</span>
+        </button>
+
+        <button class="icon-btn primary-tint" id="btn-open-settings" type="button" title="学生名单与设置">
+          <span>📋</span>
+          <span id="btn-settings-label">名单设置</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="stage">
+      <div class="machine-wrap">
+        <img src="assets/bunny.png" alt="小黄机器人" class="machine-bunny" />
+
+        <div class="claw-machine" id="claw-machine">
+          <div class="machine-roof">
+            <div class="marquee-box">
+              <div class="bulbs" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span><span></span>
+                <span></span><span></span>
+              </div>
+              <div class="marquee-title">
+                <span class="marquee-star">★</span>
+                <span>LUCKY CLAW</span>
+                <span class="marquee-star">★</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="glass-cabinet" id="glass-cabinet">
+            <canvas id="machine-canvas"></canvas>
+
+            <div class="empty-roster-overlay" id="empty-roster-overlay" hidden>
+              <div class="empty-roster-card">
+                <p class="empty-roster-title">已连接育博统一班级名单</p>
+                <p class="empty-roster-sub">请先勾选要参与本轮点名的学生，扭蛋就会自动掉进抓娃娃机～</p>
+                <button class="save-btn" id="btn-empty-open-roster" type="button">📋 打开班级名单勾选</button>
+              </div>
+            </div>
+
+            <div class="slip-toast" id="slip-toast" role="status" aria-live="polite" hidden>
+              <span class="toast-emoji">🤭</span>
+              <span id="slip-toast-text">哎呀手滑了！重新抓！</span>
+            </div>
+
+            <div class="glass-sheen" aria-hidden="true"></div>
+          </div>
+
+          <div class="control-deck">
+            <div class="deck-controls-left">
+              <button class="dir-btn" id="btn-move-left" type="button" aria-label="向左移动机械爪">◀</button>
+
+              <div class="joystick-zone" id="joystick-zone" role="slider" aria-label="左右拖动摇杆控制机械爪" title="左右拖动摇杆瞄准扭蛋">
+                <div class="joystick-base"></div>
+                <img src="assets/joystick.png" alt="" class="joystick-img" id="joystick-img" draggable="false" />
+              </div>
+
+              <button class="dir-btn" id="btn-move-right" type="button" aria-label="向右移动机械爪">▶</button>
+
+              <button class="shuffle-btn" id="btn-shuffle" type="button" title="吹风翻滚扭蛋">
+                <span>💨</span>
+                <span>吹风洗牌</span>
+              </button>
+            </div>
+
+            <div class="deck-center">
+              <button class="grab-btn" id="btn-grab" type="button">
+                <span class="grab-btn-text">抓 取</span>
+                <span class="grab-btn-sub">SPACE / ↓</span>
+              </button>
+              <div class="deck-hint" id="deck-hint">
+                <span class="status-badge" id="phase-badge">自由瞄准中</span>
+                <span>拖动摇杆 / <kbd>←</kbd><kbd>→</kbd> 移动，按 <kbd>空格</kbd> 下爪</span>
+              </div>
+            </div>
+
+            <div class="prize-window" aria-hidden="true">
+              <div class="prize-slot">
+                <div class="chute-ball" id="chute-ball" hidden>
+                  <img id="chute-ball-img" src="assets/capsule_gold.png" alt="" />
+                </div>
+              </div>
+              <span class="prize-tag">取球窗</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="reveal-modal" role="dialog" aria-modal="true" aria-labelledby="reveal-name" hidden>
+    <div class="reveal-card">
+      <div class="reveal-rays" aria-hidden="true"></div>
+
+      <div class="pop-capsule-stage" id="pop-capsule-stage" aria-hidden="true">
+        <div class="pop-glow-ring"></div>
+        <div class="pop-burst-flash"></div>
+        <div class="pop-prize-glow"></div>
+        <!-- 完整闭合扭蛋（晃动蓄力阶段显示） -->
+        <img id="pop-closed-img" class="pop-closed-img" src="assets/capsule_pink.png" alt="" />
+        <!-- 真实 3D 镂空打开的扭蛋底碗与顶盖（弹开阶段显示） -->
+        <img id="pop-open-bottom" class="pop-open-bottom" src="assets/capsule_open_bottom.png" alt="" />
+        <img id="pop-open-top" class="pop-open-top" src="assets/capsule_open_top.png" alt="" />
+        <span class="pop-spark s1">✦</span>
+        <span class="pop-spark s2">✧</span>
+        <span class="pop-spark s3">★</span>
+        <span class="pop-spark s4">✦</span>
+        <span class="pop-spark s5">✧</span>
+        <span class="pop-spark s6">★</span>
+      </div>
+
+      <div class="reveal-content" id="reveal-content">
+        <p class="reveal-eyebrow">🎉 幸运扭蛋开启 🎉</p>
+        <div class="reveal-name" id="reveal-name">小明</div>
+        <p class="reveal-prompt">恭喜【<span id="reveal-name-inline">小明</span>】，请回答问题！</p>
+
+        <div class="reveal-actions">
+          <button class="settle-btn btn-return" id="btn-put-back" type="button">
+            ↩ 放回重抽
+          </button>
+          <button class="settle-btn btn-confirm" id="btn-confirm-picked" type="button">
+            ✓ 确认已答（移出本轮）
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+    <div class="settings-card">
+      <div class="settings-head">
+        <h2 id="settings-title">📋 学生名单与设置</h2>
+        <button class="close-x" id="btn-close-settings" type="button" aria-label="关闭设置">✕</button>
+      </div>
+
+      <div id="yubo-roster-wrap" hidden>
+        <p class="settings-desc">只读连接育博已创建班级与学生（每次打开默认不勾选，仅本次会话有效）。</p>
+        <div id="yubo-checklist-container"></div>
+      </div>
+
+      <div id="manual-roster-wrap">
+        <p class="settings-desc">
+          每行输入一个学生姓名，自动保存至浏览器（键名 <code>classroom_students_list</code>，与其他课堂点名游戏共用名单）。
+        </p>
+
+        <textarea id="roster-textarea" rows="10" placeholder="例如：&#10;林小雨&#10;陈子豪&#10;王乐乐&#10;张思琪"></textarea>
+
+        <div class="settings-meta">
+          <span>共识别 <strong id="draft-count">0</strong> 位学生</span>
+          <button class="link-btn" id="btn-fill-sample" type="button">填入示例名单</button>
+        </div>
+      </div>
+
+      <div class="settings-options">
+        <label class="toggle-row">
+          <input type="checkbox" id="modal-toggle-no-repeat" checked />
+          <span>已点名学生本轮不再被抓到（当前剩余 <strong id="modal-remaining-count">0</strong> 人）</span>
+        </label>
+      </div>
+
+      <div class="settings-actions">
+        <button class="soft-btn" id="btn-modal-reset-round" type="button">🔄 清空本轮已点名记录</button>
+        <button class="save-btn" id="btn-save-settings" type="button">保存名单</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="../yubo-rollcall-roster.js"></script>
+  <script src="audio.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
