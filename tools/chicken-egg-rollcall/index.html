@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小鸡躲猫猫 · 煎蛋点名</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app state-idle">
+    <!-- 主舞台：纯精灵互动绘本鸡舍（全程在同一场景内完成，无视频弹窗） -->
+    <div id="viewport" class="viewport" aria-label="鸡舍点名主舞台">
+      <div id="camera" class="camera">
+        <div class="coop-wall-backdrop" aria-hidden="true"></div>
+        <div class="sunbeams" aria-hidden="true"></div>
+        <img id="coop-bg" class="coop-bg" src="assets/coop_bg.webp" alt="温暖阳光鸡舍与干草鸡窝" draggable="false" />
+        <canvas id="ambient-canvas" class="ambient-canvas" aria-hidden="true"></canvas>
+
+        <!-- 鸡窝中的鸡蛋层 -->
+        <div id="nest-eggs" class="nest-eggs" role="group" aria-label="可选的鸡蛋"></div>
+
+        <!-- 母鸡精灵层 -->
+        <div id="hen-wrap" class="hen-wrap" aria-label="正在孵蛋的母鸡">
+          <div id="hen-shadow" class="hen-shadow" aria-hidden="true"></div>
+          <div id="hen-sprite" class="hen-sprite pose-brood"></div>
+          <div id="hen-fx" class="hen-fx" aria-hidden="true">
+            <span id="alert-bubble" class="alert-bubble">!</span>
+            <span id="sleep-bubble" class="sleep-bubble">♪</span>
+          </div>
+        </div>
+
+        <!-- 场景内平底锅精灵（直接落在鸡舍前景木台上，与母鸡/鸡蛋同画风） -->
+        <div id="pan-actor" class="pan-actor" aria-hidden="true">
+          <div class="pan-ground-shadow"></div>
+          <div class="pan-stove-glow"></div>
+          <div class="pan-img"></div>
+          <div id="pan-raw-egg" class="pan-raw-egg hidden"></div>
+          <div id="pan-fried-egg" class="pan-fried-egg hidden"></div>
+          <div id="sizzle-pop" class="sizzle-pop hidden">滋啦!</div>
+        </div>
+
+        <!-- 场景内被捡起的鸡蛋精灵（从窝里实际位置飞向平底锅） -->
+        <div id="carry-egg" class="carry-egg hidden" aria-hidden="true">
+          <div id="carry-egg-body" class="egg-sprite egg-cream"></div>
+          <div id="carry-shell-left" class="carry-shell left hidden"></div>
+          <div id="carry-shell-right" class="carry-shell right hidden"></div>
+        </div>
+
+        <!-- 场景内粒子层：羽毛 + 蒸汽 + 油星 + 彩纸 -->
+        <canvas id="fx-canvas" class="fx-canvas" aria-hidden="true"></canvas>
+      </div>
+
+      <!-- 场景上方羊皮纸姓名条（直接浮在锅正上方，不挡锅不遮背景） -->
+      <div id="name-banner" class="name-banner hidden" role="status" aria-live="polite">
+        <div class="name-label">新鲜出锅 · 恭喜被点到</div>
+        <div id="reveal-name" class="reveal-name">林小满</div>
+      </div>
+
+      <div class="vignette" aria-hidden="true"></div>
+
+      <!-- 顶部简洁状态栏 -->
+      <header class="hud-top">
+        <div class="title-badge">
+          <span class="title-icon" aria-hidden="true">🍳</span>
+          <div>
+            <h1>小鸡躲猫猫</h1>
+            <p class="subtitle">敲蛋点名 · 兹啦出锅</p>
+          </div>
+        </div>
+
+        <div class="hud-actions">
+          <div id="counter-pill" class="counter-pill" title="剩余未点名 / 总人数">
+            <span>窝里</span>
+            <strong id="remaining-count">16</strong>
+            <span>/</span>
+            <span id="total-count">16</span>
+          </div>
+          <button id="btn-sound" class="icon-btn" type="button" title="开关音效" aria-label="开关音效">🔊</button>
+          <button id="btn-roster" class="pill-btn" type="button">📋 名单设置</button>
+        </div>
+      </header>
+
+      <!-- 底部统一操作栏 -->
+      <footer class="hud-bottom">
+        <div id="stage-hint" class="stage-hint">母鸡正在安心孵蛋，点击「靠近看看」吓走它！</div>
+        <div class="cta-row">
+          <button id="btn-approach" class="cta-btn cta-primary" type="button">🔍 靠近看看</button>
+          <button id="btn-recall" class="cta-btn cta-secondary hidden" type="button">🐔 叫回母鸡</button>
+          <button id="btn-reset-round" class="cta-btn cta-ghost hidden" type="button">🔄 重新装满</button>
+          <button id="btn-continue" class="cta-btn cta-primary hidden" type="button">🥚 继续捡蛋</button>
+        </div>
+      </footer>
+
+      <!-- 全部点完提示层 -->
+      <div id="all-done-banner" class="all-done-banner hidden">
+        <div class="all-done-card">
+          <div class="all-done-emoji">🍳</div>
+          <h2>这一窝鸡蛋全部煎完啦！</h2>
+          <p>所有同学都已完成本轮点名</p>
+          <button id="btn-done-reset" class="cta-btn cta-primary" type="button">🔄 重置并叫回母鸡</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 名单设置抽屉 -->
+    <aside id="roster-drawer" class="roster-drawer hidden" aria-label="学生名单与玩法设置">
+      <div class="drawer-header">
+        <h2>📋 名单与游戏设置</h2>
+        <button id="btn-close-drawer" class="close-btn" type="button" aria-label="关闭设置">✕</button>
+      </div>
+
+      <div class="drawer-body">
+        <section class="setting-block">
+          <!-- 育博统一只读名单面板（接入育博系统时自动启用） -->
+          <div id="yubo-roster-box" class="hidden" style="display:flex;flex-direction:column;gap:8px;">
+            <div class="field-label">育博班级名单（只读联动 · 默认不勾选）</div>
+            <div id="yubo-roster-mount"></div>
+            <div class="roster-btns" style="margin-top:4px;">
+              <button id="btn-yubo-reset-round" class="small-btn danger" type="button">重置本轮已煎记录</button>
+              <button id="btn-yubo-done" class="small-btn primary" type="button">完成选择</button>
+            </div>
+          </div>
+
+          <!-- 独立打开时的本地名单编辑器 -->
+          <div id="legacy-roster-box" style="display:flex;flex-direction:column;gap:10px;">
+            <div class="setting-row-between">
+              <label for="roster-input" class="field-label">学生名单（每行或逗号分隔）</label>
+              <label class="file-link">
+                导入 TXT/CSV
+                <input id="file-import" type="file" accept=".txt,.csv" hidden />
+              </label>
+            </div>
+            <textarea id="roster-input" rows="7" placeholder="张三&#10;李四&#10;王五"></textarea>
+            <div class="roster-btns">
+              <button id="btn-save-roster" class="small-btn primary" type="button">保存名单</button>
+              <button id="btn-reset-sample" class="small-btn" type="button">恢复示例</button>
+              <button id="btn-clear-history" class="small-btn danger" type="button">重置本轮</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="setting-block">
+          <h3 class="section-title">玩法规则</h3>
+          <label class="toggle-row">
+            <span>不重复点名（开过就不再出现）</span>
+            <input id="opt-no-repeat" type="checkbox" checked />
+          </label>
+
+          <div class="inline-field">
+            <label for="opt-nest-cap">一窝最多显示</label>
+            <select id="opt-nest-cap">
+              <option value="6">6 颗蛋</option>
+              <option value="9">9 颗蛋</option>
+              <option value="12" selected>12 颗蛋</option>
+              <option value="16">16 颗蛋</option>
+            </select>
+          </div>
+        </section>
+
+        <section class="setting-block">
+          <div class="setting-row-between">
+            <h3 class="section-title">本轮已点名记录</h3>
+            <span id="history-count" class="muted">0 人</span>
+          </div>
+          <div id="history-list" class="history-list">
+            <span class="empty-hint">还没有煎任何鸡蛋哦</span>
+          </div>
+        </section>
+      </div>
+    </aside>
+    <div id="drawer-scrim" class="drawer-scrim hidden"></div>
+  </div>
+
+  <script src="../yubo-rollcall-roster.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
