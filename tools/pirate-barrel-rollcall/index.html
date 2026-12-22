@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>海盗筒点名游戏 · 3D 课堂互动版</title>
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 3D WebGL 画布容器 -->
+  <div id="canvas-container" aria-label="3D 海盗筒交互舞台"></div>
+
+  <!-- 彩带烟花粒子层 (弹出庆祝时叠加) -->
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- 悬停已插短剑的学生名提示 -->
+  <div id="sword-tooltip" class="sword-tooltip hidden" role="status"></div>
+
+  <!-- 顶部 HUD 工具栏 -->
+  <header class="hud-top">
+    <div class="brand-badge">
+      <div class="brand-icon" aria-hidden="true">🏴‍☠️</div>
+      <div class="brand-text">
+        <h1>海盗筒点名</h1>
+        <span class="brand-sub" id="round-subtitle">第 1 轮 · 剩余 16 个插口</span>
+      </div>
+    </div>
+
+    <div class="hud-actions">
+      <!-- 模式快速切换 -->
+      <div class="mode-pill" role="group" aria-label="插签顺序模式">
+        <button id="mode-seq" class="mode-btn active" type="button" title="按名单顺序轮流">轮流</button>
+        <button id="mode-rand" class="mode-btn" type="button" title="随机抽取下一位学生">随机</button>
+      </div>
+
+      <button id="btn-roster" class="icon-btn" type="button" title="管理学生名单">
+        <span class="btn-emoji">📋</span>
+        <span class="btn-label">名单 (<span id="roster-count">16</span>)</span>
+      </button>
+
+      <button id="btn-settings" class="icon-btn" type="button" title="设置孔数与规则">
+        <span class="btn-emoji">⚙️</span>
+        <span class="btn-label">设置</span>
+      </button>
+
+      <button id="btn-fullscreen" class="icon-btn compact" type="button" title="全屏演示">
+        <span class="btn-emoji">⛶</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 左上角大号无框状态与弹出概率 -->
+  <aside class="hud-side-info" aria-live="polite">
+    <div class="stat-hero" id="stat-hero-left">
+      <span class="stat-hero-label">空插口</span>
+      <span class="stat-hero-value" id="stat-left-wrap"><strong id="stat-left">16</strong><small>/<span id="stat-total">16</span></small></span>
+    </div>
+    <div class="stat-hero risk" id="stat-hero-prob">
+      <span class="stat-hero-label">弹出概率</span>
+      <span class="stat-hero-value"><strong id="stat-prob">6%</strong></span>
+    </div>
+  </aside>
+
+  <!-- 右上角紧凑操作提示 -->
+  <div class="drag-hint" id="drag-hint">
+    拖动旋转 · 滚轮缩放 · 点击插口插签
+  </div>
+
+  <!-- 底部核心学生姓名横幅 -->
+  <footer class="hud-bottom">
+    <!-- 普通插签阶段 -->
+    <div class="nameplate-card" id="nameplate-turn">
+      <div class="sword-swatch" id="current-sword-swatch" title="当前短剑颜色"></div>
+      <div class="nameplate-content">
+        <div class="nameplate-label" id="turn-label">轮到插签</div>
+        <div class="nameplate-name" id="current-student-name">小明</div>
+        <div class="nameplate-tip" id="turn-tip">请点击海盗筒上的任意空插口，或按空格键随机插签</div>
+      </div>
+      <div class="nameplate-controls">
+        <button id="btn-skip" class="ctrl-btn ghost" type="button" title="跳过当前学生 (S)">换人</button>
+        <button id="btn-auto-stab" class="ctrl-btn primary" type="button" title="随机选一个空洞插签 (空格)">
+          <span>🗡️ 随机插签</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 海盗弹出！回答问题高亮横幅 -->
+    <div class="nameplate-card popped hidden" id="nameplate-popped" role="alertdialog" aria-live="assertive">
+      <div class="popped-badge">💥 弹出来了！</div>
+      <div class="nameplate-content">
+        <div class="nameplate-label popped-label">请这位同学回答问题</div>
+        <div class="nameplate-name popped-name" id="popped-student-name">小明</div>
+        <div class="nameplate-tip" id="popped-detail">在第 5 剑触发了海盗机关！</div>
+      </div>
+      <div class="nameplate-controls">
+        <button id="btn-next-round" class="ctrl-btn gold" type="button" title="重置海盗筒并进入下一轮 (空格)">
+          <span>🔄 下一轮</span>
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- 学生名单管理弹窗 -->
+  <div id="modal-roster" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="roster-modal-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2 id="roster-modal-title">📋 学生名单管理</h2>
+        <button class="modal-close" data-close="modal-roster" type="button" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <!-- 育博统一只读名单面板（接入育博系统时自动启用，默认不勾选） -->
+        <div id="yubo-roster-box" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
+          <p class="modal-hint" style="margin-bottom:2px;">已联动育博班级名单（只读 · 默认不勾选），勾选或点「全选」即可开始点名。</p>
+          <div id="yubo-roster-mount"></div>
+          <div class="modal-sub-actions" style="justify-content:flex-end;">
+            <button id="btn-yubo-done" class="ctrl-btn primary small" type="button">完成选择</button>
+          </div>
+        </div>
+
+        <!-- 独立打开时的本地名单编辑 -->
+        <div id="local-roster-box">
+          <p class="modal-hint">支持批量粘贴名单（每行一个名字，或用逗号、空格分隔），会自动保存到浏览器本地。</p>
+          <div class="add-single-row">
+            <input id="input-single-student" type="text" maxlength="20" placeholder="输入学生姓名，回车添加…" />
+            <button id="btn-add-single" class="ctrl-btn primary small" type="button">添加</button>
+          </div>
+          <textarea id="textarea-roster" rows="7" placeholder="小明&#10;小红&#10;小刚&#10;…"></textarea>
+          <div class="modal-sub-actions">
+            <button id="btn-import-roster" class="ctrl-btn primary small" type="button">保存名单</button>
+            <button id="btn-shuffle-roster" class="ctrl-btn ghost small" type="button">打乱顺序</button>
+            <button id="btn-default-roster" class="ctrl-btn ghost small" type="button">恢复示例</button>
+            <button id="btn-clear-roster" class="ctrl-btn danger small" type="button">清空</button>
+          </div>
+          <div class="roster-chips" id="roster-chips"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 设置弹窗 -->
+  <div id="modal-settings" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+    <div class="modal-panel compact-panel">
+      <div class="modal-header">
+        <h2 id="settings-modal-title">⚙️ 游戏设置</h2>
+        <button class="modal-close" data-close="modal-settings" type="button" aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="setting-group">
+          <label class="setting-title">海盗筒插口数量</label>
+          <div class="seg-group" id="hole-count-group">
+            <button type="button" class="seg-btn" data-holes="12">12 孔</button>
+            <button type="button" class="seg-btn active" data-holes="16">16 孔</button>
+            <button type="button" class="seg-btn" data-holes="20">20 孔</button>
+            <button type="button" class="seg-btn" data-holes="24">24 孔</button>
+          </div>
+          <p class="setting-note">切换孔数后会重新开启一轮并重新随机隐藏机关。</p>
+        </div>
+
+        <label class="toggle-row">
+          <div>
+            <div class="setting-title">本轮不重复抽中</div>
+            <div class="setting-note">被弹出的同学暂不重复出场，全部点完后自动重置</div>
+          </div>
+          <input id="toggle-no-repeat" type="checkbox" checked />
+        </label>
+
+        <label class="toggle-row">
+          <div>
+            <div class="setting-title">插签后显示学生姓名牌</div>
+            <div class="setting-note">鼠标悬停桶上已插的剑，可查看是谁插的</div>
+          </div>
+          <input id="toggle-sword-tooltip" type="checkbox" checked />
+        </label>
+
+        <div class="modal-sub-actions" style="margin-top: 14px;">
+          <button id="btn-reset-barrel-now" class="ctrl-btn gold small" type="button">立即重置海盗筒</button>
+          <button id="btn-reset-answered" class="ctrl-btn ghost small" type="button">重置已答记录</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 加载/降级提示 -->
+  <div id="loading-overlay" class="loading-overlay">
+    <div class="loader-card">
+      <div class="loader-spinner"></div>
+      <div class="loader-text">正在搭建 3D 海盗筒舞台…</div>
+    </div>
+  </div>
+
+  <script src="../yubo-rollcall-roster.js"></script>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
