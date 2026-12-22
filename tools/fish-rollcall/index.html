@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>池塘钓一钓 · 趣味课堂点名</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app" class="app">
+    <!-- Full-viewport Pond Stage -->
+    <canvas id="pond-canvas"></canvas>
+
+    <!-- Floating Top HUD Bar -->
+    <header class="hud-top">
+      <div class="brand-badge">
+        <img id="brand-medal" class="brand-icon" src="assets/props/medal.png" alt="" />
+        <div class="brand-text">
+          <h1>池塘钓一钓</h1>
+          <p id="status-line">点击池中小鱼，或按下「抛竿点名」</p>
+        </div>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat-pill" title="还在池塘里游动的学生数量">
+          <span class="stat-dot pool"></span>
+          <span>池中 <strong id="count-remaining">0</strong></span>
+        </div>
+        <div class="stat-pill" title="已经钓上来的学生数量">
+          <span class="stat-dot caught"></span>
+          <span>已钓 <strong id="count-caught">0</strong></span>
+        </div>
+        <button id="btn-mode-toggle" class="icon-btn" type="button" title="切换盲钓/明牌模式">
+          <span id="mode-icon">🙈</span>
+          <span id="mode-label">盲钓</span>
+        </button>
+        <button id="btn-sound" class="icon-btn" type="button" title="开启/静音音效">
+          <span id="sound-icon">🔊</span>
+        </button>
+        <button id="btn-roster" class="icon-btn accent" type="button" title="管理学生名单与鱼篓记录">
+          <span>📋</span>
+          <span>名单 / 鱼篓</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Floating Bottom Action Dock -->
+    <footer class="hud-bottom">
+      <div class="dock-controls">
+        <button id="btn-cast-one" class="cast-btn primary" type="button">
+          <span class="cast-btn-shine"></span>
+          <span class="btn-emoji">🎣</span>
+          <span class="btn-label">抛竿点名</span>
+        </button>
+        <button id="btn-cast-three" class="cast-btn secondary" type="button">
+          <span class="btn-emoji">✨</span>
+          <span class="btn-label">连钓 3 人</span>
+        </button>
+        <button id="btn-reset-pond" class="cast-btn ghost" type="button" title="把所有已钓起的学生放回池塘">
+          <span class="btn-emoji">🔄</span>
+          <span class="btn-label">放回重钓</span>
+        </button>
+      </div>
+      <div class="dock-tip">空格键快速抛竿 · 直接点击小鱼也可以指定下钩</div>
+    </footer>
+
+    <!-- Catch Reveal Modal (Single) -->
+    <div id="reveal-overlay" class="modal-overlay hidden" aria-hidden="true">
+      <div class="reveal-card" role="dialog" aria-modal="true" aria-labelledby="reveal-name">
+        <div class="card-ribbon" id="reveal-ribbon">上钩啦！</div>
+        <button id="btn-reveal-close" class="card-close" type="button" aria-label="关闭">×</button>
+
+        <div class="reveal-stage">
+          <div class="reveal-halo"></div>
+          <img id="reveal-fish-img" class="reveal-fish" src="" alt="" />
+        </div>
+
+        <div class="reveal-species" id="reveal-species">好运胖金鱼</div>
+        <h2 id="reveal-name" class="reveal-name">林小鱼</h2>
+        <p id="reveal-prompt" class="reveal-prompt">游到水面打招呼啦～</p>
+
+        <div class="reveal-actions">
+          <button id="btn-return-fish" class="pill-btn soft" type="button">放回池塘</button>
+          <button id="btn-keep-fish" class="pill-btn warm" type="button">收进鱼篓 · 继续钓</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Multi Catch Reveal Modal (x3) -->
+    <div id="multi-overlay" class="modal-overlay hidden" aria-hidden="true">
+      <div class="multi-card" role="dialog" aria-modal="true">
+        <div class="card-ribbon">丰收三连钓！</div>
+        <button id="btn-multi-close" class="card-close" type="button" aria-label="关闭">×</button>
+        <div id="multi-grid" class="multi-grid"></div>
+        <div class="reveal-actions">
+          <button id="btn-multi-return" class="pill-btn soft" type="button">全部放回池塘</button>
+          <button id="btn-multi-keep" class="pill-btn warm" type="button">全部收进鱼篓</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Roster & Creel Drawer -->
+    <aside id="roster-drawer" class="drawer hidden" aria-hidden="true">
+      <div class="drawer-header">
+        <div>
+          <h2>班级名单与鱼篓</h2>
+          <p>自动保存在当前浏览器，刷新不丢失</p>
+        </div>
+        <button id="btn-drawer-close" class="card-close static" type="button" aria-label="关闭">×</button>
+      </div>
+
+      <div class="drawer-tabs">
+        <button class="tab-btn active" data-tab="creel" type="button">已钓鱼篓 (<span id="tab-caught-count">0</span>)</button>
+        <button class="tab-btn" data-tab="edit" type="button">编辑名单 (<span id="tab-total-count">0</span>)</button>
+      </div>
+
+      <div id="tab-panel-creel" class="drawer-body">
+        <div class="creel-summary">
+          <img class="creel-icon" src="assets/props/basket.png" alt="" />
+          <div>
+            <strong id="creel-headline">鱼篓还是空的</strong>
+            <p id="creel-subline">快抛竿钓起第一位同学吧！</p>
+          </div>
+        </div>
+        <ul id="caught-list" class="caught-list"></ul>
+        <div class="drawer-footer">
+          <button id="btn-drawer-reset" class="pill-btn soft full" type="button">全部放回池塘（重新点名）</button>
+        </div>
+      </div>
+
+      <div id="tab-panel-edit" class="drawer-body hidden">
+        <!-- Yubo unified read-only roster panel (auto-mounts inside Yubo) -->
+        <div id="yubo-roster-box" style="display:none;flex:1;flex-direction:column;gap:10px;overflow-y:auto;">
+          <p class="editor-label" id="yubo-roster-hint">只读连接育博班级名单：默认不勾选，请选择班级并勾选本轮学生（或点「全选」）。</p>
+          <div id="yubo-roster-mount"></div>
+          <div class="drawer-footer">
+            <button id="btn-apply-yubo-roster" class="pill-btn warm full" type="button">应用已选名单到池塘</button>
+          </div>
+        </div>
+
+        <!-- Standalone fallback editor -->
+        <div id="legacy-roster-box" style="display:flex;flex:1;flex-direction:column;gap:10px;overflow:hidden;">
+          <label class="editor-label" for="roster-textarea">每行一个姓名（也支持用逗号、空格分隔）</label>
+          <textarea id="roster-textarea" class="roster-textarea" placeholder="请输入学生姓名，每行一个..."></textarea>
+          <div class="editor-hints">
+            <span>当前解析：<strong id="editor-parse-count">0</strong> 人</span>
+            <button id="btn-load-demo" class="text-link" type="button">恢复示例名单</button>
+          </div>
+          <div class="drawer-footer row">
+            <button id="btn-save-roster" class="pill-btn warm full" type="button">保存并更新池塘</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+    <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
+
+    <!-- Subtle Toast -->
+    <div id="toast" class="toast hidden" role="status"></div>
+  </div>
+
+  <script src="../yubo-rollcall-roster.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
