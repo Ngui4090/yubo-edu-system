@@ -170,7 +170,42 @@
   const canvas = document.getElementById('game-canvas');
   const ctx = canvas.getContext('2d');
   const hud = document.getElementById('hud');
+  const questionBarEl = document.getElementById('question-bar');
+  const qStatusEl = document.getElementById('q-status');
+  const qSubEl = document.getElementById('q-sub');
+  const qWordEl = document.getElementById('q-word');
   const bannerEl = document.getElementById('banner-toast');
+
+  function getHudBottomCanvasY() {
+    if (!hud || !hud.classList.contains('active')) return 90;
+    const stageRect = canvas.getBoundingClientRect();
+    if (!stageRect.height) return 90;
+    const hudRect = hud.getBoundingClientRect();
+    const bottomCss = Math.max(0, hudRect.bottom - stageRect.top);
+    return Math.min(360, Math.round((bottomCss / stageRect.height) * H));
+  }
+
+  function updateQuestionBar() {
+    if (!questionBarEl) return;
+    const h = activeEliteOrBoss;
+    const show = state === 'playing' || state === 'paused' || state === 'upgrade';
+    if (!show || !h || !h.shielded || !h.wordObj) {
+      questionBarEl.classList.remove('active', 'locked');
+      return;
+    }
+    const isLocked = h.introLock > 0;
+    questionBarEl.classList.add('active');
+    questionBarEl.classList.toggle('locked', isLocked);
+    if (qStatusEl) qStatusEl.textContent = isLocked ? '👀 看清题目' : '🔒 破盾题目';
+    if (qSubEl) qSubEl.textContent = isLocked ? `护盾锁定 ${h.introLock.toFixed(1)}s` : '🎯 精准点射（防误伤）';
+    if (qWordEl) {
+      const w = h.wordObj.word || '';
+      if (qWordEl.textContent !== w) {
+        qWordEl.textContent = w;
+        qWordEl.classList.toggle('long', w.length >= 4);
+      }
+    }
+  }
   const titleScreen = document.getElementById('title-screen');
   const upgradeModal = document.getElementById('upgrade-modal');
   const pauseModal = document.getElementById('pause-modal');
@@ -304,8 +339,9 @@
       const dy = pos.y - lastTouch.y;
       lastTouch = pos;
       if (player) {
+        const minPy = Math.max(100, getHudBottomCanvasY() + 26);
         player.x = Math.max(32, Math.min(W - 32, player.x + dx * 1.15));
-        player.y = Math.max(100, Math.min(H - 42, player.y + dy * 1.15));
+        player.y = Math.max(minPy, Math.min(H - 42, player.y + dy * 1.15));
       }
     } else {
       mouseTarget = pos;
@@ -385,6 +421,7 @@
     mouseTarget = { x: player.x, y: player.y };
     hideAllOverlays();
     hud.classList.add('active');
+    updateQuestionBar();
     state = 'playing';
     updateHUD();
     showBanner(isEndless ? '🔥 无尽星域冲分开始！' : SECTORS[0].name, 'info', 2500);
@@ -397,8 +434,10 @@
   // ---- HUD & XP ----
   function updateHUD() {
     if (!player) return;
-    document.getElementById('hud-hp').textContent = '❤️'.repeat(Math.max(0, player.hp));
-    document.getElementById('hud-sh').textContent = player.shield > 0 ? ' ' + '🛡️'.repeat(player.shield) : '';
+    const hp = Math.max(0, player.hp);
+    const sh = Math.max(0, player.shield);
+    document.getElementById('hud-hp').textContent = hp > 5 ? `❤️×${hp}` : '❤️'.repeat(hp);
+    document.getElementById('hud-sh').textContent = sh === 0 ? '' : sh > 4 ? ` 🛡️×${sh}` : ' ' + '🛡️'.repeat(sh);
     document.getElementById('hud-score').textContent = score.toLocaleString();
     document.getElementById('hud-tier').textContent = `T${player.tier}`;
     const hpLabel = getHpScale().toFixed(1);
@@ -409,8 +448,8 @@
     document.getElementById('xp-fill').style.width = `${pct}%`;
     const nextEvo = player.tier < 5 ? (2 - (player.upgradesPicked % 2)) : 0;
     document.getElementById('xp-lv-text').textContent = player.tier < 5
-      ? `LV.${player.lv} · 再升 ${nextEvo} 级进化 T${player.tier + 1}`
-      : `LV.${player.lv} · 👑 T5 苍穹神皇形态`;
+      ? `LV.${player.lv} · 再升${nextEvo}级进化T${player.tier + 1}`
+      : `LV.${player.lv} · 👑 T5 苍穹神皇`;
     document.getElementById('xp-core-text').textContent = `💎 ${runCores}`;
   }
 
@@ -1423,7 +1462,7 @@
       player.y += (mouseTarget.y - player.y) * Math.min(1, dt * 16);
     }
     player.x = Math.max(32, Math.min(W - 32, player.x));
-    player.y = Math.max(110, Math.min(H - 46, player.y));
+    player.y = Math.max(Math.max(110, getHudBottomCanvasY() + 26), Math.min(H - 46, player.y));
 
     if (player.invuln > 0) player.invuln -= dt;
     if (player.recoilY > 0) player.recoilY = Math.max(0, player.recoilY - dt * 28);
@@ -1728,9 +1767,13 @@
       if (h.shieldPulse > 0) h.shieldPulse -= dt;
       if (h.introLock > 0) h.introLock -= dt;
 
-      if (h.y < h.targetY) {
-        h.y += 140 * dt;
+      // Dynamically keep Elite/Boss & Pinyin drones safely below the real DOM #hud (incl. Question Bar)
+      const desiredTargetY = Math.min(390, Math.max(220, getHudBottomCanvasY() + (h.isBoss ? 122 : 86)));
+      h.targetY = desiredTargetY;
+      if (Math.abs(h.y - h.targetY) > 2) {
+        h.y += h.y < h.targetY ? Math.min(h.targetY - h.y, 180 * dt) : Math.max(h.targetY - h.y, -140 * dt);
       } else {
+        h.y = h.targetY;
         h.x = W / 2 + Math.sin(h.t * (h.isBoss ? 0.75 : 1.05)) * (h.isBoss ? 88 : 65);
       }
 
@@ -1859,15 +1902,18 @@
         }
       }
 
-      // Update Pinyin Drones smoothly into wide flanking positions
+      // Update Pinyin Drones smoothly into wide flanking positions (kept in clear middle zone)
+      const droneTargetY = Math.min(H * 0.56, h.targetY + (h.isBoss ? 132 : 114));
       for (const d of drones) {
         if (d.flash > 0) d.flash -= dt;
+        d.targetY = droneTargetY;
         d.bobPhase += dt * 3.2;
         d.x += (d.targetX - d.x) * Math.min(1, dt * 6);
         const ty = d.targetY + Math.sin(d.bobPhase) * 9;
         d.y += (ty - d.y) * Math.min(1, dt * 6);
       }
     }
+    updateQuestionBar();
 
       // Update Enemy Bullets (including Mid-Air Split Bombs!)
     for (let i = enemyBullets.length - 1; i >= 0; i--) {
@@ -2121,10 +2167,7 @@
         ctx.fillRect(h.x - barW / 2, barY + 12, barW * vp, 5);
       }
 
-      // FIXED TOP BIG HIGH-CONTRAST CHINESE WORD QUESTION BAR when shielded!
-      if (h.shielded && h.wordObj) {
-        drawFixedQuestionBar(h.wordObj.word, h.introLock);
-      }
+      // Chinese Word Question Bar is now rendered in crisp DOM flow inside #hud (never occluded by XP bar!)
     }
 
     // 5. Pinyin Shield Drones + Adaptive High-Contrast Pinyin Pills
@@ -2328,37 +2371,6 @@
     ctx.restore();
   }
 
-  function drawFixedQuestionBar(word, introLock) {
-    ctx.save();
-    const bw = 468, bh = 66;
-    const rx = (W - bw) / 2, ry = 80;
-    // Chamfered dark gold mecha plaque fixed cleanly below HUD
-    ctx.fillStyle = 'rgba(7, 13, 30, 0.94)';
-    roundRect(ctx, rx, ry, bw, bh, 14);
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = introLock > 0 ? '#38bdf8' : '#fbbf24';
-    ctx.stroke();
-
-    // Left badge
-    ctx.fillStyle = introLock > 0 ? '#38bdf8' : '#fbbf24';
-    ctx.font = `900 13px ${UI_FONT}`;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(introLock > 0 ? '👀 看清题目' : '🔒 破盾题目', rx + 16, ry + 22);
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = `700 11px ${UI_FONT}`;
-    ctx.fillText(introLock > 0 ? `护盾锁定 ${introLock.toFixed(1)}s` : '🎯 精准点射模式（防误伤）', rx + 16, ry + 45);
-
-    // Huge crisp Chinese word centered-right
-    const fontSize = word.length >= 4 ? 30 : 38;
-    ctx.font = `900 ${fontSize}px ${UI_FONT}`;
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(word, rx + bw * 0.62, ry + bh / 2 + 2);
-    ctx.restore();
-  }
-
   function drawPinyinPill(x, y, label) {
     ctx.save();
     // Auto-scale font size for long 3-5 syllable Malaysian SJK(C) words so it never clips!
@@ -2398,6 +2410,7 @@
   function finishRun(isVictory) {
     state = isVictory ? 'victory' : 'gameover';
     hud.classList.remove('active');
+    updateQuestionBar();
     if (isVictory) AudioSys.playVictory();
 
     const totalAns = runCorrect + runWrong;
@@ -2683,7 +2696,7 @@
   document.getElementById('btn-pause').onclick = togglePause;
   document.getElementById('btn-resume').onclick = togglePause;
   document.getElementById('btn-quit').onclick = () => {
-    state = 'title'; hud.classList.remove('active'); hideAllOverlays(); titleScreen.classList.add('active');
+    state = 'title'; hud.classList.remove('active'); updateQuestionBar(); hideAllOverlays(); titleScreen.classList.add('active');
   };
   document.getElementById('btn-start').onclick = () => startRun(false);
   document.getElementById('btn-retry').onclick = () => startRun(false);

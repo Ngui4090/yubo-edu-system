@@ -45,6 +45,7 @@
     border-right: 1px solid rgba(56, 189, 248, 0.25);
     box-shadow: 0 0 60px rgba(0, 0, 0, 0.85), 0 0 24px rgba(56, 189, 248, 0.14);
     overflow: hidden;
+    container-type: inline-size;
   }
 
   canvas#game-canvas {
@@ -55,38 +56,39 @@
   /* Top In-Game HUD */
   #hud {
     position: absolute; top: 0; left: 0; right: 0;
-    padding: 8px 10px 6px;
+    padding: calc(env(safe-area-inset-top, 0px) + 6px) 8px 6px;
     pointer-events: none; z-index: 10;
-    display: none;
-    background: linear-gradient(180deg, rgba(6,10,22,0.88) 0%, rgba(6,10,22,0.45) 75%, transparent 100%);
+    display: none; flex-direction: column; gap: 5px;
+    background: linear-gradient(180deg, rgba(6,10,22,0.92) 0%, rgba(6,10,22,0.58) 82%, transparent 100%);
   }
-  #hud.active { display: block; }
-  .hud-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-  .hud-left { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  #hud.active { display: flex; }
+  .hud-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 5px; }
+  .hud-left { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; min-width: 0; flex: 1; }
   .hud-pill {
-    background: rgba(15, 23, 42, 0.82);
+    background: rgba(15, 23, 42, 0.86);
     border: 1px solid rgba(56, 189, 248, 0.35);
-    border-radius: 8px; padding: 3px 8px;
-    font-size: 12px; font-weight: 800; letter-spacing: 0.3px;
-    display: flex; align-items: center; gap: 4px;
+    border-radius: 7px; padding: 2px 6px;
+    font-size: clamp(10.5px, 2.8cqw, 12px); font-weight: 800; letter-spacing: 0.2px;
+    display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;
+    line-height: 1.25;
   }
   .hud-pill.gold { border-color: rgba(251, 191, 36, 0.55); color: var(--gold-bright); }
-  .hud-pill.tier { border-color: rgba(168, 85, 247, 0.65); color: #e9d5ff; background: rgba(88, 28, 135, 0.45); }
-  .hud-hearts { font-size: 14px; letter-spacing: 1px; }
-  .hud-btns { display: flex; gap: 5px; pointer-events: auto; }
+  .hud-pill.tier { border-color: rgba(168, 85, 247, 0.65); color: #e9d5ff; background: rgba(88, 28, 135, 0.48); }
+  .hud-hearts { font-size: clamp(11px, 3cqw, 13px); letter-spacing: 0.5px; }
+  .hud-btns { display: flex; gap: 4px; pointer-events: auto; flex-shrink: 0; }
   .icon-btn {
-    width: 30px; height: 30px; border-radius: 8px;
+    width: 28px; height: 28px; border-radius: 8px;
     border: 1px solid rgba(56, 189, 248, 0.4);
-    background: rgba(15, 23, 42, 0.85); color: #e2e8f0;
-    font-size: 14px; cursor: pointer; display: grid; place-items: center;
+    background: rgba(15, 23, 42, 0.88); color: #e2e8f0;
+    font-size: 13px; cursor: pointer; display: grid; place-items: center;
     transition: transform 0.12s, border-color 0.12s;
   }
   .icon-btn:hover { border-color: var(--cyan); transform: scale(1.06); }
 
   /* XP Bar */
   .xp-wrap {
-    margin-top: 6px; position: relative; height: 14px;
-    background: rgba(15, 23, 42, 0.9);
+    position: relative; height: 14px;
+    background: rgba(15, 23, 42, 0.92);
     border: 1px solid rgba(56, 189, 248, 0.45);
     border-radius: 99px; overflow: hidden;
   }
@@ -98,8 +100,51 @@
   #xp-label {
     position: absolute; inset: 0;
     display: flex; align-items: center; justify-content: space-between;
-    padding: 0 8px; font-size: 10px; font-weight: 900;
+    padding: 0 7px; font-size: clamp(9px, 2.35cqw, 10.5px); font-weight: 900;
     color: #fff; text-shadow: 0 1px 2px #000;
+    gap: 6px; white-space: nowrap;
+  }
+  #xp-lv-text { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  #xp-core-text { flex-shrink: 0; }
+
+  /* Fixed Question Plaque — docked in DOM flow right below XP bar so it can NEVER be overlapped */
+  #question-bar {
+    display: none; align-items: center; justify-content: space-between; gap: 10px;
+    margin-top: 2px;
+    padding: 6px 12px;
+    background: rgba(7, 13, 30, 0.95);
+    border: 2.5px solid var(--gold);
+    border-radius: 12px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), inset 0 0 16px rgba(251, 191, 36, 0.1);
+  }
+  #question-bar.active { display: flex; }
+  #question-bar.locked {
+    border-color: var(--cyan);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), inset 0 0 16px rgba(56, 189, 248, 0.12);
+  }
+  .q-meta {
+    display: flex; flex-direction: column; justify-content: center; gap: 2px;
+    flex-shrink: 0; min-width: 0;
+  }
+  .q-status {
+    font-size: clamp(11px, 3cqw, 13px); font-weight: 900; color: var(--gold);
+    line-height: 1.15; white-space: nowrap;
+  }
+  #question-bar.locked .q-status { color: var(--cyan); }
+  .q-sub {
+    font-size: clamp(9.5px, 2.4cqw, 11px); font-weight: 700; color: #94a3b8;
+    line-height: 1.15; white-space: nowrap;
+  }
+  .q-word {
+    flex: 1; text-align: center;
+    font-size: clamp(22px, 6.8cqw, 36px); font-weight: 900; color: #ffffff;
+    line-height: 1.15; letter-spacing: 2px;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .q-word.long {
+    font-size: clamp(18px, 5.4cqw, 28px);
+    letter-spacing: 1px;
   }
 
   /* Alert / Evolution Banner — anchored near bottom so it never covers Elite word plaque */
@@ -569,6 +614,21 @@
   .lb-row.top1 { background: rgba(161, 98, 7, 0.35); border: 1px solid rgba(251, 191, 36, 0.55); }
   .lb-row.me { border: 1px solid var(--cyan); }
 
+  @media (max-height: 700px) {
+    #title-screen { padding: 10px 12px 12px; gap: 6px; }
+    .game-title { font-size: 26px; }
+    .game-sub { margin: 2px 0 4px; font-size: 11px; }
+    .showcase-jet-box { width: 112px; height: 112px; }
+    .showcase-jet { width: 96px; height: 96px; }
+    .ship-strip { padding: 6px 8px; }
+    .ship-mini img { width: 32px; height: 32px; }
+    .panel-card { padding: 8px 10px; }
+    .btn-primary { padding: 10px 14px; font-size: 16px; }
+    #hud { padding: calc(env(safe-area-inset-top, 0px) + 4px) 6px 4px; gap: 4px; }
+    .xp-wrap { height: 12px; }
+    #question-bar { padding: 4px 10px; border-width: 2px; border-radius: 10px; }
+  }
+
   #toast {
     position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
     background: rgba(15, 23, 42, 0.95); border: 1px solid var(--cyan);
@@ -603,6 +663,13 @@
           <span id="xp-lv-text">LV.1 · 距形态进化还差 2 级</span>
           <span id="xp-core-text">💎 0</span>
         </div>
+      </div>
+      <div id="question-bar" aria-live="polite">
+        <div class="q-meta">
+          <div class="q-status" id="q-status">👀 看清题目</div>
+          <div class="q-sub" id="q-sub">护盾锁定 1.8s</div>
+        </div>
+        <div class="q-word" id="q-word"></div>
       </div>
     </div>
 
@@ -746,6 +813,6 @@
 <script src="wordbank.js"></script>
 <script src="audio.js"></script>
 <script src="vfx.js"></script>
-<script src="game.js?v=balanced3"></script>
+<script src="game.js?v=balanced4"></script>
 </body>
 </html>
