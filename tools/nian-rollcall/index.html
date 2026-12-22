@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>年兽点名 · 欢乐追捕</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <div class="top-garland" aria-hidden="true"></div>
+
+    <!-- Fullscreen Game Canvas -->
+    <canvas id="gameCanvas" aria-label="年兽追捕点名游戏画布"></canvas>
+
+    <!-- Top HUD -->
+    <header class="hud-top">
+      <div class="title-plaque">
+        <div class="title-badge">年</div>
+        <div class="title-text">
+          <h1>年兽点名 · 欢乐追捕</h1>
+          <span>跑起来！被年兽追到的同学来回答问题</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="counter-pill" id="counterPill" title="剩余待点名 / 总人数">
+          待点 <strong id="remainCount">0</strong> / <span id="totalCount">0</span>
+        </div>
+        <button class="btn btn-gold" id="btnRoster" type="button">📋 名单</button>
+        <button class="btn" id="btnResetRound" type="button" title="重置已点名记录，全员重新上场">🔄 重置</button>
+        <button class="btn btn-icon" id="btnMute" type="button" title="开关音效">🔊</button>
+      </div>
+    </header>
+
+    <!-- Dynamic Status Banner -->
+    <div class="chase-banner" id="chaseBanner">年兽出没！大家快跑呀！</div>
+
+    <!-- Last Caught Chip -->
+    <div class="history-chip" id="historyChip" style="display:none;">
+      <span class="dot"></span>
+      <span id="historyText">上一位：--</span>
+    </div>
+
+    <!-- Bottom Action Dock -->
+    <div class="hud-bottom">
+      <button class="btn btn-red btn-primary-lg" id="btnAction" type="button">🏃 开始追捕</button>
+      <span class="shortcut-hint" id="shortcutHint">按 <span class="kbd">Space</span> 开始 / 冲刺扑击</span>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div class="loading-mask" id="loadingMask">
+      <div class="loading-spinner"></div>
+      <div style="font-size:18px;font-weight:800;">正在召唤年兽与同学们...</div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+
+    <!-- Caught Student Spotlight Modal -->
+    <div class="modal-backdrop" id="spotlightModal" role="dialog" aria-modal="true" aria-labelledby="spotlightName">
+      <div class="spotlight-card">
+        <div class="spotlight-ribbon">🎉 年兽扑中啦！有请回答</div>
+        <div class="spotlight-stage">
+          <img id="spotlightNian" class="spotlight-nian-mini" src="assets/sprites/nian_3.png" alt="开心年兽" />
+          <img id="spotlightAvatar" class="spotlight-avatar" src="assets/sprites/student_0.png" alt="被抽中同学" />
+        </div>
+        <div class="spotlight-name" id="spotlightName">--</div>
+        <div class="spotlight-sub" id="spotlightSub">第 1 位被追到的同学</div>
+        <div class="spotlight-actions">
+          <button class="btn btn-jade" id="btnSpotlightReturn" type="button">↩ 放回名单</button>
+          <button class="btn btn-red" id="btnSpotlightNext" type="button">🏃 继续下一轮</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Roster Management Modal -->
+    <div class="modal-backdrop" id="rosterModal" role="dialog" aria-modal="true" aria-labelledby="rosterTitle">
+      <div class="roster-card">
+        <div class="roster-header">
+          <h2 id="rosterTitle">📋 班级名单管理</h2>
+          <button class="btn" id="btnCloseRoster" type="button" style="padding:5px 12px;">✕</button>
+        </div>
+        <div class="roster-body">
+          <!-- Yubo unified read-only roster panel (auto-mounts inside Yubo) -->
+          <div id="yuboRosterBox" style="display:none;flex-direction:column;gap:10px;">
+            <span class="roster-hint">只读连接育博班级名单：默认不勾选，请选择班级并勾选本轮学生（或点「全选」），勾选仅保留在本次打开会话内。</span>
+            <div id="yuboRosterMount"></div>
+          </div>
+
+          <!-- Standalone fallback editor -->
+          <div id="legacyRosterBox" style="display:flex;flex-direction:column;gap:12px;">
+            <div class="roster-toolbar">
+              <span class="roster-hint">每行一个姓名（也支持逗号、空格或顿号分隔，自动去重并保存在本机）</span>
+              <div style="display:flex;gap:8px;">
+                <button class="btn" id="btnImportFile" type="button">📂 导入 TXT/CSV</button>
+                <input class="file-input-hidden" id="fileInput" type="file" accept=".txt,.csv,text/plain,text/csv" />
+                <button class="btn" id="btnLoadSample" type="button">✨ 示例名单</button>
+              </div>
+            </div>
+
+            <textarea id="rosterTextarea" class="roster-textarea" placeholder="小明&#10;小红&#10;小亮&#10;..."></textarea>
+          </div>
+
+          <div class="roster-hint">当前本轮状态（划线为已被追到）：</div>
+          <div class="roster-chips" id="rosterChips"></div>
+        </div>
+        <div class="roster-footer">
+          <button class="btn" id="btnClearCalled" type="button">🔄 清空已点记录</button>
+          <div style="display:flex;gap:10px;">
+            <button class="btn" id="btnCancelRoster" type="button">取消</button>
+            <button class="btn btn-red" id="btnSaveRoster" type="button">💾 保存名单</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../yubo-rollcall-roster.js"></script>
+  <script src="audio.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
