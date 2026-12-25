@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>墨刃切字道场</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 顶部 HUD（仅保留必要游戏状态与当前题目提示） -->
+    <header id="hud" class="hidden" aria-label="游戏状态栏">
+      <div class="hud-row">
+        <div class="hud-left">
+          <div class="hud-pill">
+            <span id="hudScore" class="hud-score">0</span>
+            <span id="hudCombo" class="hud-combo-badge">2连斩</span>
+          </div>
+          <div class="hud-pill coin-pill">
+            <img src="assets/sprites/coin.png" alt="金币" class="mini-icon" />
+            <span id="hudCoins">0</span>
+          </div>
+        </div>
+
+        <div class="hud-pill timer-pill">
+          <span id="hudTimer" class="hud-timer">60</span>
+        </div>
+
+        <div class="hud-actions">
+          <div id="hudHearts" class="hud-pill hud-hearts" aria-label="红心"></div>
+          <div id="hudShield" class="hud-pill shield-pill hidden">
+            <img src="assets/sprites/shield.png" alt="护盾" class="mini-icon" />
+            <span id="hudShieldCount">1</span>
+          </div>
+          <button id="btnMute" class="art-circle-btn" aria-label="音效">🔊</button>
+          <button id="btnPause" class="art-circle-btn" aria-label="暂停">⏸</button>
+        </div>
+      </div>
+
+      <div class="mission-scroll-wrap">
+        <div id="missionScroll" class="mission-scroll">
+          <span id="missionBadge" class="mission-badge">斩错字</span>
+          <span id="missionText" class="mission-text">只切错别字</span>
+        </div>
+      </div>
+
+      <div class="status-banners">
+        <span id="chipSprint" class="status-chip sprint">⚡ 冲刺期 · 1.5倍分</span>
+        <span id="chipSpeed" class="status-chip speed">🚀 1.0x</span>
+        <span id="chipFever" class="status-chip fever">🔥 双倍 6s</span>
+        <span id="chipFrost" class="status-chip frost">❄️ 慢镜 5s</span>
+        <span id="chipMagnet" class="status-chip magnet">🧲 吸金 8s</span>
+        <span id="chipTwin" class="status-chip twin">⚔️ 双刃 9s</span>
+      </div>
+    </header>
+
+    <!-- 部首切换 3 秒停水果倒数提示 -->
+    <div id="radicalSwitchOverlay" class="radical-switch hidden" aria-live="assertive">
+      <div class="radical-switch-card">
+        <div class="radical-switch-label">切换新部首</div>
+        <div id="radicalSwitchBadge" class="radical-switch-badge">氵</div>
+        <div id="radicalSwitchTitle" class="radical-switch-title">三点水</div>
+        <div id="radicalSwitchNum" class="radical-switch-num">3</div>
+      </div>
+    </div>
+
+    <!-- 全屏一体式 2K 即梦手绘主界面（整图 + 精准百分比热区，零拼接感） -->
+    <section id="startOverlay" class="hub-screen" role="main" aria-label="墨刃切字道场大厅">
+      <div class="hub-bg-blur" aria-hidden="true"></div>
+      <div class="hub-stage">
+        <img src="assets/ui/hub_full_scene.jpg" alt="墨刃切字道场" class="hub-scene-img" draggable="false" />
+
+        <!-- 左上角金币数值（精准嵌入手绘金币槽右侧空白处） -->
+        <div class="hs-coin-num" aria-label="当前金币">
+          <span id="homeCoins">0</span>
+        </div>
+
+        <!-- 学生云端存档身份轻胶囊 -->
+        <div id="studentCloudBadge" class="student-cloud-badge hidden" aria-live="polite"></div>
+
+        <!-- 右上角 曲线复习 & 商城 交互热区 -->
+        <button id="btnOpenReview" class="hs-btn hs-review" aria-label="曲线复习">
+          <em id="dueBadge" class="due-badge hidden">0</em>
+        </button>
+        <button id="btnOpenShop" class="hs-btn hs-shop" aria-label="道场商城"></button>
+
+        <!-- 中央四大模式卡片热区 -->
+        <div id="modeGrid" class="hs-group">
+          <button class="art-mode-btn hs-card hs-card-1 active" data-mode="typo" aria-label="快刀斩错字">
+            <span class="hs-check">✓</span>
+          </button>
+          <button class="art-mode-btn hs-card hs-card-2" data-mode="idiom" aria-label="成语缺字斩">
+            <span class="hs-check">✓</span>
+          </button>
+          <button class="art-mode-btn hs-card hs-card-3" data-mode="radical" aria-label="部首分类斩">
+            <span class="hs-check">✓</span>
+          </button>
+          <button class="art-mode-btn hs-card hs-card-4" data-mode="meaning" aria-label="近反义斩">
+            <span class="hs-check">✓</span>
+          </button>
+        </div>
+
+        <!-- 底部三档年级木牌热区 -->
+        <div id="gradeRow" class="hs-group">
+          <button class="art-wood-btn hs-grade hs-grade-1" data-grade="low" aria-label="一二年级"></button>
+          <button class="art-wood-btn hs-grade hs-grade-2 active" data-grade="mid" aria-label="三四年级"></button>
+          <button class="art-wood-btn hs-grade hs-grade-3" data-grade="high" aria-label="五六年级"></button>
+        </div>
+
+        <!-- 右下角 开始出刀 主按钮热区 -->
+        <button id="btnStart" class="hs-btn hs-start" aria-label="开始出刀"></button>
+      </div>
+    </section>
+
+    <!-- 道场商城弹窗（12刀光 / 9道具Lv.1-3 / 17背景） -->
+    <section id="shopOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="道场商城">
+      <div class="modal-sheet shop-sheet">
+        <div class="modal-bar">
+          <div class="modal-title-wrap">
+            <img src="assets/ui/btn_shop.png" alt="商城" class="modal-icon" />
+            <h2 class="modal-title">道场商城</h2>
+          </div>
+          <div class="modal-header-right">
+            <div class="wallet-badge compact">
+              <img src="assets/sprites/coin.png" alt="金币" />
+              <span id="shopCoins">0</span>
+            </div>
+            <button id="btnCloseShop" class="art-circle-btn" aria-label="关闭商城">✕</button>
+          </div>
+        </div>
+
+        <div class="modal-body">
+          <div id="shopTabs" class="shop-tabs">
+            <button class="art-wood-btn active" data-tab="blades"><span>刀光特效</span></button>
+            <button class="art-wood-btn" data-tab="props"><span>道场道具</span></button>
+            <button class="art-wood-btn" data-tab="bgs"><span>道场背景</span></button>
+          </div>
+
+          <div id="bladeDemoWrap" class="blade-demo-wrap">
+            <canvas id="bladeDemoCanvas" width="760" height="148"></canvas>
+            <span id="bladeDemoName" class="blade-demo-tag">墨韵初刃</span>
+          </div>
+
+          <div id="shopGrid" class="shop-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 艾宾浩斯遗忘曲线复习弹窗 -->
+    <section id="reviewOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="曲线复习">
+      <div class="modal-sheet review-sheet">
+        <div class="modal-bar">
+          <div class="modal-title-wrap">
+            <img src="assets/ui/btn_review.png" alt="曲线复习" class="modal-icon" />
+            <h2 class="modal-title">艾宾浩斯复习</h2>
+          </div>
+          <button id="btnCloseReview" class="art-circle-btn" aria-label="关闭">✕</button>
+        </div>
+
+        <div class="modal-body">
+          <div class="eb-stats-row">
+            <div class="stat-box"><div id="ebDue" class="stat-val" style="color:#df432d;">0</div><div class="stat-name">待复习</div></div>
+            <div class="stat-box"><div id="ebLearning" class="stat-val" style="color:#d97706;">0</div><div class="stat-name">巩固中</div></div>
+            <div class="stat-box"><div id="ebMastered" class="stat-val" style="color:#2e9a62;">0</div><div class="stat-name">已牢记</div></div>
+          </div>
+
+          <div class="review-box eb-list-box">
+            <ul id="ebList" class="review-list"></ul>
+          </div>
+
+          <div class="cta-row">
+            <button id="btnStartReviewRound" class="art-primary-btn small-cta"><span>开始复习</span></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 暂停弹窗 -->
+    <section id="pauseOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="游戏暂停">
+      <div class="modal-sheet pause-sheet">
+        <div class="modal-bar" style="justify-content:center;">
+          <h2 class="modal-title">已暂停</h2>
+        </div>
+        <div class="modal-body" style="padding:24px;">
+          <div class="cta-row" style="margin-top:0;">
+            <button id="btnResume" class="art-primary-btn small-cta"><span>继续</span></button>
+            <button id="btnQuit" class="art-wood-btn modal-btn"><span>返回</span></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 结算弹窗 -->
+    <section id="resultOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="结算成绩">
+      <div class="modal-sheet result-sheet">
+        <div class="modal-bar" style="justify-content:center;">
+          <h2 class="modal-title">本局结算</h2>
+        </div>
+        <div class="modal-body">
+          <div class="result-top">
+            <img class="result-trophy" src="assets/sprites/trophy.png" alt="奖杯" />
+            <div>
+              <span id="resultRank" class="rank-tag">青竹剑客</span>
+              <div id="resultScore" class="result-score-big">0 分</div>
+              <div class="result-sub-row">
+                <span id="resultCoins" class="result-coins-earned">
+                  <img src="assets/sprites/coin.png" alt="金币" class="mini-icon" /> +0 金币
+                </span>
+                <span id="resultNewBest" class="result-best-tag"></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="stat-grid">
+            <div class="stat-box"><div id="statHits" class="stat-val">0</div><div class="stat-name">斩中</div></div>
+            <div class="stat-box"><div id="statCombo" class="stat-val">0</div><div class="stat-name">最高连斩</div></div>
+            <div class="stat-box"><div id="statAccuracy" class="stat-val">100%</div><div class="stat-name">准确率</div></div>
+            <div class="stat-box"><div id="statMulti" class="stat-val">0</div><div class="stat-name">一刀多斩</div></div>
+          </div>
+
+          <div class="review-box">
+            <h3 class="review-title">本局错题复习</h3>
+            <ul id="reviewList" class="review-list"></ul>
+          </div>
+
+          <div class="cta-row">
+            <button id="btnReplay" class="art-primary-btn small-cta"><span>再来一局</span></button>
+            <button id="btnResultShop" class="art-wood-btn modal-btn"><span>道场商城</span></button>
+            <button id="btnBackHome" class="art-wood-btn modal-btn"><span>返回大厅</span></button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <!-- 限学生游玩准入拦截弹窗 -->
+    <section id="studentGateOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="仅限育博学生游玩">
+      <div class="modal-sheet gate-sheet">
+        <div class="modal-bar" style="justify-content:center;">
+          <h2 id="studentGateTitle" class="modal-title">仅限育博学生游玩</h2>
+        </div>
+        <div class="modal-body gate-body">
+          <div class="gate-badge">🎓 育博教育系统 · 学生专属</div>
+          <p id="studentGateDesc" class="gate-desc">请使用学生账号登录育博学生端后从「游戏大厅」进入，系统会自动保存你的金币、刀光特效、道具等级与学习进度。</p>
+          <div class="cta-row" style="margin-top:8px;">
+            <button id="btnGoStudentLogin" class="art-primary-btn small-cta"><span>前往学生端登录</span></button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="js/yubo-cloud.js?v=1"></script>
+  <script src="js/bank_radical.js"></script>
+  <script src="js/bank_idiom.js"></script>
+  <script src="js/bank_meaning.js"></script>
+  <script src="js/bank_typo.js"></script>
+  <script src="js/ebbinghaus.js?v=1"></script>
+  <script src="js/shop.js?v=1"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/assets.js"></script>
+  <script src="js/blade_fx.js"></script>
+  <script src="js/game.js?v=1"></script>
+</body>
+</html>

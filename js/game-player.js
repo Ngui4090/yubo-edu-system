@@ -33,11 +33,18 @@ export function launchGameOrTool(item, currentUser, onCloseCallback) {
     syncRollcallRosterSnapshot();
   }
   let launchUrl = item.url;
-  if (isStudent && launchUrl && (launchUrl.includes('delta-scholar-ops') || launchUrl.includes('shopkeeper-math-2026') || launchUrl.includes('starlight-multiplication') || launchUrl.includes('math-mine-quest') || launchUrl.includes('malay-whack-a-mole') || launchUrl.includes('word-escape-chase'))) {
+  if (isStudent && launchUrl && (launchUrl.includes('delta-scholar-ops') || launchUrl.includes('shopkeeper-math-2026') || launchUrl.includes('starlight-multiplication') || launchUrl.includes('math-mine-quest') || launchUrl.includes('malay-whack-a-mole') || launchUrl.includes('word-escape-chase') || launchUrl.includes('hanzi-slash-dojo'))) {
     try {
       const u = new URL(launchUrl, window.location.href);
+      if (currentUser.uid) u.searchParams.set('yubo_uid', currentUser.uid);
       u.searchParams.set('yubo_student', currentUser.name);
       if (currentUser.grade) u.searchParams.set('yubo_grade', currentUser.grade);
+      launchUrl = u.toString();
+    } catch {}
+  } else if (!isStudent && launchUrl && launchUrl.includes('hanzi-slash-dojo')) {
+    try {
+      const u = new URL(launchUrl, window.location.href);
+      u.searchParams.set('yubo_role', 'teacher');
       launchUrl = u.toString();
     } catch {}
   }

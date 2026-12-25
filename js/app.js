@@ -23,7 +23,7 @@ import {
   ensureTodayRankBaseline,
   getDailyTaskStatuses
 } from './storage-adapter.js';
-import { launchGameOrTool } from './game-player.js';
+import { launchGameOrTool } from './game-player.js?v=2';
 import { renderStudentLibrary, renderTeacherMaterialsPanel } from './materials-module.js';
 import { renderActivityDashboard, renderGameManager, renderAdminAccountsPanel } from './teacher-admin-modules.js';
 import { renderTeacherClassroomPanel, renderStudentHome, renderStudentTasksPage, renderStudentCodexPage, renderStudentRankPage } from './classroom-module.js';
